@@ -523,3 +523,19 @@ kbd {
   font-size: 11px;
   background: #f6f9fc;
 }
+
+/* Dark mode: keep primary buttons, key hints and outputs readable (WCAG AA). */
+body.dark-theme button:not(.secondary):not(.danger):not(.nav-button):not(.metric):not(.favorite-button):not(.preset-button):not(.icon-button):not([role]) {
+  background: #246da9;
+  color: #fff;
+  border-color: #3a86c8;
+}
+body.dark-theme kbd,
+body.dark-theme .akte-out {
+  background: #20344b;
+  color: var(--ink);
+}
+
+/* Navigation icons for the Word forms and Akte workspaces. */
+.studio-shell .nav-button:nth-child(8){--nav-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2' stroke-linejoin='round' d='M6 2h9l4 4v16H6zM14 2v5h5M9 12h7M9 16h7'/%3E%3C/svg%3E")}
+.studio-shell .nav-button:nth-child(9){--nav-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2' stroke-linejoin='round' d='M3 7h6l2 2h10v11H3zM8 17l3-4 2 3 2-2 3 3'/%3E%3C/svg%3E")}
