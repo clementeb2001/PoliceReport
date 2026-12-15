@@ -184,7 +184,7 @@
     g.time = val('context-time');
     g.place = val('context-place');
     g.unit = val('f-unit');
-    g.reportNo = val('f-reportNo');
+    g.reportNo = val('f-reportNo') || (window.PRAkte?.hasWork() ? window.PRAkte.stamm() : '');
     g.officer1 = val('f-officer1');
     const list = typeof people === 'undefined' ? [] : people;
     state.data.people = list.map((p) => ({
