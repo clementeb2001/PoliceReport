@@ -1,0 +1,40 @@
+const test = require('node:test'),
+  assert = require('node:assert/strict');
+const C = require('../checks.js');
+const pf = (s) => {
+  const m = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(s);
+  return m ? Date.UTC(+m[3], +m[2] - 1, +m[1]) : null;
+};
+
+test('text checks: mixed formats, ß, repeated words, names, time ranges, tokens', () => {
+  const r = C.textChecks(
+    'Am 15.12.2026 und 1/2/2026 um 10:30 und 10.30 Uhr. Muster und MUSTER, der der Mann, Straße, von 23:00 bis 01:00 @P3',
+    'de'
+  ).join('\n');
+  for (const re of [/Datumsformate/, /Uhrzeitformate/, /«ß»/, /Wortwiederholung/, /MUSTER \/ Muster/, /Zeitraum prüfen/, /@P3/])
+    assert.match(r, re);
+  assert.deepEqual(C.textChecks('Am 15.12.2026 um 10:30 sah Muster die Strasse.', 'de'), []);
+});
+
+test('timeline checks: future dates and enclosures dated before the complaint', () => {
+  const now = Date.UTC(2026, 11, 15);
+  const r = C.timelineChecks(
+    [{ date: '01.01.2030' }],
+    [
+      { ref: 'JDA 2026/123456-2', type: 'Anzeige / Klage', date: '10.12.2026' },
+      { ref: 'JDA 2026/123456-3', type: 'Einvernahme beschuldigte Person', date: '09.12.2026' }
+    ],
+    pf,
+    () => 0,
+    now,
+    'de'
+  );
+  assert.equal(r.length, 2);
+  assert.match(r.join(), /Zukunft/);
+  assert.match(r.join(), /-3 ist vor der Anzeige/);
+});
+
+test('person tokens expand to names and details', () => {
+  const people = [{ name: 'Max Muster', birth: '01.02.1990' }];
+  assert.equal(C.expandTokens('@P1 / @P1.Name / @P1.Vorname / @P1.geb / @P2', people), 'Max Muster / Muster / Max / 01.02.1990 / @P2');
+});

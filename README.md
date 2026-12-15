@@ -58,3 +58,10 @@ Paste free text ("Muster Max, geb. 01.02.1990 in Bern, CH, Hauptstrasse 5, 3000 
 ### Akte & Bildakte (8th workspace, Alt + 8)
 
 File numbers follow `JDA <year>/<6 digits>-<n>`: `-1` is the Stammprotokoll, enclosures get `-2`, `-3` … in list order (reorder with ↑/↓). The enclosure list can be copied or inserted into the report. The Bildakte takes photos (one per A4 page, EXIF rotation applied, metadata dropped by re-encoding), captions and prints or exports to Word. Photos and numbers live in memory only.
+
+### Checks, tokens, palette, text size
+
+- **Consistency checks** (audit list): mixed date/time formats, `ß` (Swiss spelling uses `ss`), mixed quotes, double spaces, repeated words, names spelled in two cases, time ranges whose end precedes the start, future dates, enclosures dated before the complaint.
+- **Person tokens** in any report field: `@P1` (full name), `@P1.Name`, `@P1.Vorname`, `@P1.geb`, `@P1.adr`, `@P1.tel` (number = order in the people workspace).
+- **Mixed-language reports:** every passage keeps its own language; a `[DE]`/`[FR]` marker shows when both are present. Persons, dates and places are shared.
+- **Command palette:** Ctrl/Cmd + K. **Text size:** A− / A+ in the toolbar (stored as interface preference only).
