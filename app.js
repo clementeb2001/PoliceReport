@@ -307,6 +307,10 @@ function applyLanguage() {
   $('search').placeholder = tr('Rechercher un modèle…');
   $('search').setAttribute('aria-label', tr('Rechercher'));
   $('context-date').placeholder = lang === 'de' ? 'TT.MM.JJJJ' : 'JJ.MM.AAAA';
+  $('context-time').title =
+    lang === 'de'
+      ? 'Wird nicht automatisch in Vorlagen eingesetzt (jede Handlung hat ihre eigene Uhrzeit). Mit @T im Text oder «Leere Felder ergänzen» einsetzbar.'
+      : 'Non inséré automatiquement dans les modèles (chaque acte a son heure). Utilisable avec @T ou « Compléter les champs vides ».';
   $('offline').textContent = tr(cacheState);
   switcher.textContent = lang === 'de' ? 'FR · Français' : 'DE · Deutsch';
   switcher.setAttribute(
@@ -325,13 +329,17 @@ function applyLanguage() {
   window.studioRefresh?.();
   window.proRefresh?.();
 }
-function contextValue(f) {
+// The time of the basic data is only inserted on explicit request: every passage of a
+// report (arrival, identity check, ...) happens at its own time.
+function contextValue(f, explicit = false) {
   const ext=window.studioContextValue?.(f);if(typeof ext==='string'&&ext)return ext;
   const k = f.toLowerCase();
   return ['date', 'datum'].includes(k)
     ? $('context-date').value.trim()
     : ['heure', 'uhrzeit'].includes(k)
-      ? $('context-time').value.trim()
+      ? explicit
+        ? $('context-time').value.trim()
+        : ''
       : ['lieu', 'ort'].includes(k)
         ? $('context-place').value.trim()
         : '';
@@ -348,7 +356,7 @@ function applyContext() {
   let count = 0;
   for (const s of sections)
     for (const f of fields(PRFeatures.activeBody(s))) {
-      const v = contextValue(f);
+      const v = contextValue(f, true);
       if (v && !sectionValue(s, f).trim()) {
         s.values[K(f)] = v;
         count++;

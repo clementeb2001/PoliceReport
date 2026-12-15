@@ -787,6 +787,31 @@ test('categories: add, rename, filter and delete', async () => {
   await ctx.close();
 });
 
+test('time from the basic data is not put into every template', async () => {
+  const { ctx, page, errors } = await open();
+  await page.fill('#context-date', '01.02.2026');
+  await page.fill('#context-time', '14:30');
+  await page.fill('#context-place', 'Bern');
+  await add(page).nth(1).click();
+  await nav(page, 'Übersicht');
+  await add(page).nth(2).click();
+  const vals = await page.evaluate(() => sections.map((s) => JSON.stringify(s.values)));
+  assert.ok(vals.length === 2);
+  for (const v of vals) {
+    assert.doesNotMatch(v, /14:30/);
+  }
+  assert.ok(vals.some((v) => /01\.02\.2026|Bern/.test(v)));
+  // writer template: date/place filled, time left open
+  await nav(page, 'Schreiben');
+  await page.fill('#w-template-search', 'Eintreffen');
+  await page.locator('#w-template-list .writer-template').first().click();
+  const text = await page.inputValue('#w-text');
+  assert.doesNotMatch(text, /14:30/);
+  assert.match(text, /\{\{[Uu]hrzeit\}\}/);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 // keep last: it stops the test server
 test('forms: the page works offline once cached', { timeout: 120000 }, async () => {
   const { ctx, page } = await openForms();
