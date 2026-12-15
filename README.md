@@ -46,7 +46,7 @@ Case-centered workspace with person roles, vehicle and object registers, timelin
 
 ## Word forms inside the workspace
 
-"Word-Formulare" is the 7th workspace (Alt + 7). It reads date, time and place from the overview and the persons from the people workspace, so nothing is typed twice. `formulare.html` only redirects to `/#formulare`. Forms and the data stay in memory; only the connected folder handle is remembered.
+"Word-Formulare" is a workspace (Alt + 8). It reads date, time and place from the overview and the persons from the people workspace, so nothing is typed twice. `formulare.html` only redirects to `/#formulare`. Forms and the data stay in memory; only the connected folder handle is remembered.
 
 ## Studio 5.0 desktop workspace
 Desktop-inspired responsive shell: persistent left navigation with local-only status, compact command bar, independent library/editor/preview panes, matching integrated forms workspace, dark appearance and focus layout. No new network dependencies or changes to case storage, export or offline policy.
@@ -55,7 +55,7 @@ Desktop-inspired responsive shell: persistent left navigation with local-only st
 
 Paste free text ("Muster Max, geb. 01.02.1990 in Bern, CH, Hauptstrasse 5, 3000 Bern, 079 …") in the forms workspace and a person is created. Before printing or exporting, the app warns about gaps that are still empty. Starred forms (only their file names, in `localStorage`) and recently used forms are listed first.
 
-### Akte & Bildakte (8th workspace, Alt + 8)
+### Akte & Bildakte (workspace, Alt + 9)
 
 File numbers follow `JDA <year>/<6 digits>-<n>`: `-1` is the Stammprotokoll, enclosures get `-2`, `-3` … in list order (reorder with ↑/↓). The enclosure list can be copied or inserted into the report. The Bildakte takes photos (one per A4 page, EXIF rotation applied, metadata dropped by re-encoding), captions and prints or exports to Word. Photos and numbers live in memory only.
 
@@ -73,3 +73,7 @@ File numbers follow `JDA <year>/<6 digits>-<n>`: `-1` is the Stammprotokoll, enc
 - **Gap assignment**: in the fill panel every gap has a "Zuordnung" menu. The choice is remembered per form (labels only, `localStorage`).
 - **Quick capture** for vehicles and objects, **duplicate people** detection and merge (Ctrl/Cmd + K).
 - **Install as an app**: PNG icons plus an install button (Chrome/Edge).
+
+### Schreiben (free writing, Alt + 6)
+
+Type the protocol yourself. `SUB1`, `SUB2` … are the persons in the order of the people workspace (`SUB1.Name`, `.Vorname`, `.geb`, `.adr`, `.tel`), `@D` date, `@T` time, `@O` place, `@AZ` file number, `@N` officer. `@` opens a list of these, `/` at the start of a line (or Ctrl+J) a list of templates that are inserted with the known data; `{{fields}}` that remain are reached with Tab / Shift+Tab. A selection can be saved as a template; names and data are turned back into tokens so no personal data is stored. The text is a normal report passage ("Stammprotokoll (Text)"), so preview, checks, proofreading and export work as before.

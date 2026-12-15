@@ -82,7 +82,7 @@
       for (const kw of pkg.templates) {
         const t = templates.find((x) => x.title.toLowerCase().includes(kw));
         if (t && !sections.some((s) => s.title === t.title)) {
-          addSection(t);
+          addSection(t, { stay: true });
           tplAdded++;
           break;
         }

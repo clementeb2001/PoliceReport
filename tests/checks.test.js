@@ -11,7 +11,7 @@ test('text checks: mixed formats, ß, repeated words, names, time ranges, tokens
     'Am 15.12.2026 und 1/2/2026 um 10:30 und 10.30 Uhr. Muster und MUSTER, der der Mann, Straße, von 23:00 bis 01:00 @P3',
     'de'
   ).join('\n');
-  for (const re of [/Datumsformate/, /Uhrzeitformate/, /«ß»/, /Wortwiederholung/, /MUSTER \/ Muster/, /Zeitraum prüfen/, /@P3/])
+  for (const re of [/Datumsformate/, /Uhrzeitformate/, /«ß»/, /Wortwiederholung/, /MUSTER \/ Muster/, /Zeitraum prüfen/, /Kürzel ohne Person: @P3/])
     assert.match(r, re);
   assert.deepEqual(C.textChecks('Am 15.12.2026 um 10:30 sah Muster die Strasse.', 'de'), []);
 });
@@ -47,4 +47,14 @@ test('duplicate people are found and merged', () => {
     name: 'Max Muster',
     birth: '01.02.1990'
   });
+});
+
+test('SUB tokens and data tokens expand', () => {
+  const people = [{ name: 'Max Muster', birth: '01.02.1990' }, { name: 'Anna Beispiel' }];
+  const ctx = { date: '15.12.2026', time: '10:30', place: 'Bern', az: 'JDA 2026/123456-1', officer: 'Kpl Müller' };
+  assert.equal(
+    C.expandTokens('SUB1 (geb. SUB1.geb) traf sub2 am @D um @T in @O, @AZ, @N, SUB3, @{{x}}', people, ctx),
+    'Max Muster (geb. 01.02.1990) traf Anna Beispiel am 15.12.2026 um 10:30 in Bern, JDA 2026/123456-1, Kpl Müller, SUB3, @{{x}}'
+  );
+  assert.match(C.textChecks('Offen {{Ort}} und SUB4', 'de').join('\n'), /Kürzel ohne Person: SUB4[\s\S]*Offene Platzhalter/);
 });

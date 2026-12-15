@@ -177,7 +177,7 @@
   const nav = (text) => () =>
     [...document.querySelectorAll('#studio-nav button')].find((b) => b.textContent.includes(text))?.click();
   const commands = () => [
-    ...['Übersicht', 'Personen', 'Fahrzeuge', 'Gegenstände', 'Zeitstrahl', 'Bericht', 'Word-Formulare', 'Akte & Bildakte'].map(
+    ...['Übersicht', 'Personen', 'Fahrzeuge', 'Gegenstände', 'Zeitstrahl', 'Schreiben', 'Bericht', 'Word-Formulare', 'Akte & Bildakte'].map(
       (n, i) => ({ name: 'Gehe zu: ' + n, key: 'Alt + ' + (i + 1), run: nav(n) })
     ),
     { name: 'Bericht kopieren', run: click('copy') },

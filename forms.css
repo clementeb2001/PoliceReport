@@ -461,3 +461,65 @@ body.studio-shell.forms-active .workspace{grid-template-columns:minmax(0,1fr);al
   color: #8a6d00;
   font-weight: 800;
 }
+
+.writer-view {
+  grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr);
+}
+@media (max-width: 1000px) {
+  .writer-view {
+    grid-template-columns: 1fr;
+  }
+}
+.writer-box {
+  position: relative;
+}
+#w-text {
+  width: 100%;
+  min-height: 52vh;
+  font: 14px/1.55 inherit;
+  resize: vertical;
+}
+.w-pop {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  max-height: 42%;
+  overflow: auto;
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  background: #fff;
+  border: 1px solid #9ec3f0;
+  border-radius: 10px;
+  box-shadow: 0 8px 24px #0c172830;
+  z-index: 5;
+}
+.w-pop li {
+  padding: 7px 10px;
+  border-radius: 7px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.w-pop li[aria-selected='true'] {
+  background: #e3efff;
+  color: #14477d;
+}
+.token-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.help-list {
+  padding-left: 18px;
+  font-size: 12px;
+  line-height: 1.7;
+}
+kbd {
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  padding: 0 5px;
+  font-size: 11px;
+  background: #f6f9fc;
+}

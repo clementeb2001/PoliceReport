@@ -645,6 +645,58 @@ test('vehicles and objects from text; duplicates merge; offence package and comp
   await ctx.close();
 });
 
+test('writer: free text with SUB tokens, @ and / pickers, Tab fields, save as template', { timeout: 90000 }, async () => {
+  const { ctx, page, errors } = await open();
+  await nav(page, 'Personen');
+  for (const n of ['Max Muster', 'Anna Beispiel']) {
+    await page.click('#add-person');
+    await page.locator('#people .person-item').last().locator('input').first().fill(n);
+  }
+  await nav(page, 'Übersicht');
+  await page.fill('#context-place', 'Bern');
+  await nav(page, 'Schreiben');
+  await page.click('#w-text');
+  await page.keyboard.type('SUB1 traf SUB2 in @O. ');
+  assert.equal(await page.textContent('#w-preview'), 'Max Muster traf Anna Beispiel in Bern. ');
+  // "@" opens the token list, Enter inserts the highlighted entry
+  await page.keyboard.type('@');
+  await page.waitForSelector('#w-pop:not([hidden])');
+  await page.keyboard.press('Enter');
+  assert.match(await page.inputValue('#w-text'), /in @O\. SUB1$/);
+  // templates: Ctrl+J, filter, Enter; known data is filled in, other fields stay as {{…}}
+  await page.keyboard.type(' ');
+  await page.keyboard.press('Control+j');
+  await page.waitForSelector('#w-pop:not([hidden])');
+  assert.ok((await page.locator('#w-pop li').count()) > 3);
+  await page.keyboard.press('Enter');
+  const text = await page.inputValue('#w-text');
+  assert.match(text, /\{\{[^{}]+\}\}/);
+  const sel1 = await page.evaluate(() => {
+    const t = document.getElementById('w-text');
+    return t.value.slice(t.selectionStart, t.selectionEnd);
+  });
+  assert.match(sel1, /^\{\{.+\}\}$/);
+  // the text is a normal report passage
+  await nav(page, 'Bericht');
+  assert.match(await page.textContent('#preview'), /Max Muster traf Anna Beispiel in Bern\./);
+  // save a selection as a template: names turn into tokens
+  await nav(page, 'Schreiben');
+  await page.fill('#w-text', 'Max Muster wurde in Bern angetroffen.');
+  await page.locator('#w-text').selectText();
+  await page.fill('#w-tpl-title', 'Antreffen Test');
+  await page.click('#w-save-tpl');
+  const stored = await page.evaluate(() =>
+    Object.keys(localStorage)
+      .filter((k) => k.startsWith('policereport.templates'))
+      .map((k) => localStorage.getItem(k))
+      .join('')
+  );
+  assert.match(stored, /SUB1 wurde in @O angetroffen\./);
+  assert.doesNotMatch(stored, /Max Muster/);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 // keep last: it stops the test server
 test('forms: the page works offline once cached', { timeout: 120000 }, async () => {
   const { ctx, page } = await openForms();
