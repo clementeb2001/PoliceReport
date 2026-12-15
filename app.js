@@ -867,7 +867,10 @@ window.policeReportReleaseReady = async () => {
   }
 };
 async function checkOffline() {
-  const ready = await window.policeReportReleaseReady();
+  // "Ready" means the files are cached AND the service worker that serves them is active,
+  // so the page really loads offline from this moment on.
+  const reg = await navigator.serviceWorker?.getRegistration().catch(() => null);
+  const ready = (await window.policeReportReleaseReady()) && reg?.active?.state === 'activated';
   cacheState = ready ? 'Cache hors ligne prêt' : 'Préparation du cache hors ligne…';
   $('offline').textContent = tr(cacheState);
   $('offline').classList.toggle('pending', !ready);
