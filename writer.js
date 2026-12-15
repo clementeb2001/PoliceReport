@@ -189,8 +189,12 @@
       };
       const item = document.createElement('article');
       item.className = 'writer-template-item';
-      const actions = document.createElement('div');
-      actions.className = 'writer-template-actions';
+      const actions = document.createElement('details');
+      actions.className = 'tpl-menu';
+      const summary = document.createElement('summary');
+      summary.textContent = '⋯';
+      summary.setAttribute('aria-label', T('Mehr', 'Plus') + ' · ' + template.title);
+      actions.append(summary);
       const edit = document.createElement('button');
       edit.type = 'button';
       edit.className = 'secondary small';
