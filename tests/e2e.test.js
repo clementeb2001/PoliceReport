@@ -517,6 +517,45 @@ test('forms: quick person capture, empty-gap warning and favourites', { timeout:
   await ctx.close();
 });
 
+test('Akte: file numbers, enclosure list and photo file (one photo per page)', { timeout: 60000 }, async () => {
+  const { ctx, page } = await openForms();
+  await nav(page, 'Akte & Bildakte');
+  await page.fill('#a-year', '2026');
+  await page.fill('#a-number', '123456');
+  await page.selectOption('#a-new-type', 'Anzeige / Klage');
+  await page.click('#a-add-doc');
+  await page.selectOption('#a-new-type', 'Beschlagnahmung');
+  await page.click('#a-add-doc');
+  const out = await page.textContent('#a-out');
+  assert.match(out, /Aktenzeichen: JDA 2026\/123456-1 \(Stammprotokoll\)/);
+  assert.match(out, /Anlage 1 · JDA 2026\/123456-2 · Anzeige \/ Klage/);
+  assert.match(out, /Anlage 2 · JDA 2026\/123456-3 · Beschlagnahmung/);
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    'base64'
+  );
+  await page.setInputFiles('#a-photo-file', [
+    { name: 'a.png', mimeType: 'image/png', buffer: png },
+    { name: 'b.png', mimeType: 'image/png', buffer: png }
+  ]);
+  await page.waitForSelector('.photo-card >> nth=1');
+  await page.locator('.photo-card textarea').first().fill('Tatort, Eingang, 15.12.2026');
+  assert.match(await page.textContent('#a-out'), /Anlage 3 · JDA 2026\/123456-4 · Bildakte/);
+  await page.click('#a-print');
+  await page.waitForFunction(() => window.__printed);
+  const printed = await page.evaluate(() => window.__printed);
+  assert.match(printed, /Bildakte · JDA 2026\/123456-4/);
+  assert.match(printed, /Bild 2 von 2/);
+  assert.match(printed, /Tatort, Eingang/);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#a-word')]);
+  const zip = await JSZip.loadAsync(fs.readFileSync(await dl.path()));
+  assert.ok(zip.file('word/media/image2.jpg'));
+  assert.match(await zip.file('word/document.xml').async('string'), /Tatort, Eingang/);
+  await page.click('#a-insert');
+  assert.match(await page.textContent('#preview'), /Anlagenverzeichnis[\s\S]*JDA 2026\/123456-2/);
+  await ctx.close();
+});
+
 // keep last: it stops the test server
 test('forms: the page works offline once cached', { timeout: 120000 }, async () => {
   const { ctx, page } = await openForms();

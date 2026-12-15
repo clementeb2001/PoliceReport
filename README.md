@@ -54,3 +54,7 @@ Desktop-inspired responsive shell: persistent left navigation with local-only st
 ### Quick capture, empty-gap check, favourites
 
 Paste free text ("Muster Max, geb. 01.02.1990 in Bern, CH, Hauptstrasse 5, 3000 Bern, 079 …") in the forms workspace and a person is created. Before printing or exporting, the app warns about gaps that are still empty. Starred forms (only their file names, in `localStorage`) and recently used forms are listed first.
+
+### Akte & Bildakte (8th workspace, Alt + 8)
+
+File numbers follow `JDA <year>/<6 digits>-<n>`: `-1` is the Stammprotokoll, enclosures get `-2`, `-3` … in list order (reorder with ↑/↓). The enclosure list can be copied or inserted into the report. The Bildakte takes photos (one per A4 page, EXIF rotation applied, metadata dropped by re-encoding), captions and prints or exports to Word. Photos and numbers live in memory only.

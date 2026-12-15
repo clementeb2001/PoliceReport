@@ -332,3 +332,64 @@ body.studio-shell.forms-active .workspace{grid-template-columns:minmax(0,1fr);al
 .inline-select select {
   width: auto;
 }
+
+.akte-out {
+  white-space: pre-wrap;
+  background: #f6f9fc;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px;
+  font: 12px/1.5 ui-monospace, monospace;
+  min-height: 80px;
+}
+.photo-card {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 8px;
+  margin: 8px 0;
+  background: #fbfdff;
+}
+.photo-card img {
+  width: 96px;
+  height: 96px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.photo-card header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.bild-page {
+  page: bild;
+  break-after: page;
+  text-align: center;
+}
+.bild-page img {
+  max-width: 100%;
+  max-height: 215mm;
+  object-fit: contain;
+}
+.bild-page h2 {
+  font-size: 16pt;
+  text-align: left;
+}
+.bild-no {
+  text-align: left;
+  color: #555;
+}
+.bild-caption {
+  font-size: 12pt;
+}
+@page bild {
+  size: A4;
+  margin: 15mm;
+}
+@media print {
+  #print-root > div:last-child > .bild-page:last-child {
+    break-after: auto;
+  }
+}

@@ -8,13 +8,13 @@ const definitions={
  objects:[['name','Bezeichnung','Désignation'],['description','Beschreibung / Zustand','Description / état'],['quantity','Menge','Quantité'],['reference','Referenz / Asservat-Nr.','Référence / scellé'],['location','Verbleib','Destination'],['notes','Bemerkungen','Remarques']],
  events:[['date','Datum','Date'],['time','Uhrzeit','Heure'],['place','Ort','Lieu'],['description','Ereignis / Beobachtung','Événement / observation']]
 };
-const names={overview:['Übersicht','Vue générale'],people:['Personen','Personnes'],vehicles:['Fahrzeuge','Véhicules'],objects:['Gegenstände','Objets'],events:['Zeitstrahl','Chronologie'],report:['Bericht','Rapport'],forms:['Word-Formulare','Formulaires Word']};
+const names={overview:['Übersicht','Vue générale'],people:['Personen','Personnes'],vehicles:['Fahrzeuge','Véhicules'],objects:['Gegenstände','Objets'],events:['Zeitstrahl','Chronologie'],report:['Bericht','Rapport'],forms:['Word-Formulare','Formulaires Word'],akte:['Akte & Bildakte','Dossier & photos']};
 const order=Object.keys(names);
 function N(k){return L(...names[k])}
 function labelField(d,o,refresh){return field(L(d[1],d[2]),o[d[0]],v=>{o[d[0]]=v;refresh?.();window.draftChanged?.()},['notes','description'].includes(d[0]))}
 function recordName(kind,r){return (kind==='vehicles'?[r.plate,r.make,r.color]:[r.name,r.description,r.reference]).filter(Boolean).join(' · ')}
 function eventTime(r){let d=PRFeatures.parseDate(r.date||''),t=PRFeatures.parseTime(r.time||'');return d===null||t===null?Infinity:d+t}
-function navigate(k){step=k;document.body.classList.toggle('forms-active',k==='forms');renderNav();document.querySelectorAll('[data-view]').forEach(n=>n.hidden=n.dataset.view!==k);$('workspace-stage').textContent=N(k);if(k==='forms')window.PRForms?.shown?.()}
+function navigate(k){step=k;document.body.classList.toggle('forms-active',k==='forms'||k==='akte');renderNav();document.querySelectorAll('[data-view]').forEach(n=>n.hidden=n.dataset.view!==k);$('workspace-stage').textContent=N(k);if(k==='forms')window.PRForms?.shown?.();if(k==='akte')window.PRAkte?.shown?.()}
 function renderNav(){const b=$('studio-nav');b.replaceChildren();order.forEach((k,i)=>{let count=k==='people'?people.length:k==='report'?sections.length:records[k]?.length;const x=button((guiding?(i+1)+'. ':'')+N(k)+(count===undefined?'':' · '+count),()=>navigate(k),'nav-button'+(step===k?' selected':''));x.setAttribute('aria-current',step===k?'page':'false');b.append(x)});$('guide-back').disabled=step===order[0];$('guide-next').disabled=step===order.at(-1);$('guide-back').hidden=$('guide-next').hidden=!guiding;$('guide-toggle').textContent=guiding?L('Freier Arbeitsmodus','Mode libre'):L('Geführter Assistent','Assistant guidé')}
 function refresh(){renderNav();renderOverview();renderPreview()}
 function renderOverview(){const b=$('case-meta');b.replaceChildren();for(let d of [['number','Vorgangsreferenz (optional)','Référence (facultative)'],['title','Vorgangstitel','Intitulé'],['type','Vorgangsart','Type de dossier'],['status','Bearbeitungsstatus','État du dossier'],['notes','Arbeitsnotizen (nicht im Bericht)','Notes de travail (hors rapport)']])b.append(labelField(d,meta));const cards=$('case-metrics');cards.replaceChildren();for(let [k,v] of [['people',people.length],['vehicles',records.vehicles.length],['objects',records.objects.length],['events',records.events.length],['report',sections.length]]){let c=button('',()=>navigate(k),'metric');c.append(el('strong',String(v)),el('span',N(k)));cards.append(c)}}
@@ -35,13 +35,13 @@ window.studioRefresh=()=>{document.querySelectorAll('[data-de]').forEach(n=>n.te
 window.studioCounts=()=>renderNav();
 window.proAudit=()=>{const out=[];for(const [key,prop,label] of [['vehicles','plate',L('Kennzeichen','Immatriculation')],['objects','reference',L('Asservat-Referenz','Référence scellé')]]){const seen=new Set();for(const r of records[key]){const v=String(r[prop]||'').trim().toLocaleLowerCase();if(v&&seen.has(v))out.push(L('Doppelter Eintrag: ','Entrée en double : ')+label);if(v)seen.add(v)}}for(const r of records.events){if(r.date&&PRFeatures.parseDate(r.date)===null)out.push(L('Zeitstrahl: ungültiges Datum.','Chronologie : date invalide.'));if(r.time&&PRFeatures.parseTime(r.time)===null)out.push(L('Zeitstrahl: ungültige Uhrzeit.','Chronologie : heure invalide.'))}return out};
 window.studioHasData=()=>Object.values(meta).some(Boolean)||Object.values(records).some(a=>a.length);
-window.studioClear=()=>{window.PRForms?.reset?.();records={vehicles:[],objects:[],events:[]};meta={number:'',title:'',type:'',notes:'',status:''};step='overview';window.studioRefresh()};
+window.studioClear=()=>{window.PRForms?.reset?.();window.PRAkte?.reset?.();records={vehicles:[],objects:[],events:[]};meta={number:'',title:'',type:'',notes:'',status:''};step='overview';window.studioRefresh()};
 for(const k of Object.keys(records))$(k+'-add').onclick=()=>addRecord(k);
 $('events-sort').onclick=()=>renderRecords('events');
 $('guide-toggle').onclick=()=>{guiding=!guiding;renderNav();if(guiding)navigate('overview')};
 $('guide-back').onclick=()=>navigate(order[Math.max(0,order.indexOf(step)-1)]);$('guide-next').onclick=()=>navigate(order[Math.min(order.length-1,order.indexOf(step)+1)]);
 $('layout-toggle').onclick=()=>{layout=layout==='balanced'?'focus':'balanced';document.body.classList.toggle('focus-layout',layout==='focus');try{localStorage.setItem('policereport.layout',layout)}catch{}$('layout-toggle').textContent=layout==='focus'?L('Standardansicht','Vue standard'):L('Fokusansicht','Vue concentrée')};
-document.addEventListener('keydown',e=>{if(!e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.repeat||document.querySelector('dialog[open]'))return;if(/^[1-7]$/.test(e.key)){e.preventDefault();navigate(order[Number(e.key)-1])}else if(e.key.toLowerCase()==='f'){e.preventDefault();if(layout==='focus')$('layout-toggle').click();$('search').focus()}});
+document.addEventListener('keydown',e=>{if(!e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.repeat||document.querySelector('dialog[open]'))return;if(/^[1-8]$/.test(e.key)){e.preventDefault();navigate(order[Number(e.key)-1])}else if(e.key.toLowerCase()==='f'){e.preventDefault();if(layout==='focus')$('layout-toggle').click();$('search').focus()}});
 window.studioRefresh();
 if(location.hash==='#formulare')navigate('forms');
 })();
