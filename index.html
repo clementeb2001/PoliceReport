@@ -1,18 +1,317 @@
 <!doctype html>
-<html lang="fr" translate="no"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="google" content="notranslate"><meta name="theme-color" content="#0c1728"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'none'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'; media-src 'none'; font-src 'self'"><link rel="icon" type="image/svg+xml" href="icon.svg?v=7"><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="style.css?v=7"><title>PoliceReport Studio · Assistant de rédaction</title></head>
-<body spellcheck="false" autocorrect="off" autocapitalize="off" translate="no"><header class="topbar"><div class="brand"><span class="mark"><img src="icon.svg?v=7" alt=""></span><div><h1>PoliceReport <span class="studio-word">Studio</span><span class="version"> 3.1</span></h1><p>Assistant de rédaction · Version 3.1</p></div></div><div class="header-tools"><span id="offline" class="badge">Mode local</span><button class="secondary privacy-button" id="open-privacy">Confidentialité</button><button class="secondary" id="reset">Nouveau rapport</button></div></header>
-<div class="workspace-intro"><div><div class="eyebrow">ESPACE DE TRAVAIL</div><h2>Créer un rapport</h2><p>De la saisie des faits au texte final, en un seul endroit.</p></div><aside class="warning"><strong>Prototype de démonstration.</strong> Données fictives uniquement. Les modèles ne sont pas validés pour un usage professionnel.</aside></div>
-<main class="workspace">
-<section class="panel library"><div class="panel-top"><span class="step">01</span><div class="panel-title"><h2>Bibliothèque</h2><p>Textes réutilisables</p></div><button id="new-template" class="small">+ Modèle</button></div><button class="preset-button" id="open-presets"><span>▤</span> Modèles de rapport</button><div class="search-wrap"><span aria-hidden="true">⌕</span><input id="search" placeholder="Rechercher un modèle…" aria-label="Rechercher" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off"></div><div class="filter-row"><button id="all-templates" class="filter active">Tous</button><button id="favorites" class="filter">★ Favoris</button><select id="category-filter" aria-label="Catégorie"></select></div><div id="library-count" class="muted"></div><div id="templates"></div><div class="library-footer"><button class="secondary" id="import">Importer JSON</button><input id="file" type="file" accept=".json,application/json" hidden><button class="secondary" id="export">Exporter les modèles</button></div></section>
-<div class="composer">
-<section class="panel context"><div class="panel-top"><span class="step">02</span><div class="panel-title"><h2>Données de base</h2><p>Réutiliser les informations communes, si nécessaire.</p></div></div><div class="context-fields"><label>Date<input id="context-date" placeholder="JJ.MM.AAAA" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off"></label><label>Heure<input id="context-time" placeholder="HH:MM" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off"></label><label>Lieu<input id="context-place" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off"></label></div><button class="secondary" id="apply-context">Compléter les champs vides</button></section>
-<section class="panel people-panel"><div class="panel-top"><span class="step">03</span><div class="panel-title"><h2>Personnes</h2><p>Réutilisez une personne dans les différents passages du rapport.</p></div><button id="add-person" class="small">+ Ajouter</button></div><div id="people"></div></section>
-<section class="panel report"><div class="panel-top"><span class="step">04</span><div class="panel-title"><h2>Rapport</h2><p>Ajoutez les passages réellement nécessaires et complétez les champs.</p></div><button class="secondary small" id="add-free">+ Texte libre</button></div><div id="report-count" class="muted"></div><div id="sections"></div></section>
-</div>
-<section class="panel preview"><div class="panel-top"><span class="step">05</span><div class="panel-title"><h2>Aperçu</h2><p>Votre texte prêt à copier</p></div></div><div id="checks" class="check-banner" role="status"></div><details class="audit-box" id="audit-box"><summary id="audit-summary">Contrôle de cohérence</summary><ul id="audit-list"></ul></details><div class="paper"><pre id="preview">Votre texte apparaîtra ici.</pre></div><div id="stats" class="muted"></div><div class="export-actions"><button class="proof-launch" id="open-proof">✓ Vérifier la langue</button><p id="proof-ready" class="proof-note">Chargement des ressources linguistiques locales…</p><button id="copy">Copier le texte</button><div class="export-row"><button class="secondary" id="download">Exporter TXT</button><button class="secondary" id="download-word">Word (RTF)</button></div></div><p id="status" class="status" role="status"></p></section>
-</main>
-<dialog id="editor"><form id="template-form" autocomplete="off"><div class="dialog-head"><div><div class="eyebrow">BIBLIOTHÈQUE</div><h2>Modifier le modèle</h2></div><button type="button" class="secondary" id="cancel" aria-label="Annuler">×</button></div><div class="template-privacy-note">Les modèles sont enregistrés dans ce navigateur. N’y incluez aucune donnée de dossier ni donnée personnelle.</div><label>Titre<input id="title" required maxlength="100" spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off"></label><label>Catégorie<select id="template-category"></select></label><label>Texte<textarea id="body" required rows="9" spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off"></textarea></label><p>Utilisez des champs comme {{personne}}, {{lieu}}, {{date}}. Aucun fait n'est ajouté automatiquement.</p><details class="syntax-help"><summary>Modèles intelligents</summary><p>Bloc facultatif : <code>[[?Libellé]] texte [[/]]</code></p><p>Formes grammaticales : <code>[[form:masculin|féminin|pluriel masculin|pluriel féminin]]</code></p><p>Les critères sont saisis manuellement ; aucune action ni fait n’est inventé.</p></details><div class="actions"><button type="submit">Enregistrer</button></div></form></dialog>
-<dialog id="preset-dialog" class="wide-dialog"><div class="dialog-head"><div><div class="eyebrow">BIBLIOTHÈQUE</div><h2>Modèles de rapport</h2></div><button type="button" class="secondary" id="close-presets">×</button></div><p>Choisissez une structure générique et les passages utiles. Les faits restent à saisir ; les modèles ne constituent pas des exigences légales validées.</p><div id="preset-list"></div><div id="preset-details"></div><div class="actions"><button id="insert-preset">Ajouter les passages sélectionnés</button></div></dialog>
-<dialog id="proof-dialog" class="proof-dialog"><div class="dialog-head"><div><div class="eyebrow">CORRECTION LOCALE</div><h2>Orthographe, grammaire et style</h2></div><button class="secondary" id="close-proof" type="button">×</button></div><p id="proof-disclaimer">Les suggestions sont à vérifier. Aucun texte n’est envoyé à un serveur ; aucune correction n’est appliquée automatiquement.</p><div class="proof-toolbar"><label>Langue du texte<select id="proof-language"><option value="auto">Automatique (DE / FR)</option><option value="de">Deutsch</option><option value="fr">Français</option></select></label><button id="run-proof">Vérifier le texte</button><span class="badge" id="proof-count" role="status"></span></div><div class="proof-grid"><div><label for="proof-text">Texte à corriger</label><textarea id="proof-text" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" rows="16"></textarea><p id="proof-progress" role="status"></p></div><div><div class="proof-issue-head">Suggestions de correction</div><div id="proof-results"></div></div></div><div class="actions"><button class="secondary" id="cancel-proof">Annuler</button><button id="accept-proof">Utiliser le texte révisé</button></div></dialog>
-<dialog id="privacy-dialog"><div class="dialog-head"><div><div class="eyebrow">CONFIDENTIALITÉ</div><h2>Traitement local</h2></div><button class="secondary" id="close-privacy" type="button">×</button></div><p>Les données du rapport et les personnes restent dans la mémoire de cet onglet et sont effacées lorsqu’on quitte ou recharge la page.</p><p>Les modèles généraux et favoris sont enregistrés dans le navigateur. Aucun texte saisi n’est envoyé par cette application.</p><p>Après la mise en cache complète, l’application bloque toutes les requêtes sauf les fichiers statiques exacts de cette version ; les ressources viennent du cache. Le navigateur peut vérifier les mises à jour du programme.</p><p>Copier et exporter transmet le texte uniquement au presse-papiers ou au fichier local. Les fonctions du système, extensions et synchronisations du navigateur échappent au contrôle de l’application.</p><div class="actions"><button class="secondary" id="close-privacy-bottom">Fermer</button></div></dialog>
-<footer><span class="privacy-dot"></span> Traitement dans le navigateur · Les données du rapport restent en mémoire pendant la session. Seuls les modèles personnalisés sont enregistrés localement.</footer><script src="features.js?v=7" defer></script><script src="app.js?v=7" defer></script><script src="proof-ui.js?v=7" defer></script></body></html>
+<html lang="fr" translate="no">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="google" content="notranslate" />
+    <meta name="theme-color" content="#0c1728" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'none'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'; media-src 'none'; font-src 'self'"
+    />
+    <link rel="icon" type="image/svg+xml" href="icon.svg?v=8" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="stylesheet" href="style.css?v=8" />
+    <title>PoliceReport Studio · Assistant de rédaction</title>
+  </head>
+  <body spellcheck="false" autocorrect="off" autocapitalize="off" translate="no">
+    <header class="topbar">
+      <div class="brand">
+        <span class="mark"><img src="icon.svg?v=8" alt="" /></span>
+        <div>
+          <h1>PoliceReport <span class="studio-word">Studio</span><span class="version"> 3.1</span></h1>
+          <p>Assistant de rédaction · Version 3.1</p>
+        </div>
+      </div>
+      <div class="header-tools">
+        <span id="offline" class="badge">Mode local</span
+        ><button class="secondary privacy-button" id="open-privacy">Confidentialité</button
+        ><button class="secondary" id="reset">Nouveau rapport</button>
+      </div>
+    </header>
+    <div class="workspace-intro">
+      <div>
+        <div class="eyebrow">ESPACE DE TRAVAIL</div>
+        <h2>Créer un rapport</h2>
+        <p>De la saisie des faits au texte final, en un seul endroit.</p>
+      </div>
+      <aside class="warning">
+        <strong>Prototype de démonstration.</strong> Données fictives uniquement. Les modèles ne sont pas
+        validés pour un usage professionnel.
+      </aside>
+    </div>
+    <main class="workspace">
+      <section class="panel library">
+        <div class="panel-top">
+          <span class="step">01</span>
+          <div class="panel-title">
+            <h2>Bibliothèque</h2>
+            <p>Textes réutilisables</p>
+          </div>
+          <button id="new-template" class="small">+ Modèle</button>
+        </div>
+        <button class="preset-button" id="open-presets"><span>▤</span> Modèles de rapport</button>
+        <div class="search-wrap">
+          <span aria-hidden="true">⌕</span
+          ><input
+            id="search"
+            placeholder="Rechercher un modèle…"
+            aria-label="Rechercher"
+            autocomplete="off"
+            spellcheck="false"
+            autocorrect="off"
+            autocapitalize="off"
+          />
+        </div>
+        <div class="filter-row">
+          <button id="all-templates" class="filter active">Tous</button
+          ><button id="favorites" class="filter">★ Favoris</button
+          ><select id="category-filter" aria-label="Catégorie"></select>
+        </div>
+        <div id="library-count" class="muted"></div>
+        <div id="templates"></div>
+        <div class="library-footer">
+          <button class="secondary" id="import">Importer JSON</button
+          ><input id="file" type="file" accept=".json,application/json" hidden /><button
+            class="secondary"
+            id="export"
+          >
+            Exporter les modèles</button
+          ><button class="secondary" id="restore">Rétablir les modèles standard</button>
+        </div>
+      </section>
+      <div class="composer">
+        <section class="panel context">
+          <div class="panel-top">
+            <span class="step">02</span>
+            <div class="panel-title">
+              <h2>Données de base</h2>
+              <p>Réutiliser les informations communes, si nécessaire.</p>
+            </div>
+          </div>
+          <div class="context-fields">
+            <label
+              >Date<input
+                id="context-date"
+                placeholder="JJ.MM.AAAA"
+                autocomplete="off"
+                spellcheck="false"
+                autocorrect="off"
+                autocapitalize="off" /></label
+            ><label
+              >Heure<input
+                id="context-time"
+                placeholder="HH:MM"
+                autocomplete="off"
+                spellcheck="false"
+                autocorrect="off"
+                autocapitalize="off" /></label
+            ><label
+              >Lieu<input
+                id="context-place"
+                autocomplete="off"
+                spellcheck="false"
+                autocorrect="off"
+                autocapitalize="off"
+            /></label>
+          </div>
+          <button class="secondary" id="apply-context">Compléter les champs vides</button>
+        </section>
+        <section class="panel people-panel">
+          <div class="panel-top">
+            <span class="step">03</span>
+            <div class="panel-title">
+              <h2>Personnes</h2>
+              <p>Réutilisez une personne dans les différents passages du rapport.</p>
+            </div>
+            <button id="add-person" class="small">+ Ajouter</button>
+          </div>
+          <div id="people"></div>
+        </section>
+        <section class="panel report">
+          <div class="panel-top">
+            <span class="step">04</span>
+            <div class="panel-title">
+              <h2>Rapport</h2>
+              <p>Ajoutez les passages réellement nécessaires et complétez les champs.</p>
+            </div>
+            <button class="secondary small" id="add-free">+ Texte libre</button>
+          </div>
+          <div id="report-count" class="muted"></div>
+          <div id="sections"></div>
+        </section>
+      </div>
+      <section class="panel preview">
+        <div class="panel-top">
+          <span class="step">05</span>
+          <div class="panel-title">
+            <h2>Aperçu</h2>
+            <p>Votre texte prêt à copier</p>
+          </div>
+        </div>
+        <div id="checks" class="check-banner" role="status"></div>
+        <details class="audit-box" id="audit-box">
+          <summary id="audit-summary">Contrôle de cohérence</summary>
+          <ul id="audit-list"></ul>
+        </details>
+        <div class="paper"><pre id="preview">Votre texte apparaîtra ici.</pre></div>
+        <div id="stats" class="muted"></div>
+        <div class="export-actions">
+          <button class="proof-launch" id="open-proof">✓ Vérifier la langue</button>
+          <p id="proof-ready" class="proof-note">Chargement des ressources linguistiques locales…</p>
+          <button id="copy">Copier le texte</button>
+          <div class="export-row">
+            <button class="secondary" id="download">Exporter TXT</button
+            ><button class="secondary" id="download-word">Word (RTF)</button>
+          </div>
+        </div>
+        <p id="status" class="status" role="status"></p>
+      </section>
+    </main>
+    <dialog id="editor">
+      <form id="template-form" autocomplete="off">
+        <div class="dialog-head">
+          <div>
+            <div class="eyebrow">BIBLIOTHÈQUE</div>
+            <h2>Modifier le modèle</h2>
+          </div>
+          <button type="button" class="secondary" id="cancel" aria-label="Annuler">×</button>
+        </div>
+        <div class="template-privacy-note">
+          Les modèles sont enregistrés dans ce navigateur. N’y incluez aucune donnée de dossier ni donnée
+          personnelle.
+        </div>
+        <label
+          >Titre<input
+            id="title"
+            required
+            maxlength="100"
+            spellcheck="false"
+            autocorrect="off"
+            autocapitalize="off"
+            autocomplete="off" /></label
+        ><label>Catégorie<select id="template-category"></select></label
+        ><label
+          >Texte<textarea
+            id="body"
+            required
+            rows="9"
+            spellcheck="false"
+            autocorrect="off"
+            autocapitalize="off"
+            autocomplete="off"
+          ></textarea>
+        </label>
+        <p>
+          Utilisez des champs comme {{personne}}, {{lieu}}, {{date}}. Aucun fait n'est ajouté automatiquement.
+        </p>
+        <details class="syntax-help">
+          <summary>Modèles intelligents</summary>
+          <p>Bloc facultatif : <code>[[?Libellé]] texte [[/]]</code></p>
+          <p>
+            Formes grammaticales : <code>[[form:masculin|féminin|pluriel masculin|pluriel féminin]]</code>
+          </p>
+          <p>Les critères sont saisis manuellement ; aucune action ni fait n’est inventé.</p>
+        </details>
+        <div class="actions"><button type="submit">Enregistrer</button></div>
+      </form>
+    </dialog>
+    <dialog id="preset-dialog" class="wide-dialog">
+      <div class="dialog-head">
+        <div>
+          <div class="eyebrow">BIBLIOTHÈQUE</div>
+          <h2>Modèles de rapport</h2>
+        </div>
+        <button type="button" class="secondary" id="close-presets">×</button>
+      </div>
+      <p>
+        Choisissez une structure générique et les passages utiles. Les faits restent à saisir ; les modèles ne
+        constituent pas des exigences légales validées.
+      </p>
+      <div id="preset-list"></div>
+      <div id="preset-details"></div>
+      <div class="actions"><button id="insert-preset">Ajouter les passages sélectionnés</button></div>
+    </dialog>
+    <dialog id="proof-dialog" class="proof-dialog">
+      <div class="dialog-head">
+        <div>
+          <div class="eyebrow">CORRECTION LOCALE</div>
+          <h2>Orthographe, grammaire et style</h2>
+        </div>
+        <button class="secondary" id="close-proof" type="button">×</button>
+      </div>
+      <p id="proof-disclaimer">
+        Les suggestions sont à vérifier. Aucun texte n’est envoyé à un serveur ; aucune correction n’est
+        appliquée automatiquement.
+      </p>
+      <div class="proof-toolbar">
+        <label
+          >Langue du texte<select id="proof-language">
+            <option value="auto">Automatique (DE / FR)</option>
+            <option value="de">Deutsch</option>
+            <option value="fr">Français</option>
+          </select></label
+        ><button id="run-proof">Vérifier le texte</button
+        ><span class="badge" id="proof-count" role="status"></span>
+      </div>
+      <div class="proof-grid">
+        <div>
+          <label for="proof-text">Texte à corriger</label
+          ><textarea
+            id="proof-text"
+            autocomplete="off"
+            spellcheck="false"
+            autocorrect="off"
+            autocapitalize="off"
+            rows="16"
+          ></textarea>
+          <p id="proof-progress" role="status"></p>
+        </div>
+        <div>
+          <div class="proof-issue-head">Suggestions de correction</div>
+          <div id="proof-results"></div>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="secondary" id="cancel-proof">Annuler</button
+        ><button id="accept-proof">Utiliser le texte révisé</button>
+      </div>
+    </dialog>
+    <dialog id="privacy-dialog">
+      <div class="dialog-head">
+        <div>
+          <div class="eyebrow">CONFIDENTIALITÉ</div>
+          <h2>Traitement local</h2>
+        </div>
+        <button class="secondary" id="close-privacy" type="button">×</button>
+      </div>
+      <p>
+        Les données du rapport et les personnes restent dans la mémoire de cet onglet et sont effacées
+        lorsqu’on quitte ou recharge la page.
+      </p>
+      <p>
+        Les modèles généraux et favoris sont enregistrés dans le navigateur. Aucun texte saisi n’est envoyé
+        par cette application.
+      </p>
+      <p>
+        Après la mise en cache complète, l’application bloque toutes les requêtes sauf les fichiers statiques
+        exacts de cette version ; les ressources viennent du cache. Le navigateur peut vérifier les mises à
+        jour du programme.
+      </p>
+      <p>
+        Copier et exporter transmet le texte uniquement au presse-papiers ou au fichier local. Les fonctions
+        du système, extensions et synchronisations du navigateur échappent au contrôle de l’application.
+      </p>
+      <div class="actions"><button class="secondary" id="close-privacy-bottom">Fermer</button></div>
+    </dialog>
+    <footer>
+      <span class="privacy-dot"></span> Traitement dans le navigateur · Les données du rapport restent en
+      mémoire pendant la session. Seuls les modèles personnalisés sont enregistrés localement.
+    </footer>
+    <script src="version.js"></script>
+    <script src="features.js?v=8" defer></script>
+    <script src="app.js?v=8" defer></script>
+    <script src="proof-ui.js?v=8" defer></script>
+  </body>
+</html>

@@ -1,0 +1,6 @@
+*.gz
+*.wasm
+lt_wasm.js
+*.md
+*.svg
+*.webmanifest
