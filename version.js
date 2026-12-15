@@ -1,7 +1,7 @@
 'use strict';
 // Single source of truth for the release. Bump `v` (and `cache`) once per release.
 (() => {
-  const v = '25',
+  const v = '26',
     cache = 'policereport-studio-3.1-v' + v;
   self.PR_RELEASE = {
     v,
@@ -13,6 +13,7 @@
       './formulare.html',
       './version.js',
       './style.css?v=' + v,
+      './workspace.css?v=' + v,
       './app.js?v=' + v,
       './studio.js?v=' + v,
       './vault.js?v=' + v,

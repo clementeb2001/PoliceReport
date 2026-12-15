@@ -10,27 +10,34 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'; media-src 'none'; font-src 'self'"
     />
-    <link rel="icon" type="image/svg+xml" href="icon.svg?v=25" />
+    <link rel="icon" type="image/svg+xml" href="icon.svg?v=26" />
     <link rel="manifest" href="manifest.webmanifest" />
-    <link rel="stylesheet" href="style.css?v=25" />
-    <link rel="stylesheet" href="forms.css?v=25" />
+    <link rel="stylesheet" href="style.css?v=26" />
+    <link rel="stylesheet" href="forms.css?v=26" />
+    <link rel="stylesheet" href="workspace.css?v=26" />
     <title>PoliceReport Studio · Assistant de rédaction</title>
   </head>
-  <body class="studio-shell" spellcheck="false" autocorrect="off" autocapitalize="off" translate="no">
+  <body class="studio-shell workspace-next" spellcheck="false" autocorrect="off" autocapitalize="off" translate="no">
     <header class="topbar">
       <div class="brand">
-        <span class="mark"><img src="icon.svg?v=25" alt="" /></span>
+        <span class="mark"><img src="icon.svg?v=26" alt="" /></span>
         <div>
           <h1>PoliceReport <span class="studio-word">Studio</span><span class="version"> 5.0</span></h1>
           <p>Assistant de rédaction · Version 5.0</p>
         </div>
       </div>
       <div class="header-tools">
-        <span id="offline" class="badge">Mode local</span
-        ><button class="secondary privacy-button" id="open-privacy">Confidentialité</button
-        ><label class="draft-toggle" title="Brouillon local chiffré, 24 h max."
+        <span id="offline" class="badge">Mode local</span>
+        <label class="draft-toggle" title="Brouillon local chiffré, 24 h max."
           ><input type="checkbox" id="draft-toggle" />Enregistrer le brouillon</label
-        ><button class="secondary" id="vault-open" data-de="▣ Vorgangstresor" data-fr="▣ Coffre dossiers">Vorgangstresor</button><button class="secondary" id="theme-toggle">◐ Dunkel</button><button class="secondary" id="reset">Nouveau rapport</button>
+        ><button class="secondary" id="vault-open" data-de="▣ Vorgangstresor" data-fr="▣ Coffre dossiers">Vorgangstresor</button><button class="secondary" id="reset">Nouveau rapport</button>
+        <details class="settings-menu">
+          <summary><span data-de="Einstellungen" data-fr="Réglages">Einstellungen</span></summary>
+          <div class="settings-menu-items">
+            <button class="secondary" id="theme-toggle">◐ Dunkel</button>
+            <button class="secondary privacy-button" id="open-privacy">Confidentialité</button>
+          </div>
+        </details>
       </div>
     </header>
     <div class="workspace-intro" role="region" aria-labelledby="intro-title">
@@ -43,7 +50,7 @@
         <strong>Prototype de démonstration.</strong> Données fictives uniquement. Les modèles ne sont pas validés pour un usage professionnel.
       </aside>
     </div>
-    <aside class="studio-bar" aria-label="Arbeitsplatz / Espace de travail"><div class="sidebar-heading" data-de="VORGANGSBEARBEITUNG" data-fr="GESTION DU DOSSIER"></div><nav id="studio-nav" aria-label="Arbeitsbereiche"></nav><div class="sidebar-heading sidebar-tools-heading" data-de="WERKZEUGE" data-fr="OUTILS"></div><div class="studio-tools"><button class="secondary" id="guide-toggle">Geführter Assistent</button><button class="secondary" id="layout-toggle">Fokusansicht</button></div><div class="sidebar-bottom"><span class="sidebar-status-dot" aria-hidden="true"></span><span data-de="Lokaler Arbeitsplatz" data-fr="Poste de travail local"></span></div></aside><div class="stage-bar" role="region" aria-labelledby="workspace-stage"><div><span class="eyebrow" data-de="VORGANG · LOKAL" data-fr="DOSSIER · LOCAL"></span><h2 id="workspace-stage"></h2></div><div class="stage-actions"><button id="open-writing" data-view="overview" data-de="Protokoll schreiben" data-fr="Rédiger le rapport">Protokoll schreiben</button><span class="muted" data-de="Alt + 1–9: Arbeitsbereiche · Alt + F: Suche" data-fr="Alt + 1–9 : espaces · Alt + F : recherche"></span><button class="secondary" id="guide-back" hidden>←</button><button id="guide-next" hidden>→</button></div></div><main class="workspace">
+    <aside class="studio-bar" aria-label="Arbeitsplatz / Espace de travail"><div class="sidebar-heading" data-de="VORGANGSBEARBEITUNG" data-fr="GESTION DU DOSSIER"></div><nav id="studio-nav" aria-label="Arbeitsbereiche"></nav><div class="sidebar-heading sidebar-tools-heading" data-de="WERKZEUGE" data-fr="OUTILS"></div><div class="studio-tools"><button class="secondary" id="guide-toggle">Geführter Assistent</button><button class="secondary" id="layout-toggle">Fokusansicht</button></div><div class="sidebar-bottom"><span class="sidebar-status-dot" aria-hidden="true"></span><span data-de="Lokaler Arbeitsplatz" data-fr="Poste de travail local"></span></div></aside><div class="stage-bar" role="region" aria-labelledby="workspace-stage"><div><span class="eyebrow" data-de="VORGANG · LOKAL" data-fr="DOSSIER · LOCAL"></span><h2 id="workspace-stage"></h2></div><div class="stage-actions"><span class="muted" data-de="Alt + 1–9: Arbeitsbereiche · Alt + F: Suche" data-fr="Alt + 1–9 : espaces · Alt + F : recherche"></span><button class="secondary" id="guide-back" hidden>←</button><button id="guide-next" hidden>→</button></div></div><main class="workspace">
       <section class="panel library">
         <div class="panel-top">
           <span class="step">01</span>
@@ -86,6 +93,23 @@
         </div>
       </section>
       <div class="composer">
+        <section class="panel home-start" data-view="overview" aria-labelledby="home-title">
+          <h2 id="home-title" data-de="Was möchtest du erledigen?" data-fr="Que souhaitez-vous faire ?"></h2>
+          <div class="home-actions">
+            <button id="open-writing" class="home-action home-action-primary">
+              <strong data-de="Protokoll schreiben" data-fr="Rédiger le rapport"></strong>
+              <span data-de="Freitext und Vorlagen im Editor" data-fr="Texte libre et modèles dans l’éditeur"></span>
+            </button>
+            <button id="home-vault" class="home-action secondary">
+              <strong data-de="Vorgang öffnen" data-fr="Ouvrir un dossier"></strong>
+              <span data-de="Gespeicherten Vorgang im Tresor suchen" data-fr="Retrouver un dossier dans le coffre"></span>
+            </button>
+            <button id="home-forms" class="home-action secondary">
+              <strong data-de="Word-Formular ausfüllen" data-fr="Remplir un formulaire Word"></strong>
+              <span data-de="Vorhandene Vorgangsdaten übernehmen" data-fr="Réutiliser les données du dossier"></span>
+            </button>
+          </div>
+        </section>
         <section class="panel case-overview" data-view="overview"><div class="panel-top"><span class="step">01</span><div class="panel-title"><h2 data-de="Vorgangsübersicht" data-fr="Vue générale du dossier"></h2><p data-de="Arbeitsdaten bleiben lokal. Speichere sie bei Bedarf verschlüsselt im Tresor." data-fr="Les données restent locales. Enregistrez-les dans le coffre chiffré si nécessaire."></p></div></div><div id="case-metrics" class="metric-grid"></div><div id="case-meta" class="entity-fields"></div></section><section class="panel context" data-view="overview">
           <div class="panel-top">
             <span class="step">02</span>
@@ -522,25 +546,25 @@
       <span class="privacy-dot"></span> Traitement dans le navigateur · Les données restent locales. Le coffre et le brouillon sont facultatifs et chiffrés.
     </footer>
     <script src="version.js"></script>
-    <script src="features.js?v=25" defer></script>
-    <script src="data.js?v=25" defer></script>
-    <script src="export.js?v=25" defer></script>
-    <script src="app.js?v=25" defer></script>
-    <script src="studio.js?v=25" defer></script>
-    <script src="vendor/jszip.min.js?v=25" defer></script>
-    <script src="vendor/docx-preview.min.js?v=25" defer></script>
-    <script src="docx-forms.js?v=25" defer></script>
-    <script src="forms-data.js?v=25" defer></script>
-    <script src="vault.js?v=25" defer></script>
-    <script src="pro.js?v=25" defer></script>
-    <script src="draft.js?v=25" defer></script>
-    <script src="proof-ui.js?v=25" defer></script>
-    <script src="forms.js?v=25" defer></script>
-    <script src="akte.js?v=25" defer></script>
-    <script src="checks.js?v=25" defer></script>
-    <script src="delikt.js?v=25" defer></script>
-    <script src="writer.js?v=25" defer></script>
-    <script src="extras.js?v=25" defer></script>
+    <script src="features.js?v=26" defer></script>
+    <script src="data.js?v=26" defer></script>
+    <script src="export.js?v=26" defer></script>
+    <script src="app.js?v=26" defer></script>
+    <script src="studio.js?v=26" defer></script>
+    <script src="vendor/jszip.min.js?v=26" defer></script>
+    <script src="vendor/docx-preview.min.js?v=26" defer></script>
+    <script src="docx-forms.js?v=26" defer></script>
+    <script src="forms-data.js?v=26" defer></script>
+    <script src="vault.js?v=26" defer></script>
+    <script src="pro.js?v=26" defer></script>
+    <script src="draft.js?v=26" defer></script>
+    <script src="proof-ui.js?v=26" defer></script>
+    <script src="forms.js?v=26" defer></script>
+    <script src="akte.js?v=26" defer></script>
+    <script src="checks.js?v=26" defer></script>
+    <script src="delikt.js?v=26" defer></script>
+    <script src="writer.js?v=26" defer></script>
+    <script src="extras.js?v=26" defer></script>
   </body>
 </html>
 
