@@ -43,3 +43,7 @@ Case-centered workspace with person roles, vehicle and object registers, timelin
 - Local attachments up to 12 MB total per case, 20 files, SHA-256 digests and manual reference/transfer notes. Attachments are not an official chain-of-custody/audit log. Never open an untrusted file; files are not executed or embedded.
 - Native DOCX export, browser-local print/Save as PDF, dark appearance, improved validation. Print destinations and browser/OS settings are outside the app’s control; select local PDF rather than a cloud printer.
 - Limitations: offline use requires an initial successful cache installation; the browser can remove local storage. The vault is not an agency-approved records management or evidence system and cannot protect against a compromised browser profile/device. Fictional data only until independently authorized and assessed.
+
+## Word forms inside the workspace
+
+"Word-Formulare" is the 7th workspace (Alt + 7). It reads date, time and place from the overview and the persons from the people workspace, so nothing is typed twice. `formulare.html` only redirects to `/#formulare`. Forms and the data stay in memory; only the connected folder handle is remembered.

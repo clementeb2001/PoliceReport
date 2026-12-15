@@ -14,6 +14,6 @@ test('precache inventory and local-only policy',()=>{
  let ctx={self:{}};vm.runInNewContext(fs.readFileSync('version.js','utf8'),ctx);
  const {v,assets}=ctx.self.PR_RELEASE;
  for(const asset of assets){let path=asset.replace(/^\.\//,'').split('?')[0];if(path)assert.ok(fs.existsSync(path),asset)}
- for(const html of ['index.html','formulare.html']){const text=fs.readFileSync(html,'utf8');assert.match(text,/connect-src 'none'/);assert.match(text,/form-action 'none'/);assert.ok(!/<script[^>]+src="https?:/i.test(text));for(const m of text.matchAll(/(?:src|href)="([^"]+)\?v=(\d+)"/g)){assert.equal(m[2],v,m[1]);assert.ok(assets.includes('./'+m[1]+'?v='+v),m[1])}}
+ for(const html of ['index.html']){const text=fs.readFileSync(html,'utf8');assert.match(text,/connect-src 'none'/);assert.match(text,/form-action 'none'/);assert.ok(!/<script[^>]+src="https?:/i.test(text));for(const m of text.matchAll(/(?:src|href)="([^"]+)\?v=(\d+)"/g)){assert.equal(m[2],v,m[1]);assert.ok(assets.includes('./'+m[1]+'?v='+v),m[1])}}
  const sw=fs.readFileSync('sw.js','utf8');assert.match(sw,/request.method !== 'GET'/);assert.match(sw,/url.origin !== scope.origin/);assert.ok(!/\bfetch\(/.test(sw));
 });

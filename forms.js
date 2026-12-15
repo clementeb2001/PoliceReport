@@ -9,25 +9,14 @@
     if (cls) n.className = cls;
     return n;
   };
-  const PERSON_FIELDS = [
-    ['lastname', 'Name'],
-    ['firstname', 'Vorname'],
-    ['birthdate', 'Geburtsdatum'],
-    ['birthplace', 'Geburtsort'],
-    ['nationality', 'Staatsangehörigkeit'],
-    ['address', 'Adresse'],
-    ['phone', 'Telefon'],
-    ['profession', 'Beruf'],
-    ['idDocument', 'Ausweisdokument']
-  ];
   const state = {
     library: [], // { name, path, load: async () => ArrayBuffer }
     vorgang: [], // open forms { name, buffer, doc, gaps, manual, personFor, brackets }
     active: -1,
     defaultPerson: 0,
-    data: { general: {}, people: [] }
+    data: { general: {}, people: [] } // rebuilt from the case data on every refresh
   };
-  const status = (msg) => ($('status').textContent = msg || '');
+  const status = (msg) => ($('f-status').textContent = msg || '');
 
   // ---------- remembered folder (only the handle, never file contents) ----------
   const idb = () =>
@@ -83,7 +72,7 @@
   }
   function renderLibrary() {
     const box = $('library'),
-      q = $('search').value.toLowerCase().trim();
+      q = $('f-search').value.toLowerCase().trim();
     box.replaceChildren();
     const items = state.library.filter((i) => (i.path + i.name).toLowerCase().includes(q));
     if (!state.library.length)
@@ -140,68 +129,43 @@
     return v;
   }
 
-  // ---------- data panel ----------
-  const GENERAL = ['date', 'time', 'place', 'unit', 'reportNo', 'officer1'];
-  for (const k of GENERAL) {
-    $('g-' + k).addEventListener('input', (e) => {
-      state.data.general[k] = e.target.value;
+  // ---------- case data (typed once in the overview / people workspaces) ----------
+  const val = (id) => ($(id) ? $(id).value.trim() : '');
+  function splitName(name) {
+    name = (name || '').trim();
+    if (name.includes(',')) {
+      const [last, ...rest] = name.split(',');
+      return { lastname: last.trim(), firstname: rest.join(',').trim() };
+    }
+    const i = name.lastIndexOf(' ');
+    return i < 0 ? { lastname: name, firstname: '' } : { firstname: name.slice(0, i), lastname: name.slice(i + 1) };
+  }
+  function syncData() {
+    const g = state.data.general;
+    g.date = val('context-date');
+    g.time = val('context-time');
+    g.place = val('context-place');
+    g.unit = val('f-unit');
+    g.reportNo = val('f-reportNo');
+    g.officer1 = val('f-officer1');
+    const list = typeof people === 'undefined' ? [] : people;
+    state.data.people = list.map((p) => ({
+      ...splitName(p.name),
+      birthdate: p.birth || '',
+      birthplace: p.birthplace || '',
+      nationality: p.nationality || '',
+      address: p.address || '',
+      phone: p.contact || '',
+      profession: p.profession || '',
+      idDocument: p.idDocument || ''
+    }));
+    state.defaultPerson = Math.min(state.defaultPerson, Math.max(0, state.data.people.length - 1));
+  }
+  const personName = (p, i) => 'Person ' + (i + 1) + (p.lastname || p.firstname ? ': ' + PRData.personValue('fullname', p) : '');
+  for (const id of ['f-unit', 'f-reportNo', 'f-officer1']) $(id).addEventListener('input', () => {
+      syncData();
       refresh();
     });
-  }
-  $('now').onclick = () => {
-    const d = new Date(),
-      p = (n) => String(n).padStart(2, '0');
-    state.data.general.date = p(d.getDate()) + '.' + p(d.getMonth() + 1) + '.' + d.getFullYear();
-    state.data.general.time = p(d.getHours()) + ':' + p(d.getMinutes());
-    $('g-date').value = state.data.general.date;
-    $('g-time').value = state.data.general.time;
-    refresh();
-  };
-  const personName = (p, i) =>
-    'Person ' + (i + 1) + (p.lastname || p.firstname ? ': ' + PRData.personValue('fullname', p) : '');
-  function renderPeople() {
-    const box = $('people');
-    box.replaceChildren();
-    if (!state.data.people.length) box.append(el('p', 'Keine Personen erfasst.', 'empty'));
-    state.data.people.forEach((p, i) => {
-      const card = el('div', undefined, 'person-card'),
-        head = el('header'),
-        title = el('span', personName(p, i));
-      const del = el('button', 'Entfernen', 'danger small');
-      del.type = 'button';
-      del.onclick = () => {
-        state.data.people.splice(i, 1);
-        for (const f of state.vorgang)
-          for (const k of Object.keys(f.personFor)) if (f.personFor[k] === i) delete f.personFor[k];
-        state.defaultPerson = 0;
-        renderPeople();
-        renderFill();
-        schedulePreview();
-      };
-      head.append(title, del);
-      card.append(head);
-      for (const [key, label] of PERSON_FIELDS) {
-        const l = el('label', label),
-          inp = el('input');
-        inp.value = p[key] || '';
-        inp.autocomplete = 'off';
-        inp.oninput = () => {
-          p[key] = inp.value;
-          title.textContent = personName(p, i);
-          refresh();
-          updatePersonOptions();
-        };
-        l.append(inp);
-        card.append(l);
-      }
-      box.append(card);
-    });
-  }
-  $('add-person').onclick = () => {
-    state.data.people.push({});
-    renderPeople();
-    renderFill();
-  };
 
   // ---------- fill panel ----------
   function renderTabs() {
@@ -388,7 +352,7 @@
     timer = setTimeout(async () => {
       const my = ++token,
         form = state.vorgang[state.active],
-        box = $('preview');
+        box = $('f-preview');
       if (!form) {
         box.replaceChildren(el('p', 'Wähle links ein Formular aus.', 'empty'));
         return;
@@ -410,7 +374,7 @@
   }
   // scale the pages so a whole page width always fits into the preview panel
   function fitPreview() {
-    const box = $('preview'),
+    const box = $('f-preview'),
       avail = box.clientWidth - 26;
     for (const page of box.querySelectorAll('section.docx')) {
       page.style.zoom = '';
@@ -523,7 +487,7 @@
       if (e && e.name !== 'AbortError') status('Ordner konnte nicht geöffnet werden: ' + e.message);
     }
   };
-  $('pick').onclick = () => $('file').click();
+  $('pick').onclick = () => $('f-file').click();
   function addFiles(files) {
     const docs = [...files].filter((f) => /\.docx$/i.test(f.name));
     if (!docs.length) return status('Bitte Word-Dateien (.docx) wählen.');
@@ -534,16 +498,16 @@
     renderLibrary();
     status(docs.length + ' Datei(en) geladen (nur für diese Sitzung).');
   }
-  $('file').onchange = () => {
-    addFiles($('file').files);
-    $('file').value = '';
+  $('f-file').onchange = () => {
+    addFiles($('f-file').files);
+    $('f-file').value = '';
   };
   document.addEventListener('dragover', (e) => e.preventDefault());
   document.addEventListener('drop', (e) => {
     e.preventDefault();
     if (e.dataTransfer && e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
   });
-  $('search').oninput = renderLibrary;
+  $('f-search').oninput = renderLibrary;
   (async () => {
     if (!hasFolderPicker) return;
     try {
@@ -559,57 +523,27 @@
     } catch {}
   })();
 
-  // ---------- reset, leaving, offline ----------
-  $('reset').onclick = () => {
-    if (
-      !state.vorgang.length &&
-      !state.data.people.length &&
-      !Object.values(state.data.general).some(Boolean)
-    )
-      return;
-    if (!confirm('Vorgang, Angaben und Personen löschen?')) return;
-    state.vorgang = [];
-    state.active = -1;
-    state.defaultPerson = 0;
-    state.data = { general: {}, people: [] };
-    for (const k of GENERAL) $('g-' + k).value = '';
-    renderPeople();
-    renderTabs();
-    renderFill();
-    schedulePreview();
-    status('');
+  // ---------- reset, leaving ----------
+  window.PRForms = {
+    hasWork: () => state.vorgang.length > 0,
+    shown() {
+      syncData();
+      renderFill();
+      schedulePreview();
+    },
+    reset() {
+      state.vorgang = [];
+      state.active = -1;
+      state.defaultPerson = 0;
+      for (const id of ['f-unit', 'f-reportNo', 'f-officer1']) $(id).value = '';
+      renderTabs();
+      renderFill();
+      schedulePreview();
+      status('');
+    }
   };
-  window.addEventListener('beforeunload', (e) => {
-    if (state.vorgang.length || state.data.people.length || Object.values(state.data.general).some(Boolean)) {
-      e.preventDefault();
-      e.returnValue = '';
-    }
-  });
   window.addEventListener('pagehide', () => $('print-root').replaceChildren());
-  async function checkOffline() {
-    try {
-      const reg = await navigator.serviceWorker.getRegistration();
-      if (reg?.active?.state !== 'activated' || !(await caches.has(PR_RELEASE.cache))) return false;
-      const c = await caches.open(PR_RELEASE.cache);
-      const ok = (
-        await Promise.all(PR_RELEASE.assets.map((p) => c.match(new URL(p, location.href).href)))
-      ).every((r) => r?.ok);
-      $('offline').textContent = ok ? 'Offline-Cache bereit' : 'Offline-Cache wird vorbereitet…';
-      $('offline').classList.toggle('pending', !ok);
-      return ok;
-    } catch {
-      return false;
-    }
-  }
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
-    let probes = 0;
-    const t = setInterval(async () => {
-      if ((await checkOffline()) || ++probes > 120) clearInterval(t);
-    }, 1000);
-  }
   renderLibrary();
-  renderPeople();
   renderTabs();
   renderFill();
 })();

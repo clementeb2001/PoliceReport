@@ -248,6 +248,7 @@ test('session-only import keeps templates in memory only', async () => {
 });
 
 // ---------- forms mode ----------
+const nav = (page, name) => page.locator('#studio-nav button', { hasText: name }).click();
 const asFile = (name, buffer) => ({ name, mimeType: 'application/octet-stream', buffer });
 async function openForms(opts = {}) {
   const o = await open({ acceptDownloads: true, ...opts });
@@ -262,7 +263,8 @@ async function openForms(opts = {}) {
       window.__printed = document.getElementById('print-root').innerText;
     };
   });
-  await o.page.goto(base + 'formulare.html');
+  await o.page.reload(); // so the init script applies
+  await nav(o.page, 'Word-Formulare');
   return o;
 }
 const docxText = async (buf) => {
@@ -270,13 +272,14 @@ const docxText = async (buf) => {
   return xml.replace(/<\/w:p>/g, '\n').replace(/<[^>]+>/g, '');
 };
 async function enterPerson(page) {
-  await page.fill('#g-date', '15.12.2026');
-  await page.fill('#g-time', '10:30');
+  await nav(page, 'Übersicht');
+  await page.fill('#context-date', '15.12.2026');
+  await page.fill('#context-time', '10:30');
+  await nav(page, 'Personen');
   await page.click('#add-person');
-  const inputs = page.locator('#people input');
-  await inputs.nth(0).fill('Muster');
-  await inputs.nth(1).fill('Max');
-  await inputs.nth(2).fill('01.02.1990');
+  await page.locator('#people input').nth(0).fill('Max Muster');
+  await page.getByLabel('Geburtsdatum').fill('01.02.1990');
+  await nav(page, 'Word-Formulare');
 }
 
 test(
@@ -284,22 +287,22 @@ test(
   { timeout: 60000 },
   async () => {
     const { ctx, page, errors } = await openForms();
-    await page.setInputFiles('#file', asFile('Personalien.docx', await fixtures.dotsForm()));
+    await page.setInputFiles('#f-file', asFile('Personalien.docx', await fixtures.dotsForm()));
     await enterPerson(page);
     await page.locator('.lib-item').first().click();
     await page.waitForSelector('.gap-row');
     assert.match(await page.textContent('#fill-body .muted'), /8 Lücken erkannt, 5 automatisch gefüllt/);
     assert.equal(await page.inputValue('#gap-g0'), 'Muster');
     assert.equal(await page.inputValue('#gap-g2'), '01.02.1990');
-    await page.waitForFunction(() => /Vorname: Max/.test(document.getElementById('preview').innerText));
+    await page.waitForFunction(() => /Vorname: Max/.test(document.getElementById('f-preview').innerText));
     // manual override wins, clearing it returns to the automatic value
     await page.fill('#gap-g1', 'Maximilian');
     await page.waitForFunction(() =>
-      /Vorname: Maximilian/.test(document.getElementById('preview').innerText)
+      /Vorname: Maximilian/.test(document.getElementById('f-preview').innerText)
     );
     await page.fill('#gap-g1', '');
     await page.waitForFunction(() =>
-      /Vorname: Max(?!imilian)/.test(document.getElementById('preview').innerText)
+      /Vorname: Max(?!imilian)/.test(document.getElementById('f-preview').innerText)
     );
     const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#save')]);
     assert.deepEqual(await page.evaluate(() => window.__downloads), ['Personalien (ausgefüllt).docx']);
@@ -316,7 +319,7 @@ test(
   { timeout: 60000 },
   async () => {
     const { ctx, page } = await openForms();
-    await page.setInputFiles('#file', [
+    await page.setInputFiles('#f-file', [
       asFile('Personalien.docx', await fixtures.dotsForm()),
       asFile('Kontrollen.docx', await fixtures.sdtForm())
     ]);
@@ -352,18 +355,16 @@ test(
 
 test('forms: legacy form fields (text, dropdown, checkbox) can be filled', { timeout: 60000 }, async () => {
   const { ctx, page } = await openForms();
-  await page.setInputFiles('#file', asFile('Felder.docx', await fixtures.fieldForm()));
-  await page.fill('#g-place', 'x');
-  await page.click('#add-person');
-  await page.locator('#people input').nth(0).fill('Muster');
+  await page.setInputFiles('#f-file', asFile('Felder.docx', await fixtures.fieldForm()));
+  await enterPerson(page);
   await page.locator('.lib-item').first().click();
   await page.waitForSelector('.gap-row');
   await page.selectOption('#gap-g1', 'weiblich');
   await page.check('#gap-g2');
   await page.waitForFunction(
     () =>
-      /weiblich/.test(document.getElementById('preview').innerText) &&
-      /☒/.test(document.getElementById('preview').innerText)
+      /weiblich/.test(document.getElementById('f-preview').innerText) &&
+      /☒/.test(document.getElementById('f-preview').innerText)
   );
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#save')]);
   const xml = await (await JSZip.loadAsync(fs.readFileSync(await dl.path())))
@@ -416,7 +417,7 @@ test('forms: a connected folder is scanned (mocked directory picker)', { timeout
 test('forms: no accessibility violations (axe)', { timeout: 60000 }, async () => {
   const axe = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
   const { ctx, page } = await openForms({ bypassCSP: true });
-  await page.setInputFiles('#file', asFile('Personalien.docx', await fixtures.dotsForm()));
+  await page.setInputFiles('#f-file', asFile('Personalien.docx', await fixtures.dotsForm()));
   await enterPerson(page);
   await page.locator('.lib-item').first().click();
   await page.waitForSelector('.gap-row');
@@ -436,7 +437,7 @@ test(
   { timeout: 60000 },
   async () => {
     const { ctx, page } = await openForms();
-    await page.setInputFiles('#file', [
+    await page.setInputFiles('#f-file', [
       asFile('Personalien.docx', await fixtures.dotsForm()),
       asFile('Kontrollen.docx', await fixtures.sdtForm())
     ]);
@@ -460,7 +461,6 @@ test('Studio 5: encrypted vault, attachment, DOCX and offline navigation', { tim
   await new Promise(resolve => { server.close(resolve); server.closeAllConnections(); });
   try {
   await page.reload();
-  await page.getByRole('link', { name: 'Protokoll-Editor' }).click();
   await page.getByLabel('Vorgangstitel', { exact: true }).fill('FIKTIVER VORGANG');
   await page.getByRole('button', { name: 'Bericht · 0', exact: true }).click();
   await page.click('#add-free');
@@ -502,9 +502,10 @@ test('forms: the page works offline once cached', { timeout: 120000 }, async () 
   server.close();
   server.closeAllConnections();
   await page.reload();
-  await page.setInputFiles('#file', asFile('Personalien.docx', await fixtures.dotsForm()));
+  await nav(page, 'Word-Formulare');
+  await page.setInputFiles('#f-file', asFile('Personalien.docx', await fixtures.dotsForm()));
   await page.locator('.lib-item').first().click();
   await page.waitForSelector('.gap-row');
-  await page.waitForFunction(() => /PERSONALIEN/.test(document.getElementById('preview').innerText));
+  await page.waitForFunction(() => /PERSONALIEN/.test(document.getElementById('f-preview').innerText));
   await ctx.close();
 });
