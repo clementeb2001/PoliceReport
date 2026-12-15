@@ -449,6 +449,21 @@ test(
   }
 );
 
+test('one program: data typed once is used by the report and by the forms', { timeout: 60000 }, async () => {
+  const { ctx, page } = await open();
+  await page.fill('#context-place', 'Bern');
+  await page.click('#add-person');
+  await page.locator('#people input').nth(0).fill('Muster');
+  await page.locator('#people input').nth(1).fill('Max');
+  await page.click('#tab-forms');
+  assert.equal(await page.inputValue('#context-place'), 'Bern');
+  assert.equal(await page.locator('#people input').nth(1).inputValue(), 'Max');
+  await page.click('#tab-report');
+  assert.equal(await page.inputValue('#context-place'), 'Bern');
+  assert.equal(await page.locator('#shared-panel').count(), 1);
+  await ctx.close();
+});
+
 // keep last: it stops the test server
 test('forms: the page works offline once cached', { timeout: 120000 }, async () => {
   const { ctx, page } = await openForms();
@@ -464,20 +479,5 @@ test('forms: the page works offline once cached', { timeout: 120000 }, async () 
   await page.locator('.lib-item').first().click();
   await page.waitForSelector('.gap-row');
   await page.waitForFunction(() => /PERSONALIEN/.test(document.getElementById('f-preview').innerText));
-  await ctx.close();
-});
-
-test('one program: data typed once is used by the report and by the forms', { timeout: 60000 }, async () => {
-  const { ctx, page } = await open();
-  await page.fill('#context-place', 'Bern');
-  await page.click('#add-person');
-  await page.locator('#people input').nth(0).fill('Muster');
-  await page.locator('#people input').nth(1).fill('Max');
-  await page.click('#tab-forms');
-  assert.equal(await page.inputValue('#context-place'), 'Bern');
-  assert.equal(await page.locator('#people input').nth(1).inputValue(), 'Max');
-  await page.click('#tab-report');
-  assert.equal(await page.inputValue('#context-place'), 'Bern');
-  assert.equal(await page.locator('#shared-panel').count(), 1);
   await ctx.close();
 });
