@@ -1,3 +1,4 @@
+import './version.js';
 import init,{LtEngine,detect_json} from './lt_wasm.js';
 const hashes={
  'lt_wasm_bg.wasm':'5bdfeaacec8fb315ba26917a2dc3e2eeb41f8bc2b4ea6028c599ee2004bf81ce',
@@ -7,7 +8,7 @@ const hashes={
 const engines=new Map();
 let core;
 async function bytes(name){
- const cache=await caches.open('policereport-studio-3.1-v7');const response=await cache.match(new URL(name,import.meta.url).href);
+ const cache=await caches.open(self.PR_RELEASE.cache);const response=await cache.match(new URL(name,import.meta.url).href);
  if(!response?.ok)throw Error('Offline language files are not cached yet. Reload online and wait for the offline cache.');
  const data=await response.arrayBuffer();
  if(hashes[name]){const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),b=>b.toString(16).padStart(2,'0')).join('');if(hash!==hashes[name])throw Error('Language file integrity check failed');}

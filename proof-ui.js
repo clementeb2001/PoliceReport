@@ -42,7 +42,7 @@
   const id=++sequence;checking=true;clearResults();$('run-proof').disabled=true;$('accept-proof').disabled=true;status(t('Prüfe Rechtschreibung, Grammatik, Zeichensetzung und Stil lokal…','Vérification locale de l’orthographe, de la grammaire, de la ponctuation et du style…'));
   if(!await ready()){if(id!==sequence)return;checking=false;$('run-proof').disabled=false;$('accept-proof').disabled=false;status(t('Die Sprachpakete sind noch nicht vollständig gespeichert. Bitte einmal online laden, bis der Offline-Cache bereit ist.','Les ressources ne sont pas encore intégralement stockées. Charger en ligne jusqu’à ce que le cache soit prêt.'));return}
   if(id!==sequence)return;
-  if(!worker){worker=new Worker('./proof-worker.js?v=7',{type:'module'});worker.onmessage=({data})=>{
+  if(!worker){worker=new Worker('./proof-worker.js?v='+window.PR_RELEASE.v,{type:'module'});worker.onmessage=({data})=>{
     if(data.id!==sequence)return;checking=false;$('run-proof').disabled=false;$('accept-proof').disabled=false;
     if(data.error){status(t('Lokale Sprachprüfung konnte nicht abgeschlossen werden: ','La correction locale a échoué : ')+data.error);return}
     checkedText=$('proof-text').value;lastResult=data;renderResult(data)

@@ -9,7 +9,7 @@ const frDefaults=[
 ['Contact avec une autorité','Le {{date}} à {{heure}}, nous avons pris contact avec {{autorité}} concernant {{objet}}. Instructions reçues : {{instructions}}.'],
 ['Constatations','À {{lieu}}, le {{date}} à {{heure}}, les constatations suivantes ont été effectuées : {{observations}}.'],
 ['Notification','Le {{date}} à {{heure}}, à {{lieu}}, {{personne}} a reçu la notification suivante : {{notification}}. Réaction : {{réaction}}.'],
-['Transport','Le {{date}} à {{heure}}, {{personne}} a été transportée de {{départ}} à {{destination}}. Modalités : {{modalités}}.'],
+['Transport','Le {{date}} à {{heure}}, [[form:l’intéressé|l’intéressée|les intéressés|les intéressées]] {{personne}} [[form:a été transporté|a été transportée|ont été transportés|ont été transportées]] de {{départ}} à {{destination}}. Modalités : {{modalités}}.'],
 ['Chronologie libre','Le {{date}} à {{heure}}, à {{lieu}}, {{événement}}.']
 ].map(([title,body],i)=>({id:'base-'+i,title,body}));
 const deDefaults=[
@@ -48,9 +48,9 @@ const translations={
 ' champ(s) manquant(s)':' fehlende Felder','Champs complétés':'Alle Felder ausgefüllt','Aucun passage':'Kein Abschnitt',
 'Effacer le rapport et les personnes de cette session ?':'Protokoll und Personen dieser Sitzung löschen?',
 'Texte copié.':'Text kopiert.','Copie indisponible. Sélectionnez le texte manuellement.':'Kopieren nicht möglich. Bitte markiere den Text manuell.',
-'Modèles importés.':'Vorlagen importiert.','Fichier JSON invalide.':'Ungültige JSON-Datei.',
+'Modèles importés.':'Vorlagen importiert.','Fichier JSON invalide.':'Ungültige JSON-Datei.','Aucun nouveau modèle (déjà présents).':'Keine neuen Vorlagen (bereits vorhanden).',
 'Cache hors ligne prêt':'Offline-Cache bereit','Mode local · cache indisponible':'Lokale Verarbeitung · Offline-Cache nicht verfügbar',
-'Rechercher':'Suchen','Rechercher un modèle…':'Textbaustein suchen…'
+'Rechercher':'Suchen','Rétablir les modèles standard':'Standardvorlagen wiederherstellen','Rechercher un modèle…':'Textbaustein suchen…'
 };
 Object.assign(translations,{
 'Assistant de rédaction · Version 2':'Protokollassistent · Version 2',
@@ -108,11 +108,15 @@ const countText=(n,deOne,deMany,frOne,frMany)=>n+' '+(lang==='de'?(n===1?deOne:d
 const keyFor=l=>l==='fr'?'policereport.templates.v1':'policereport.templates.de.v1';
 const favKey=l=>'policereport.favourites.'+l+'.v1';
 const uid=()=>crypto.randomUUID();
+// Prototype-free maps: field names like {{constructor}} must never resolve to Object.prototype members.
+const dict=o=>Object.assign(Object.create(null),o);
 function valid(t){return t&&typeof t.title==='string'&&t.title.trim()&&typeof t.body==='string'&&t.body.trim()&&t.title.length<=100&&t.body.length<=30000}
 function safeCategory(t){return Object.hasOwn(groups,t.category)?t.category:((t.id||'').match(/^(?:de-)?base-(\d+)$/)?baseGroups[Number(t.id.match(/\d+$/)[0])]||'general':'custom')}
+const staleTransportFr='Le {{date}} à {{heure}}, {{personne}} a été transportée de {{départ}} à {{destination}}. Modalités : {{modalités}}.';
 function loadTemplates(){
  const defaults=[...(lang==='de'?deDefaults:frDefaults),...PRFeatures.smart[lang]];templates=defaults.map(t=>({...t}));
- try{const saved=JSON.parse(localStorage.getItem(keyFor(lang)));if(Array.isArray(saved)&&saved.every(valid)){templates=saved.map(t=>({id:typeof t.id==='string'?t.id:uid(),title:t.title,body:t.body,category:safeCategory(t)}));const migration='policereport.smart-v3.'+lang;if(!localStorage.getItem(migration)){for(const t of PRFeatures.smart[lang])if(!templates.some(x=>x.id===t.id))templates.push({...t});localStorage.setItem(keyFor(lang),JSON.stringify(templates));localStorage.setItem(migration,'1')}}}catch{}
+ try{const saved=JSON.parse(localStorage.getItem(keyFor(lang)));if(Array.isArray(saved)&&saved.every(valid)){templates=saved.map(t=>({id:typeof t.id==='string'?t.id:uid(),title:t.title,body:t.body,category:safeCategory(t)}));const migration='policereport.smart-v3.'+lang;if(!localStorage.getItem(migration)){for(const t of PRFeatures.smart[lang])if(!templates.some(x=>x.id===t.id))templates.push({...t});localStorage.setItem(keyFor(lang),JSON.stringify(templates));localStorage.setItem(migration,'1')}
+  if(lang==='fr'&&!localStorage.getItem('policereport.fix-transport.fr')){const fixed=frDefaults[8];for(const t of templates)if(t.id===fixed.id&&t.body===staleTransportFr)t.body=fixed.body;localStorage.setItem(keyFor(lang),JSON.stringify(templates));localStorage.setItem('policereport.fix-transport.fr','1')}}}catch{}
  try{const saved=JSON.parse(localStorage.getItem(favKey(lang)));favourites=new Set(Array.isArray(saved)?saved:[])}catch{favourites=new Set()}
 }
 function save(){try{localStorage.setItem(keyFor(lang),JSON.stringify(templates));localStorage.setItem('policereport.smart-v3.'+lang,'1');}catch{$('status').textContent=tr('Enregistrement local indisponible.')}renderTemplates()}
@@ -141,13 +145,13 @@ function applyLanguage(){
  $('cancel').setAttribute('aria-label',tr('Annuler'));$('status').textContent='';fillCategories();renderPeople();renderTemplates();renderSections();window.updateProofReady?.();
 }
 function contextValue(f){const k=f.toLowerCase();return ['date','datum'].includes(k)?$('context-date').value.trim():['heure','uhrzeit'].includes(k)?$('context-time').value.trim():['lieu','ort'].includes(k)?$('context-place').value.trim():''}
-function sectionValue(s,f){if(f==='@grammaticalForm')return '';const p=people.find(x=>x.id===s.persons[f]);return (p?p.name:s.values[f])||''}
+function sectionValue(s,f){if(f==='@grammaticalForm')return '';const p=Object.hasOwn(s.persons,f)?people.find(x=>x.id===s.persons[f]):null;return (p?p.name:Object.hasOwn(s.values,f)?s.values[f]:'')||''}
 function applyContext(){let count=0;for(const s of sections)for(const f of fields(PRFeatures.activeBody(s))){const v=contextValue(f);if(v&&!sectionValue(s,f).trim()){s.values[f]=v;count++}}
  renderSections();$('status').textContent=tr('Champs vides complétés : ')+count;
 }
 function addSection(t){
- const values={};for(const f of fields(t.body)){const v=contextValue(f);if(v)values[f]=v;}
- sections.push({id:uid(),title:t.title,body:t.body,values,persons:{},options:{},grammar:''});renderSections();
+ const values=dict();for(const f of fields(t.body)){const v=contextValue(f);if(v)values[f]=v;}
+ sections.push({id:uid(),title:t.title,body:t.body,values,persons:dict(),options:dict(),grammar:''});renderSections();
 }
 function renderPeople(){
  const box=$('people');box.replaceChildren();if(!people.length)box.append(el('div',tr('Aucune personne renseignée.'),'empty'));
@@ -174,20 +178,20 @@ function renderSections(){
   const c=el('article',undefined,'item section-item'),h=el('div',undefined,'section-head'),heading=el('div'),acts=el('div',undefined,'section-actions'),inputs=el('div',undefined,'section-fields'),state=el('span',undefined,'section-state');
   state.dataset.sectionId=s.id;heading.append(el('strong',(i+1)+'. '+s.title,'section-title'),el('br'),state);
   const up=button('↑',()=>move(i,-1),'secondary',tr('Déplacer vers le haut')),down=button('↓',()=>move(i,1),'secondary',tr('Déplacer vers le bas'));up.disabled=!i;down.disabled=i===sections.length-1;
-  acts.append(up,down,button(tr('Dupliquer'),()=>{sections.splice(i+1,0,{...s,id:uid(),values:{...s.values},persons:{...s.persons},options:{...s.options}});renderSections()}),button(tr('Retirer'),()=>{sections.splice(i,1);renderSections()},'danger'));h.append(heading,acts);c.append(h);
+  acts.append(up,down,button(tr('Dupliquer'),()=>{sections.splice(i+1,0,{...s,id:uid(),values:dict(s.values),persons:dict(s.persons),options:dict(s.options)});renderSections()}),button(tr('Retirer'),()=>{sections.splice(i,1);renderSections()},'danger'));h.append(heading,acts);c.append(h);
   const controls=el('div',undefined,'section-options');
   if(PRFeatures.hasVariant(s.body)){
    const l=el('label',tr('Forme grammaticale')),sel=el('select');
    sel.append(new Option(tr('Choisir…'),''),new Option(tr('Masculin singulier'),'m'),new Option(tr('Féminin singulier'),'f'),new Option(tr('Pluriel masculin / mixte'),'p'),new Option(tr('Pluriel féminin'),'pf'));
    sel.value=s.grammar||'';sel.onchange=()=>{s.grammar=sel.value;renderSections()};l.append(sel);controls.append(l)
   }
-  for(const name of PRFeatures.options(s.body)){const l=el('label'),i=el('input');i.type='checkbox';i.checked=!!s.options?.[name];i.onchange=()=>{s.options={...s.options,[name]:i.checked};renderSections()};l.append(i,document.createTextNode(name));controls.append(l)}
+  for(const name of PRFeatures.options(s.body)){const l=el('label'),i=el('input');i.type='checkbox';i.checked=Object.hasOwn(s.options,name)&&!!s.options[name];i.onchange=()=>{s.options=dict({...s.options,[name]:i.checked});renderSections()};l.append(i,document.createTextNode(name));controls.append(l)}
   if(controls.children.length)c.append(controls);
   fields(PRFeatures.activeBody(s)).filter(f=>f!=='@grammaticalForm').forEach(f=>{
    if(['personne','person'].includes(f.toLowerCase())&&people.length){
-    const l=el('label',tr('Personne enregistrée')),sel=el('select');sel.dataset.person='';sel.append(new Option(tr('Saisie manuelle'),''));people.forEach(p=>sel.append(new Option(p.name||tr('Personne sans nom'),p.id)));sel.value=s.persons[f]||'';sel.onchange=()=>{s.persons[f]=sel.value;if(sel.value)delete s.values[f];renderSections()};l.append(sel);inputs.append(l);
+    const l=el('label',tr('Personne enregistrée')),sel=el('select');sel.dataset.person='';sel.append(new Option(tr('Saisie manuelle'),''));people.forEach(p=>sel.append(new Option(p.name||tr('Personne sans nom'),p.id)));sel.value=(Object.hasOwn(s.persons,f)&&s.persons[f])||'';sel.onchange=()=>{s.persons[f]=sel.value;if(sel.value)delete s.values[f];renderSections()};l.append(sel);inputs.append(l);
    }
-   if(!people.some(p=>p.id===s.persons[f]))inputs.append(field(f,s.values[f],v=>{s.values[f]=v;renderPreview()},isWide(f)));
+   if(!people.some(p=>p.id===s.persons[f]))inputs.append(field(f,Object.hasOwn(s.values,f)?s.values[f]:'',v=>{s.values[f]=v;renderPreview()},isWide(f)));
   });
   c.append(inputs);box.append(c)
  });renderPreview()
@@ -227,6 +231,7 @@ $('add-free').onclick=()=>addSection({title:tr('Texte libre'),body:lang==='de'?'
 function clearReport(){people=[];sections=[];reviewedText=null;reviewedSource=null;rawReport='';window.resetProof?.();for(const id of ['context-date','context-time','context-place'])$(id).value='';renderPeople();renderSections();$('status').textContent='';}
 $('open-privacy').onclick=()=>$('privacy-dialog').showModal();$('close-privacy').onclick=$('close-privacy-bottom').onclick=()=>$('privacy-dialog').close();
 window.addEventListener('pagehide',()=>{clearReport();$('search').value='';$('title').value='';$('body').value='';editing=null;if($('editor').open)$('editor').close()});
+window.addEventListener('beforeunload',e=>{if(sections.length||people.length){e.preventDefault();e.returnValue=''}});
 window.addEventListener('pageshow',e=>{if(e.persisted)clearReport()});
 $('reset').onclick=()=>{if(!sections.length&&!people.length&&!$('context-date').value&&!$('context-time').value&&!$('context-place').value||confirm(tr('Effacer le rapport et les personnes de cette session ?'))){clearReport()}};
 function download(name,data,type){const url=URL.createObjectURL(new Blob([data],{type})),a=el('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
@@ -235,10 +240,10 @@ $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(renderPrevie
 $('download').onclick=()=>{download(lang==='de'?'protokoll-fiktiv.txt':'rapport-fictif.txt',renderPreview(),'text/plain;charset=utf-8');$('status').textContent=tr('Téléchargement préparé.')};
 $('download-word').onclick=()=>{download(lang==='de'?'protokoll-fiktiv.rtf':'rapport-fictif.rtf',rtf(renderPreview()),'application/rtf');$('status').textContent=tr('Téléchargement préparé.')};
 $('export').onclick=()=>download('models-police-report-'+lang+'.json',JSON.stringify(templates,null,2),'application/json');
-$('import').onclick=()=>$('file').click();$('file').onchange=async()=>{try{const f=$('file').files[0];if(!f||f.size>1000000)throw Error();const a=JSON.parse(await f.text());if(!Array.isArray(a)||a.length>200||!a.every(valid))throw Error();templates=[...templates,...a.map(t=>({id:uid(),title:t.title,body:t.body,category:safeCategory(t)}))];onlyFavourites=false;$('search').value='';$('category-filter').value='';save();$('status').textContent=tr('Modèles importés.')}catch{$('status').textContent=tr('Fichier JSON invalide.')}$('file').value=''};
+$('restore').onclick=()=>{const defaults=[...(lang==='de'?deDefaults:frDefaults),...PRFeatures.smart[lang]],missing=defaults.filter(d=>!templates.some(t=>t.id===d.id));if(!missing.length){$('status').textContent=(lang==='de'?'Alle Standardvorlagen sind bereits vorhanden.':'Tous les modèles standard sont déjà présents.');return}if(!confirm((lang==='de'?'Gelöschte Standardvorlagen wiederherstellen?':'Rétablir les modèles standard supprimés ?')))return;templates=[...templates,...missing.map(t=>({...t}))];onlyFavourites=false;$('search').value='';$('category-filter').value='';save();$('status').textContent=countText(missing.length,'Vorlage wiederhergestellt.','Vorlagen wiederhergestellt.','modèle rétabli.','modèles rétablis.')};
+$('import').onclick=()=>$('file').click();$('file').onchange=async()=>{try{const f=$('file').files[0];if(!f||f.size>1000000)throw Error();const a=JSON.parse(await f.text());if(!Array.isArray(a)||a.length>200||!a.every(valid))throw Error();const fresh=a.filter(t=>!templates.some(x=>x.title===t.title&&x.body===t.body)).map(t=>({id:uid(),title:t.title,body:t.body,category:safeCategory(t)}));if(!fresh.length){$('status').textContent=tr('Aucun nouveau modèle (déjà présents).');$('file').value='';return}templates=[...templates,...fresh];onlyFavourites=false;$('search').value='';$('category-filter').value='';save();$('status').textContent=tr('Modèles importés.')}catch{$('status').textContent=tr('Fichier JSON invalide.')}$('file').value=''};
 loadTemplates();applyLanguage();
-const releaseCache='policereport-studio-3.1-v7';
-const releaseFiles=['./','./index.html','./style.css?v=7','./app.js?v=7','./features.js?v=7','./proof-ui.js?v=7','./proof-worker.js?v=7','./manifest.webmanifest','./icon.svg?v=7','./lt_wasm.js','./lt_wasm_bg.wasm','./de.pack.gz','./fr.pack.gz'];
+const releaseCache=PR_RELEASE.cache,releaseFiles=PR_RELEASE.assets;
 window.policeReportReleaseReady=async()=>{try{if(!await caches.has(releaseCache))return false;const c=await caches.open(releaseCache);return (await Promise.all(releaseFiles.map(path=>c.match(new URL(path,location.href).href)))).every(r=>r?.ok)}catch{return false}};
 async function checkOffline(){const ready=await window.policeReportReleaseReady();cacheState=ready?'Cache hors ligne prêt':'Préparation du cache hors ligne…';$('offline').textContent=tr(cacheState);$('offline').classList.toggle('pending',!ready);return ready}
 if('serviceWorker'in navigator){let probes=0;const timer=setInterval(async()=>{if(await checkOffline()||++probes>180)clearInterval(timer)},1000);checkOffline();navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(()=>navigator.serviceWorker.ready).then(checkOffline).catch(()=>{cacheState='Cache hors ligne incomplet';$('offline').textContent=tr(cacheState);$('offline').classList.add('pending')});}
