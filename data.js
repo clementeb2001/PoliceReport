@@ -275,3 +275,4 @@ Object.assign(translations, {
     'Optional: Der ausdrücklich aktivierte Entwurf wird höchstens 24 Stunden verschlüsselt in diesem Browser gespeichert; er wird beim Deaktivieren oder über „Neues Protokoll“ gelöscht. Die Verschlüsselung schützt nicht vor Personen, die dieses Browserprofil nutzen.'
 });
 Object.assign(translations, { 'Importer (session seulement)': 'Import (nur Sitzung)' });
+Object.assign(translations, { Formulare: 'Formulare' });

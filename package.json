@@ -8,7 +8,10 @@
     "test:e2e": "node --test tests/e2e.test.js"
   },
   "devDependencies": {
+    "@xmldom/xmldom": "^0.8.15",
     "axe-core": "^4.10.0",
+    "docx-preview": "^0.3.7",
+    "jszip": "^3.10.2",
     "playwright": "1.63.0"
   }
 }

@@ -3,7 +3,8 @@ importScripts('./version.js');
 const { cache: CACHE, previous: PREVIOUS, assets: ASSETS, legacy: LEGACY } = self.PR_RELEASE;
 const scope = new URL(self.registration.scope);
 const canonical = new Set(ASSETS.map((path) => new URL(path, scope).href));
-const navigationPaths = new Set([scope.pathname, new URL('./index.html', scope).pathname]);
+const formsPath = new URL('./formulare.html', scope).pathname;
+const navigationPaths = new Set([scope.pathname, new URL('./index.html', scope).pathname, formsPath]);
 const legacy = new Set(LEGACY.map((path) => new URL(path, scope).href));
 const deny = () =>
   new Response('PoliceReport Studio: request blocked by local-only policy.', {
@@ -62,7 +63,7 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(
       caches
         .open(CACHE)
-        .then((c) => c.match(new URL('./', scope).href))
+        .then((c) => c.match(new URL(url.pathname === formsPath ? './formulare.html' : './', scope).href))
         .then((r) => r || deny())
     );
     return;

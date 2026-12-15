@@ -4,3 +4,5 @@ lt_wasm.js
 *.md
 *.svg
 *.webmanifest
+vendor/
+package-lock.json
