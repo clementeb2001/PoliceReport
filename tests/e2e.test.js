@@ -212,3 +212,30 @@ test('"offline ready" badge only appears once the service worker is active', { t
   assert.equal(state, 'activated');
   await ctx.close();
 });
+
+test('session-only import keeps templates in memory only', async () => {
+  const { ctx, page } = await open();
+  const json = JSON.stringify([{ title: 'Nur Sitzung', body: 'Geheim {{Ort}}' }]);
+  await page.click('#import-session');
+  await page.setInputFiles('#file', {
+    name: 't.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(json)
+  });
+  await page.waitForFunction(() =>
+    /nur für diese Sitzung/.test(document.getElementById('status').textContent)
+  );
+  await page.fill('#search', 'Nur Sitzung');
+  assert.equal(await page.locator('#templates .template-item').count(), 1);
+  assert.match(await page.textContent('#templates .tag'), /nur Sitzung/);
+  const stored = () => page.evaluate(() => JSON.stringify({ ...localStorage }));
+  assert.doesNotMatch(await stored(), /Geheim|Nur Sitzung/);
+  await page.click('#language-switch'); // survives a language switch, still not stored
+  await page.fill('#search', 'Nur Sitzung');
+  assert.equal(await page.locator('#templates .template-item').count(), 1);
+  assert.doesNotMatch(await stored(), /Geheim|Nur Sitzung/);
+  await page.reload();
+  await page.fill('#search', 'Nur Sitzung');
+  assert.equal(await page.locator('#templates .template-item').count(), 0);
+  await ctx.close();
+});

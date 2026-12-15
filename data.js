@@ -274,3 +274,4 @@ Object.assign(translations, {
   'Option : le brouillon, activé explicitement, est enregistré chiffré dans ce navigateur pendant 24 heures au plus ; il est supprimé en désactivant l’option ou avec « Nouveau rapport ». Ce chiffrement ne protège pas contre une personne qui utilise ce profil de navigateur.':
     'Optional: Der ausdrücklich aktivierte Entwurf wird höchstens 24 Stunden verschlüsselt in diesem Browser gespeichert; er wird beim Deaktivieren oder über „Neues Protokoll“ gelöscht. Die Verschlüsselung schützt nicht vor Personen, die dieses Browserprofil nutzen.'
 });
+Object.assign(translations, { 'Importer (session seulement)': 'Import (nur Sitzung)' });

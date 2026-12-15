@@ -40,6 +40,7 @@ function safeCategory(t) {
 const staleTransportFr =
   'Le {{date}} à {{heure}}, {{personne}} a été transportée de {{départ}} à {{destination}}. Modalités : {{modalités}}.';
 function loadTemplates() {
+  const sessionOnly = templates.filter((t) => t.session); // imported "for this session only": memory only, never stored
   const defaults = [...(lang === 'de' ? deDefaults : frDefaults), ...PRFeatures.smart[lang]];
   templates = defaults.map((t) => ({ ...t }));
   try {
@@ -72,10 +73,11 @@ function loadTemplates() {
   } catch {
     favourites = new Set();
   }
+  templates = [...templates, ...sessionOnly];
 }
 function save() {
   try {
-    localStorage.setItem(keyFor(lang), JSON.stringify(templates));
+    localStorage.setItem(keyFor(lang), JSON.stringify(templates.filter((t) => !t.session)));
     localStorage.setItem('policereport.smart-v3.' + lang, '1');
   } catch {
     $('status').textContent = tr('Enregistrement local indisponible.');
@@ -86,7 +88,10 @@ function toggleFavourite(t) {
   if (favourites.has(t.id)) favourites.delete(t.id);
   else favourites.add(t.id);
   try {
-    localStorage.setItem(favKey(lang), JSON.stringify([...favourites]));
+    localStorage.setItem(
+      favKey(lang),
+      JSON.stringify([...favourites].filter((id) => !templates.some((t) => t.id === id && t.session)))
+    );
   } catch {}
   renderTemplates();
 }
@@ -301,7 +306,11 @@ function renderTemplates() {
   visible.forEach((t) => {
     const c = el('article', undefined, 'template-item'),
       h = el('div', undefined, 'template-head'),
-      cat = el('span', tr(groups[safeCategory(t)]), 'tag'),
+      cat = el(
+        'span',
+        tr(groups[safeCategory(t)]) + (t.session ? ' · ' + (lang === 'de' ? 'nur Sitzung' : 'session') : ''),
+        'tag'
+      ),
       acts = el('div', undefined, 'template-actions');
     const fav = button(
       favourites.has(t.id) ? '★' : '☆',
@@ -633,7 +642,8 @@ $('template-form').onsubmit = (e) => {
     id: editing?.id || uid(),
     title: $('title').value.trim(),
     body: $('body').value.trim(),
-    category: $('template-category').value
+    category: $('template-category').value,
+    ...(editing?.session ? { session: true } : {})
   };
   if (!valid(t)) return;
   templates = editing ? templates.map((x) => (x === editing ? t : x)) : [...templates, t];
@@ -825,8 +835,17 @@ $('restore').onclick = () => {
     'modèles rétablis.'
   );
 };
-$('import').onclick = () => $('file').click();
+let importSessionOnly = false;
+$('import').onclick = () => {
+  importSessionOnly = false;
+  $('file').click();
+};
+$('import-session').onclick = () => {
+  importSessionOnly = true;
+  $('file').click();
+};
 $('file').onchange = async () => {
+  const sessionOnly = importSessionOnly;
   try {
     const f = $('file').files[0];
     if (!f || f.size > 1000000) throw Error();
@@ -834,7 +853,13 @@ $('file').onchange = async () => {
     if (!Array.isArray(a) || a.length > 200 || !a.every(valid)) throw Error();
     const fresh = a
       .filter((t) => !templates.some((x) => x.title === t.title && x.body === t.body))
-      .map((t) => ({ id: uid(), title: t.title, body: t.body, category: safeCategory(t) }));
+      .map((t) => ({
+        id: uid(),
+        title: t.title,
+        body: t.body,
+        category: safeCategory(t),
+        ...(sessionOnly ? { session: true } : {})
+      }));
     if (!fresh.length) {
       $('status').textContent = tr('Aucun nouveau modèle (déjà présents).');
       $('file').value = '';
@@ -845,7 +870,11 @@ $('file').onchange = async () => {
     $('search').value = '';
     $('category-filter').value = '';
     save();
-    $('status').textContent = tr('Modèles importés.');
+    $('status').textContent = sessionOnly
+      ? lang === 'de'
+        ? 'Vorlagen nur für diese Sitzung geladen. Es wird nichts gespeichert.'
+        : 'Modèles chargés pour cette session seulement. Rien n’est enregistré.'
+      : tr('Modèles importés.');
   } catch {
     $('status').textContent = tr('Fichier JSON invalide.');
   }
