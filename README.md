@@ -1,4 +1,4 @@
-# PoliceReport Studio 3.1 — offline demonstration
+# PoliceReport Studio 4.0 — offline demonstration
 
 German/French, fully static report workspace. German on every new start. Categorized searchable template library, favorites, reusable common data, person references, free text, editable section order, optional clauses and four grammatical form choices, generic report-structure presets, per-section completeness, plausibility warnings, local language review, clipboard and TXT/Word-compatible RTF export, template JSON import/export.
 
@@ -10,5 +10,30 @@ LingoTweaker and reused LanguageTool resources are distributed under LGPL-2.1-or
 
 Demonstration only: fictional data exclusively. No professional validation or approval. Generic report structures and plausibility rules do not establish statutory or internal police requirements. Report, common data, persons and review edits are held in memory; editable templates and favorites persist in localStorage. Never enter confidential information in templates. No external library requests, backend, analytics or AI service during use; the service worker precaches an exact allowlist of release files, then serves controlled app requests from cache only and rejects unknown URLs and non-GET requests. The browser can still check for static program updates. The page CSP blocks network connections and form submissions. The proofreading worker reads only the release cache, and report, person, and review text are cleared on pagehide/reload. Spelling and autocomplete explicitly disabled in editable fields so browser cloud spell check is not requested; device/browser configuration remains outside the app's control. Offline use depends on browser cache retention and first successful loading.
 
+## Forms mode (`formulare.html`)
+
+Fill Word blank forms automatically and print them in their original layout.
+
+1. Connect a folder with your `.docx` forms (Chrome/Edge; only the folder reference is remembered, never the contents) or pick files for this session (works in every browser).
+2. Type the case data and persons once. The gaps of every form are recognised and filled: dotted/underscored lines (`.........`), Word form fields (text, checkbox, drop-down) and content controls. `[Bracketed]` placeholders can be switched on per form.
+3. Check the preview, then print or export: one filled Word file, or all forms of the case as a ZIP.
+
+Nothing is uploaded or stored: the case lives in memory and is gone when the tab is closed. Gaps are matched by their label ("Name", "Geburtsdatum", "Uhrzeit", …, see `forms-data.js`); anything the app cannot match you type in directly.
+
+Limits: only `.docx` (not the old `.doc`, not PDF); gaps in headers and footers are not detected; unusual layouts can print slightly differently than in Word (the preview uses the open-source docx-preview renderer).
+
+## Development
+
+- `version.js` is the single source of truth for the release (cache name, asset list). Bump `v` there once per release.
+- Third-party code in `vendor/` (JSZip, docx-preview) with their licenses; update by copying from `node_modules` after `npm update`.
+- Source layout: `data.js` (default templates, translations), `features.js` (smart templates, audit rules), `export.js` (download, RTF), `draft.js` (optional encrypted local draft, off by default), `app.js` (UI), `proof-*.js` (local language check).
+- Tests: `npm install`, then `npm test` (unit tests plus browser tests with Playwright and axe accessibility checks). With a pre-installed Chromium: `CHROMIUM_PATH=/path/to/chromium npm test`. CI runs the same on every pull request.
+- Code style: `npx prettier --write .` (config in `.prettierrc.json`).
+
+## Optional local draft
+
+Off by default. When switched on (checkbox in the header), the report in progress is stored encrypted (AES-GCM, non-extractable key in IndexedDB) in this browser for at most 24 hours and restored on the next visit. Switching it off or using "New report" deletes it. This protects against casual reading of the stored data, not against someone using the same browser profile.
+
+
 ## Studio 4.0
-Case-centered session workspace: overview and references, person roles and optional details, vehicle and object registers, chronological event list, explicit report insertions, guided navigation, keyboard shortcuts (Alt+1–6, Alt+F), and focus layout. All case workspace data is held in memory and cleared by reset or page navigation. No database or case synchronization. Existing reusable templates and favourites remain only in the browser.
+Case-centered workspace with person roles, vehicle and object registers, timeline, explicit references in reports, guided navigation, keyboard shortcuts and focus layout. The existing forms mode, session-only template imports and optional encrypted local draft remain available. Case data is held in memory by default; the existing explicit encrypted draft option also includes the new registers. No network data transmission.

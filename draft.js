@@ -75,7 +75,7 @@
     } catch {}
   }
   const isEmpty = (s) =>
-    !s.sections.length && !s.people.length && !s.context.date && !s.context.time && !s.context.place;
+    !s.sections.length && !s.people.length && !s.context.date && !s.context.time && !s.context.place && !window.studioHasData?.();
 
   async function save() {
     if (!enabled || suppressed || restoring) return;
@@ -152,3 +152,4 @@
   };
   if (enabled) window.draftRestore();
 })();
+
