@@ -1,0 +1,615 @@
+'use strict';
+// Forms mode: load Word blank forms from a folder, detect the gaps, fill them from data typed once,
+// show the result in the original layout and print / export it. Nothing is uploaded or stored.
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, text, cls) => {
+    const n = document.createElement(tag);
+    if (text !== undefined) n.textContent = text;
+    if (cls) n.className = cls;
+    return n;
+  };
+  const PERSON_FIELDS = [
+    ['lastname', 'Name'],
+    ['firstname', 'Vorname'],
+    ['birthdate', 'Geburtsdatum'],
+    ['birthplace', 'Geburtsort'],
+    ['nationality', 'Staatsangehörigkeit'],
+    ['address', 'Adresse'],
+    ['phone', 'Telefon'],
+    ['profession', 'Beruf'],
+    ['idDocument', 'Ausweisdokument']
+  ];
+  const state = {
+    library: [], // { name, path, load: async () => ArrayBuffer }
+    vorgang: [], // open forms { name, buffer, doc, gaps, manual, personFor, brackets }
+    active: -1,
+    defaultPerson: 0,
+    data: { general: {}, people: [] }
+  };
+  const status = (msg) => ($('status').textContent = msg || '');
+
+  // ---------- remembered folder (only the handle, never file contents) ----------
+  const idb = () =>
+    new Promise((resolve, reject) => {
+      const r = indexedDB.open('policereport-forms', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('kv');
+      r.onsuccess = () => resolve(r.result);
+      r.onerror = () => reject(r.error);
+    });
+  async function kv(mode, fn) {
+    const db = await idb();
+    try {
+      return await new Promise((resolve, reject) => {
+        const req = fn(db.transaction('kv', mode).objectStore('kv'));
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    } finally {
+      db.close();
+    }
+  }
+
+  // ---------- library ----------
+  async function scanDir(handle, prefix = '', depth = 0) {
+    const found = [];
+    for await (const [name, h] of handle.entries()) {
+      if (h.kind === 'file' && /\.docx$/i.test(name) && !name.startsWith('~$')) {
+        found.push({
+          name: name.replace(/\.docx$/i, ''),
+          path: prefix,
+          load: async () => (await h.getFile()).arrayBuffer()
+        });
+      } else if (h.kind === 'directory' && depth < 3 && !name.startsWith('.')) {
+        found.push(...(await scanDir(h, prefix + name + ' / ', depth + 1)));
+      }
+    }
+    return found;
+  }
+  async function useFolder(handle) {
+    status('Ordner wird gelesen…');
+    state.library = (await scanDir(handle)).sort((a, b) =>
+      (a.path + a.name).localeCompare(b.path + b.name, 'de')
+    );
+    $('reconnect').hidden = true;
+    $('lib-note').textContent =
+      'Ordner «' +
+      handle.name +
+      '»: ' +
+      state.library.length +
+      ' Formulare. Nur der Verweis auf den Ordner wird gemerkt, nicht der Inhalt.';
+    status('');
+    renderLibrary();
+  }
+  function renderLibrary() {
+    const box = $('library'),
+      q = $('search').value.toLowerCase().trim();
+    box.replaceChildren();
+    const items = state.library.filter((i) => (i.path + i.name).toLowerCase().includes(q));
+    if (!state.library.length)
+      box.append(el('p', 'Noch keine Formulare. Verbinde einen Ordner oder wähle Dateien.', 'empty'));
+    else if (!items.length) box.append(el('p', 'Keine Treffer.', 'empty'));
+    for (const item of items) {
+      const b = el('button', undefined, 'lib-item');
+      b.type = 'button';
+      const label = el('span', item.name);
+      if (item.path) label.append(el('br'), el('small', item.path.replace(/ \/ $/, '')));
+      b.append(label, el('span', '+', 'plus'));
+      b.title = 'Zum Vorgang hinzufügen';
+      b.onclick = () => addForm(item);
+      box.append(b);
+    }
+  }
+  async function addForm(item) {
+    try {
+      status('Formular wird geladen…');
+      const buffer = await item.load();
+      const form = { name: item.name, buffer, manual: {}, personFor: {}, brackets: false };
+      await analyse(form);
+      const same = state.vorgang.filter((f) => f.baseName === item.name).length;
+      form.baseName = item.name;
+      form.name = same ? item.name + ' (' + (same + 1) + ')' : item.name;
+      state.vorgang.push(form);
+      state.active = state.vorgang.length - 1;
+      status('');
+      renderTabs();
+      renderFill();
+      schedulePreview();
+    } catch (e) {
+      status('«' + item.name + '» konnte nicht gelesen werden: ' + (e && e.message ? e.message : e));
+    }
+  }
+  async function analyse(form) {
+    form.doc = await PRDocx.load(form.buffer, JSZip, { brackets: form.brackets });
+    form.gaps = form.doc.gaps;
+    form.manual = {};
+  }
+
+  // ---------- values ----------
+  function autoFor(form, g) {
+    if (g.kind === 'check') return false;
+    const idx = form.personFor[g.id] ?? state.defaultPerson;
+    const { value } = PRData.autoValue(g.label, state.data, idx, g.hint);
+    if (g.kind === 'select') return g.options.includes(value) ? value : '';
+    return value;
+  }
+  const valueFor = (form, g) => (g.id in form.manual ? form.manual[g.id] : autoFor(form, g));
+  function valuesOf(form) {
+    const v = {};
+    for (const g of form.gaps) v[g.id] = valueFor(form, g);
+    return v;
+  }
+
+  // ---------- data panel ----------
+  const GENERAL = ['date', 'time', 'place', 'unit', 'reportNo', 'officer1'];
+  for (const k of GENERAL) {
+    $('g-' + k).addEventListener('input', (e) => {
+      state.data.general[k] = e.target.value;
+      refresh();
+    });
+  }
+  $('now').onclick = () => {
+    const d = new Date(),
+      p = (n) => String(n).padStart(2, '0');
+    state.data.general.date = p(d.getDate()) + '.' + p(d.getMonth() + 1) + '.' + d.getFullYear();
+    state.data.general.time = p(d.getHours()) + ':' + p(d.getMinutes());
+    $('g-date').value = state.data.general.date;
+    $('g-time').value = state.data.general.time;
+    refresh();
+  };
+  const personName = (p, i) =>
+    'Person ' + (i + 1) + (p.lastname || p.firstname ? ': ' + PRData.personValue('fullname', p) : '');
+  function renderPeople() {
+    const box = $('people');
+    box.replaceChildren();
+    if (!state.data.people.length) box.append(el('p', 'Keine Personen erfasst.', 'empty'));
+    state.data.people.forEach((p, i) => {
+      const card = el('div', undefined, 'person-card'),
+        head = el('header'),
+        title = el('span', personName(p, i));
+      const del = el('button', 'Entfernen', 'danger small');
+      del.type = 'button';
+      del.onclick = () => {
+        state.data.people.splice(i, 1);
+        for (const f of state.vorgang)
+          for (const k of Object.keys(f.personFor)) if (f.personFor[k] === i) delete f.personFor[k];
+        state.defaultPerson = 0;
+        renderPeople();
+        renderFill();
+        schedulePreview();
+      };
+      head.append(title, del);
+      card.append(head);
+      for (const [key, label] of PERSON_FIELDS) {
+        const l = el('label', label),
+          inp = el('input');
+        inp.value = p[key] || '';
+        inp.autocomplete = 'off';
+        inp.oninput = () => {
+          p[key] = inp.value;
+          title.textContent = personName(p, i);
+          refresh();
+          updatePersonOptions();
+        };
+        l.append(inp);
+        card.append(l);
+      }
+      box.append(card);
+    });
+  }
+  $('add-person').onclick = () => {
+    state.data.people.push({});
+    renderPeople();
+    renderFill();
+  };
+
+  // ---------- fill panel ----------
+  function renderTabs() {
+    const box = $('tabs');
+    box.replaceChildren();
+    state.vorgang.forEach((f, i) => {
+      const t = el('div', undefined, 'tab');
+      t.setAttribute('role', 'tab');
+      t.setAttribute('aria-selected', String(i === state.active));
+      t.tabIndex = 0;
+      t.append(el('span', f.name));
+      const x = el('span', '×', 'x');
+      x.title = 'Aus dem Vorgang entfernen';
+      x.onclick = (e) => {
+        e.stopPropagation();
+        state.vorgang.splice(i, 1);
+        state.active = Math.min(state.active, state.vorgang.length - 1);
+        renderTabs();
+        renderFill();
+        schedulePreview();
+      };
+      t.append(x);
+      const go = () => {
+        state.active = i;
+        renderTabs();
+        renderFill();
+        schedulePreview();
+      };
+      t.onclick = go;
+      t.onkeydown = (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), go());
+      box.append(t);
+    });
+  }
+  const LONG =
+    /beschreibung|sachverhalt|bemerkung|feststellung|aussage|schilderung|verlauf|hergang|erkl[äa]rung/i;
+  let gapInputs = []; // { g, input, row, personSelect }
+  function renderFill() {
+    const body = $('fill-body');
+    body.replaceChildren();
+    gapInputs = [];
+    const form = state.vorgang[state.active];
+    if (!form) {
+      body.append(el('p', 'Noch kein Formular im Vorgang. Klicke links auf ein Formular.', 'empty'));
+      return;
+    }
+    const bar = el('div', undefined, 'fill-toolbar');
+    if (state.data.people.length > 1) {
+      const l = el('label', 'Standard-Person für dieses Formular'),
+        sel = el('select');
+      state.data.people.forEach((p, i) => sel.append(new Option(personName(p, i), String(i))));
+      sel.value = String(state.defaultPerson);
+      sel.onchange = () => {
+        state.defaultPerson = Number(sel.value);
+        refresh();
+      };
+      l.append(sel);
+      bar.append(l);
+    }
+    const br = el('label', undefined, 'check');
+    const brBox = el('input');
+    brBox.type = 'checkbox';
+    brBox.checked = form.brackets;
+    brBox.onchange = async () => {
+      form.brackets = brBox.checked;
+      await analyse(form);
+      renderFill();
+      schedulePreview();
+    };
+    br.append(brBox, document.createTextNode(' Auch [eckige Klammern] als Lücken'));
+    bar.append(br);
+    body.append(bar);
+    const auto = form.gaps.filter((g) => g.kind !== 'check' && autoFor(form, g)).length;
+    body.append(el('p', form.gaps.length + ' Lücken erkannt, ' + auto + ' automatisch gefüllt.', 'muted'));
+    if (!form.gaps.length) {
+      body.append(
+        el(
+          'p',
+          'Keine Lücken erkannt (Punktzeilen, Formularfelder). Das Formular wird unverändert gedruckt.',
+          'empty'
+        )
+      );
+      return;
+    }
+    for (const g of form.gaps) body.append(gapRow(form, g));
+  }
+  function gapRow(form, g) {
+    const row = el('div', undefined, 'gap-row'),
+      id = 'gap-' + g.id;
+    let input;
+    const onChange = (v) => {
+      if (v === '' || v === undefined) delete form.manual[g.id];
+      else form.manual[g.id] = v;
+      input.classList.toggle('auto', !(g.id in form.manual) && !!autoFor(form, g));
+      schedulePreview();
+    };
+    if (g.kind === 'check') {
+      const l = el('label', undefined, 'check');
+      input = el('input');
+      input.type = 'checkbox';
+      input.id = id;
+      input.checked = !!valueFor(form, g);
+      input.onchange = () => {
+        form.manual[g.id] = input.checked;
+        schedulePreview();
+      };
+      l.append(input, document.createTextNode(g.label));
+      row.append(l);
+      gapInputs.push({ g, input, form });
+      return row;
+    }
+    const label = el('label', g.label);
+    label.htmlFor = id;
+    if (g.hint) label.append(el('span', g.hint, 'hint'));
+    row.append(label);
+    const inline = el('div', undefined, 'row-inline');
+    if (g.kind === 'select') {
+      input = el('select');
+      input.append(new Option('—', ''));
+      for (const o of g.options) input.append(new Option(o, o));
+      input.onchange = () => onChange(input.value);
+    } else {
+      input = g.len >= 60 || LONG.test(g.label) ? el('textarea') : el('input');
+      if (input.tagName === 'TEXTAREA') input.rows = 3;
+      input.autocomplete = 'off';
+      input.oninput = () => onChange(input.value);
+    }
+    input.id = id;
+    input.value = valueFor(form, g) || '';
+    input.classList.toggle('auto', !(g.id in form.manual) && !!autoFor(form, g));
+    inline.append(input);
+    let personSelect = null;
+    const key = PRData.semanticKey(g.label, g.hint);
+    if (state.data.people.length > 1 && key && PRData.isPersonKey(key)) {
+      personSelect = el('select');
+      personSelect.setAttribute('aria-label', 'Person für ' + g.label);
+      state.data.people.forEach((p, i) => personSelect.append(new Option(personName(p, i), String(i))));
+      personSelect.value = String(form.personFor[g.id] ?? state.defaultPerson);
+      personSelect.onchange = () => {
+        form.personFor[g.id] = Number(personSelect.value);
+        delete form.manual[g.id];
+        refresh();
+      };
+      inline.append(personSelect);
+    }
+    row.append(inline);
+    gapInputs.push({ g, input, form, personSelect });
+    return row;
+  }
+  function updatePersonOptions() {
+    for (const gi of gapInputs) {
+      if (!gi.personSelect) continue;
+      [...gi.personSelect.options].forEach((o, i) => (o.textContent = personName(state.data.people[i], i)));
+    }
+  }
+  // push new auto values into the inputs without rebuilding the panel (keeps focus)
+  function refresh() {
+    const form = state.vorgang[state.active];
+    for (const gi of gapInputs) {
+      if (gi.g.id in gi.form.manual || gi.g.kind === 'check') continue;
+      if (document.activeElement === gi.input) continue;
+      gi.input.value = autoFor(gi.form, gi.g) || '';
+      gi.input.classList.toggle('auto', !!gi.input.value);
+      if (gi.personSelect) gi.personSelect.value = String(gi.form.personFor[gi.g.id] ?? state.defaultPerson);
+    }
+    if (form) schedulePreview();
+  }
+
+  // ---------- preview / print / export ----------
+  const RENDER_OPTS = {
+    inWrapper: true,
+    breakPages: true,
+    ignoreLastRenderedPageBreak: true,
+    useBase64URL: true
+  };
+  async function renderInto(container, form) {
+    const bytes = await PRDocx.build(form.doc, valuesOf(form), { forRender: true });
+    container.replaceChildren();
+    await docx.renderAsync(new Blob([bytes]), container, null, RENDER_OPTS);
+  }
+  let timer = null,
+    token = 0;
+  function schedulePreview() {
+    clearTimeout(timer);
+    timer = setTimeout(async () => {
+      const my = ++token,
+        form = state.vorgang[state.active],
+        box = $('preview');
+      if (!form) {
+        box.replaceChildren(el('p', 'Wähle links ein Formular aus.', 'empty'));
+        return;
+      }
+      try {
+        const holder = el('div');
+        await renderInto(holder, form);
+        if (my === token) {
+          box.replaceChildren(holder);
+          fitPreview();
+        }
+      } catch (e) {
+        if (my === token)
+          box.replaceChildren(
+            el('p', 'Vorschau nicht möglich: ' + (e && e.message ? e.message : e), 'empty')
+          );
+      }
+    }, 220);
+  }
+  // scale the pages so a whole page width always fits into the preview panel
+  function fitPreview() {
+    const box = $('preview'),
+      avail = box.clientWidth - 26;
+    for (const page of box.querySelectorAll('section.docx')) {
+      page.style.zoom = '';
+      if (page.offsetWidth > avail && avail > 100) page.style.zoom = String(avail / page.offsetWidth);
+    }
+  }
+  window.addEventListener('resize', fitPreview);
+  const safeName = (n) => n.replace(/[\\/:*?"<>|]+/g, '_').trim() || 'Formular';
+  function download(name, blob) {
+    const url = URL.createObjectURL(blob),
+      a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.append(a); // Firefox ignores clicks on detached links
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  async function exportOne(form) {
+    return new Blob([await PRDocx.build(form.doc, valuesOf(form))], { type: DOCX_TYPE });
+  }
+  // Print each page at exactly the size the Word document defines (A4, Letter, …) and without margins of
+  // its own: named @page rules, one per distinct page size.
+  function setupPrintPages(root) {
+    const toPx = (v) => (/pt$/.test(v) ? (parseFloat(v) * 96) / 72 : parseFloat(v));
+    const names = new Map();
+    let css = '';
+    for (const s of root.querySelectorAll('section.docx')) {
+      const w = Math.round(toPx(s.style.width)),
+        h = Math.round(toPx(s.style.minHeight));
+      if (!(w > 100 && h > 100)) continue;
+      const key = w + 'x' + h;
+      if (!names.has(key)) {
+        names.set(key, 'pr' + names.size);
+        css += '@page ' + names.get(key) + ' { size: ' + w + 'px ' + h + 'px; margin: 0; }\n';
+      }
+      s.style.page = names.get(key);
+      s.style.height = h + 'px';
+      s.style.minHeight = '0';
+      s.style.overflow = 'hidden';
+    }
+    let style = $('print-page-style');
+    if (!style) {
+      style = el('style');
+      style.id = 'print-page-style';
+      document.head.append(style);
+    }
+    style.textContent = css;
+  }
+  async function printForms(forms) {
+    if (!forms.length) return status('Kein Formular im Vorgang.');
+    status('Druck wird vorbereitet…');
+    const root = $('print-root');
+    root.replaceChildren();
+    try {
+      for (const f of forms) {
+        const holder = el('div');
+        root.append(holder);
+        await renderInto(holder, f);
+      }
+      setupPrintPages(root);
+      await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 60)));
+      status('');
+      window.print();
+    } catch (e) {
+      status('Drucken nicht möglich: ' + (e && e.message ? e.message : e));
+    }
+  }
+  window.addEventListener('afterprint', () => {
+    $('print-root').replaceChildren();
+    const s = $('print-page-style');
+    if (s) s.textContent = '';
+  });
+  $('print').onclick = () => printForms(state.vorgang.slice(state.active, state.active + 1).filter(Boolean));
+  $('print-all').onclick = () => printForms(state.vorgang);
+  $('save').onclick = async () => {
+    const f = state.vorgang[state.active];
+    if (!f) return status('Kein Formular im Vorgang.');
+    download(safeName(f.name) + ' (ausgefüllt).docx', await exportOne(f));
+    status('Word-Datei erstellt.');
+  };
+  $('save-all').onclick = async () => {
+    if (!state.vorgang.length) return status('Kein Formular im Vorgang.');
+    const zip = new JSZip(),
+      used = new Set();
+    for (const f of state.vorgang) {
+      let n = safeName(f.name) + ' (ausgefüllt).docx';
+      while (used.has(n)) n = n.replace('.docx', ' (2).docx');
+      used.add(n);
+      zip.file(n, await exportOne(f));
+    }
+    download('Formulare.zip', await zip.generateAsync({ type: 'blob' }));
+    status('ZIP-Datei erstellt.');
+  };
+
+  // ---------- connecting forms ----------
+  const hasFolderPicker = 'showDirectoryPicker' in window;
+  if (!hasFolderPicker) {
+    $('connect').hidden = true;
+    $('lib-note').textContent =
+      'Dieser Browser kann keinen Ordner verbinden (Chrome oder Edge können das). Wähle die Formulare als Dateien aus.';
+  }
+  $('connect').onclick = async () => {
+    try {
+      const handle = await window.showDirectoryPicker({ id: 'policereport-forms', mode: 'read' });
+      await kv('readwrite', (s) => s.put(handle, 'dir')).catch(() => {}); // remembering the folder is optional
+      await useFolder(handle);
+    } catch (e) {
+      if (e && e.name !== 'AbortError') status('Ordner konnte nicht geöffnet werden: ' + e.message);
+    }
+  };
+  $('pick').onclick = () => $('file').click();
+  function addFiles(files) {
+    const docs = [...files].filter((f) => /\.docx$/i.test(f.name));
+    if (!docs.length) return status('Bitte Word-Dateien (.docx) wählen.');
+    for (const f of docs) {
+      const item = { name: f.name.replace(/\.docx$/i, ''), path: 'Dateien / ', load: () => f.arrayBuffer() };
+      state.library.push(item);
+    }
+    renderLibrary();
+    status(docs.length + ' Datei(en) geladen (nur für diese Sitzung).');
+  }
+  $('file').onchange = () => {
+    addFiles($('file').files);
+    $('file').value = '';
+  };
+  document.addEventListener('dragover', (e) => e.preventDefault());
+  document.addEventListener('drop', (e) => {
+    e.preventDefault();
+    if (e.dataTransfer && e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
+  });
+  $('search').oninput = renderLibrary;
+  (async () => {
+    if (!hasFolderPicker) return;
+    try {
+      const handle = await kv('readonly', (s) => s.get('dir'));
+      if (!handle) return;
+      if ((await handle.queryPermission({ mode: 'read' })) === 'granted') return useFolder(handle);
+      const b = $('reconnect');
+      b.hidden = false;
+      b.textContent = 'Ordner «' + handle.name + '» wieder verbinden';
+      b.onclick = async () => {
+        if ((await handle.requestPermission({ mode: 'read' })) === 'granted') await useFolder(handle);
+      };
+    } catch {}
+  })();
+
+  // ---------- reset, leaving, offline ----------
+  $('reset').onclick = () => {
+    if (
+      !state.vorgang.length &&
+      !state.data.people.length &&
+      !Object.values(state.data.general).some(Boolean)
+    )
+      return;
+    if (!confirm('Vorgang, Angaben und Personen löschen?')) return;
+    state.vorgang = [];
+    state.active = -1;
+    state.defaultPerson = 0;
+    state.data = { general: {}, people: [] };
+    for (const k of GENERAL) $('g-' + k).value = '';
+    renderPeople();
+    renderTabs();
+    renderFill();
+    schedulePreview();
+    status('');
+  };
+  window.addEventListener('beforeunload', (e) => {
+    if (state.vorgang.length || state.data.people.length || Object.values(state.data.general).some(Boolean)) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  });
+  window.addEventListener('pagehide', () => $('print-root').replaceChildren());
+  async function checkOffline() {
+    try {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg?.active?.state !== 'activated' || !(await caches.has(PR_RELEASE.cache))) return false;
+      const c = await caches.open(PR_RELEASE.cache);
+      const ok = (
+        await Promise.all(PR_RELEASE.assets.map((p) => c.match(new URL(p, location.href).href)))
+      ).every((r) => r?.ok);
+      $('offline').textContent = ok ? 'Offline-Cache bereit' : 'Offline-Cache wird vorbereitet…';
+      $('offline').classList.toggle('pending', !ok);
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
+    let probes = 0;
+    const t = setInterval(async () => {
+      if ((await checkOffline()) || ++probes > 120) clearInterval(t);
+    }, 1000);
+  }
+  renderLibrary();
+  renderPeople();
+  renderTabs();
+  renderFill();
+})();

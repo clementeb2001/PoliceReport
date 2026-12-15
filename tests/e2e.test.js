@@ -6,6 +6,8 @@ const test = require('node:test'),
   fs = require('node:fs'),
   path = require('node:path');
 const { chromium } = require('playwright');
+const JSZip = require('jszip');
+const fixtures = require('./fixtures.js');
 
 const ROOT = path.join(__dirname, '..');
 const TYPES = {
@@ -41,7 +43,7 @@ test.before(async () => {
 });
 test.after(async () => {
   await browser?.close();
-  server?.close();
+  if (server?.listening) server.close();
 });
 
 async function open(opts = {}) {
@@ -237,5 +239,229 @@ test('session-only import keeps templates in memory only', async () => {
   await page.reload();
   await page.fill('#search', 'Nur Sitzung');
   assert.equal(await page.locator('#templates .template-item').count(), 0);
+  await ctx.close();
+});
+
+// ---------- forms mode ----------
+const asFile = (name, buffer) => ({ name, mimeType: 'application/octet-stream', buffer });
+async function openForms(opts = {}) {
+  const o = await open({ acceptDownloads: true, ...opts });
+  await o.page.addInitScript(() => {
+    // record the file names the app asks for (headless Chromium replaces non-ASCII names with "download")
+    const click = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () {
+      if (this.download) (window.__downloads ||= []).push(this.download);
+      return click.call(this);
+    };
+    window.print = () => {
+      window.__printed = document.getElementById('print-root').innerText;
+    };
+  });
+  await o.page.goto(base + 'formulare.html');
+  return o;
+}
+const docxText = async (buf) => {
+  const xml = await (await JSZip.loadAsync(buf)).file('word/document.xml').async('string');
+  return xml.replace(/<\/w:p>/g, '\n').replace(/<[^>]+>/g, '');
+};
+async function enterPerson(page) {
+  await page.fill('#g-date', '15.12.2026');
+  await page.fill('#g-time', '10:30');
+  await page.click('#add-person');
+  const inputs = page.locator('#people input');
+  await inputs.nth(0).fill('Muster');
+  await inputs.nth(1).fill('Max');
+  await inputs.nth(2).fill('01.02.1990');
+}
+
+test(
+  'forms: gaps are detected, filled from the data, previewed and exported as Word',
+  { timeout: 60000 },
+  async () => {
+    const { ctx, page, errors } = await openForms();
+    await page.setInputFiles('#file', asFile('Personalien.docx', await fixtures.dotsForm()));
+    await enterPerson(page);
+    await page.locator('.lib-item').first().click();
+    await page.waitForSelector('.gap-row');
+    assert.match(await page.textContent('#fill-body .muted'), /8 Lücken erkannt, 5 automatisch gefüllt/);
+    assert.equal(await page.inputValue('#gap-g0'), 'Muster');
+    assert.equal(await page.inputValue('#gap-g2'), '01.02.1990');
+    await page.waitForFunction(() => /Vorname: Max/.test(document.getElementById('preview').innerText));
+    // manual override wins, clearing it returns to the automatic value
+    await page.fill('#gap-g1', 'Maximilian');
+    await page.waitForFunction(() =>
+      /Vorname: Maximilian/.test(document.getElementById('preview').innerText)
+    );
+    await page.fill('#gap-g1', '');
+    await page.waitForFunction(() =>
+      /Vorname: Max(?!imilian)/.test(document.getElementById('preview').innerText)
+    );
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#save')]);
+    assert.deepEqual(await page.evaluate(() => window.__downloads), ['Personalien (ausgefüllt).docx']);
+    const text = await docxText(fs.readFileSync(await dl.path()));
+    assert.match(text, /Name: Muster Vorname: Max/);
+    assert.match(text, /Geburtsdatum: 01\.02\.1990 in \./); // the birthplace is still empty
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+);
+
+test(
+  'forms: several forms share the same data; ZIP export and printing cover all of them',
+  { timeout: 60000 },
+  async () => {
+    const { ctx, page } = await openForms();
+    await page.setInputFiles('#file', [
+      asFile('Personalien.docx', await fixtures.dotsForm()),
+      asFile('Kontrollen.docx', await fixtures.sdtForm())
+    ]);
+    await enterPerson(page);
+    await page.locator('.lib-item', { hasText: 'Personalien' }).click();
+    await page.locator('.lib-item', { hasText: 'Kontrollen' }).click();
+    await page.waitForFunction(() => document.querySelectorAll('.tab').length === 2);
+    await page.fill('#gap-g0', 'Bahnhof'); // Tatort in the second form (active tab)
+    await page.check('#gap-g1');
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#save-all')]);
+    const zip = await JSZip.loadAsync(fs.readFileSync(await dl.path()));
+    assert.deepEqual(Object.keys(zip.files).sort(), [
+      'Kontrollen (ausgefüllt).docx',
+      'Personalien (ausgefüllt).docx'
+    ]);
+    assert.match(
+      await docxText(await zip.file('Kontrollen (ausgefüllt).docx').async('nodebuffer')),
+      /Ort: Bahnhof/
+    );
+    assert.match(
+      await docxText(await zip.file('Personalien (ausgefüllt).docx').async('nodebuffer')),
+      /Name: Muster/
+    );
+    await page.click('#print-all');
+    await page.waitForFunction(() => window.__printed);
+    const printed = await page.evaluate(() => window.__printed);
+    assert.match(printed, /Name: Muster Vorname: Max/);
+    assert.match(printed, /Bahnhof/);
+    assert.match(printed, /☒/); // the ticked checkbox is printed
+    await ctx.close();
+  }
+);
+
+test('forms: legacy form fields (text, dropdown, checkbox) can be filled', { timeout: 60000 }, async () => {
+  const { ctx, page } = await openForms();
+  await page.setInputFiles('#file', asFile('Felder.docx', await fixtures.fieldForm()));
+  await page.fill('#g-place', 'x');
+  await page.click('#add-person');
+  await page.locator('#people input').nth(0).fill('Muster');
+  await page.locator('.lib-item').first().click();
+  await page.waitForSelector('.gap-row');
+  await page.selectOption('#gap-g1', 'weiblich');
+  await page.check('#gap-g2');
+  await page.waitForFunction(
+    () =>
+      /weiblich/.test(document.getElementById('preview').innerText) &&
+      /☒/.test(document.getElementById('preview').innerText)
+  );
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#save')]);
+  const xml = await (await JSZip.loadAsync(fs.readFileSync(await dl.path())))
+    .file('word/document.xml')
+    .async('string');
+  assert.match(xml, /<w:checked\/>/);
+  assert.match(xml, /<w:result w:val="1"\/>/);
+  await ctx.close();
+});
+
+test('forms: a connected folder is scanned (mocked directory picker)', { timeout: 60000 }, async () => {
+  const { ctx, page } = await openForms();
+  const a = (await fixtures.dotsForm()).toString('base64'),
+    b = (await fixtures.sdtForm()).toString('base64');
+  await page.evaluate(
+    ([a, b]) => {
+      const file = (n, s) => ({
+        kind: 'file',
+        getFile: async () => new File([Uint8Array.from(atob(s), (c) => c.charCodeAt(0))], n)
+      });
+      const sub = {
+        kind: 'directory',
+        name: 'Anzeigen',
+        async *entries() {
+          yield ['Kontrollen.docx', file('Kontrollen.docx', b)];
+          yield ['~$tmp.docx', file('~$tmp.docx', b)];
+        }
+      };
+      const root = {
+        kind: 'directory',
+        name: 'Formulare',
+        async *entries() {
+          yield ['Personalien.docx', file('Personalien.docx', a)];
+          yield ['Anzeigen', sub];
+          yield ['notes.txt', { kind: 'file' }];
+        }
+      };
+      window.showDirectoryPicker = async () => root;
+    },
+    [a, b]
+  );
+  await page.click('#connect');
+  await page.waitForSelector('.lib-item');
+  assert.equal(await page.locator('.lib-item').count(), 2); // temp file and .txt ignored
+  assert.match(await page.textContent('#lib-note'), /Ordner «Formulare»: 2 Formulare/);
+  assert.match(await page.textContent('#library'), /Anzeigen/);
+  await ctx.close();
+});
+
+test('forms: no accessibility violations (axe)', { timeout: 60000 }, async () => {
+  const axe = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
+  const { ctx, page } = await openForms({ bypassCSP: true });
+  await page.setInputFiles('#file', asFile('Personalien.docx', await fixtures.dotsForm()));
+  await enterPerson(page);
+  await page.locator('.lib-item').first().click();
+  await page.waitForSelector('.gap-row');
+  await page.addScriptTag({ content: axe });
+  const result = await page.evaluate(() =>
+    axe.run(document, { rules: { 'color-contrast': { enabled: false } } })
+  );
+  assert.deepEqual(
+    result.violations.map((v) => v.id + ' ' + v.nodes.map((n) => n.target.join(' ')).join(',')),
+    []
+  );
+  await ctx.close();
+});
+
+test(
+  'forms: printing gives exactly one A4 page per one-page form and no app chrome',
+  { timeout: 60000 },
+  async () => {
+    const { ctx, page } = await openForms();
+    await page.setInputFiles('#file', [
+      asFile('Personalien.docx', await fixtures.dotsForm()),
+      asFile('Kontrollen.docx', await fixtures.sdtForm())
+    ]);
+    await page.locator('.lib-item', { hasText: 'Personalien' }).click();
+    await page.locator('.lib-item', { hasText: 'Kontrollen' }).click();
+    await page.waitForFunction(() => document.querySelectorAll('.tab').length === 2);
+    await page.click('#print-all');
+    await page.waitForFunction(() => window.__printed);
+    await page.emulateMedia({ media: 'print' });
+    const pdf = (await page.pdf({ preferCSSPageSize: true })).toString('latin1');
+    assert.equal((pdf.match(/\/Type\s*\/Page[^s]/g) || []).length, 2);
+    assert.match(pdf, /\/MediaBox\s*\[\s*0\s+0\s+595\.9\d*\s+841\.9\d*\s*\]/); // A4
+    await ctx.close();
+  }
+);
+
+// keep last: it stops the test server
+test('forms: the page works offline once cached', { timeout: 120000 }, async () => {
+  const { ctx, page } = await openForms();
+  await page.waitForFunction(
+    () => /^Offline-Cache bereit$/.test(document.getElementById('offline').textContent.trim()),
+    null,
+    { timeout: 90000 }
+  );
+  server.close();
+  server.closeAllConnections();
+  await page.reload();
+  await page.setInputFiles('#file', asFile('Personalien.docx', await fixtures.dotsForm()));
+  await page.locator('.lib-item').first().click();
+  await page.waitForSelector('.gap-row');
+  await page.waitForFunction(() => /PERSONALIEN/.test(document.getElementById('preview').innerText));
   await ctx.close();
 });
