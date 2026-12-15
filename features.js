@@ -115,19 +115,17 @@ window.PRFeatures = (() => {
     return presetTitles[lang].map((arr, i) => ({
       id: String(i),
       title: arr[0],
-      sections: arr
-        .slice(1)
-        .map((title, j) => ({
-          title,
-          body:
-            lang === 'de'
-              ? j === 0
-                ? 'Am {{Datum}} um {{Uhrzeit}}, in {{Ort}}: {{' + title + '}}.'
-                : '{{' + title + '}}'
-              : j === 0
-                ? 'Le {{date}} à {{heure}}, à {{lieu}} : {{' + title + '}}.'
-                : '{{' + title + '}}'
-        }))
+      sections: arr.slice(1).map((title, j) => ({
+        title,
+        body:
+          lang === 'de'
+            ? j === 0
+              ? 'Am {{Datum}} um {{Uhrzeit}}, in {{Ort}}: {{' + title + '}}.'
+              : '{{' + title + '}}'
+            : j === 0
+              ? 'Le {{date}} à {{heure}}, à {{lieu}} : {{' + title + '}}.'
+              : '{{' + title + '}}'
+      }))
     }));
   }
   function parseDate(v) {
@@ -153,7 +151,10 @@ window.PRFeatures = (() => {
     if (!m || +m[1] > 23 || +m[2] > 59 || +(m[3] || 0) > 59) return null;
     return (+m[1] * 60 + +m[2]) * 60000 + +(m[3] || 0) * 1000;
   }
-  function audit(sections, people, sectionValue, fieldNames, lang) {
+  function audit(sections, people, sectionValue, fieldNames, lang, now = new Date()) {
+    // Local wall-clock "now" expressed in the same UTC-based scale parseDate/parseTime use.
+    const localNow = now.getTime() - now.getTimezoneOffset() * 60000,
+      todayStart = Math.floor(localNow / 86400000) * 86400000;
     const issues = [],
       t = (de, fr) => (lang === 'de' ? de : fr),
       stamp = [];
@@ -174,6 +175,18 @@ window.PRFeatures = (() => {
             t('Datum oder Datumsformat prüfen (TT.MM.JJJJ).', 'Vérifier la date ou son format (JJ/MM/AAAA).')
         );
       if (h && ph === null) issues.push(prefix + t('Uhrzeit prüfen (HH:MM).', 'Vérifier l’heure (HH:MM).'));
+      if (pd !== null && pd > todayStart)
+        issues.push(prefix + t('Das Datum liegt in der Zukunft.', 'La date se situe dans le futur.'));
+      else if (pd !== null && new Date(pd).getUTCFullYear() < 2000)
+        issues.push(
+          prefix +
+            t(
+              'Das Datum liegt sehr weit zurück. Jahr prüfen.',
+              'La date est très ancienne. Vérifier l’année.'
+            )
+        );
+      else if (pd !== null && ph !== null && pd + ph > localNow + 300000)
+        issues.push(prefix + t('Die Uhrzeit liegt in der Zukunft.', 'L’heure se situe dans le futur.'));
       stamp.push(d && h && pd !== null && ph !== null ? pd + ph : null);
       const signature = activeBody(s) + '\0' + fs.map((f) => sectionValue(s, f)).join('\0');
       if (fs.every((f) => sectionValue(s, f).trim()) && labels.has(signature))

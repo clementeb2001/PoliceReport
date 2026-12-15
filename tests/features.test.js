@@ -52,3 +52,23 @@ test('audit flags end before start and out-of-order sections', () => {
 test('presets exist for both languages', () => {
   for (const l of ['de', 'fr']) assert.equal(F.presets(l).length, 5);
 });
+
+test('audit flags future dates, future times and implausibly old dates', () => {
+  const fieldNames = (b) => [...new Set([...b.matchAll(/\{\{\s*([^{}]+?)\s*\}\}/g)].map((m) => m[1].trim()))];
+  const sv = (s, f) => (Object.hasOwn(s.values, f) ? s.values[f] : '');
+  const mk = (d, tm) => ({
+    title: 'T',
+    body: 'Am {{Datum}} um {{Uhrzeit}}',
+    values: dict({ Datum: d, Uhrzeit: tm }),
+    persons: dict(),
+    options: dict(),
+    grammar: ''
+  });
+  const now = new Date(2026, 11, 15, 12, 0); // local time
+  const run = (d, tm) => F.audit([mk(d, tm)], [], sv, fieldNames, 'de', now);
+  assert.ok(run('16.12.2026', '08:00').some((i) => /Zukunft/.test(i)));
+  assert.ok(run('15.12.2026', '18:00').some((i) => /Uhrzeit liegt in der Zukunft/.test(i)));
+  assert.ok(run('01.01.1990', '08:00').some((i) => /weit zurück/.test(i)));
+  assert.equal(run('15.12.2026', '11:00').length, 0);
+  assert.equal(run('14.12.2026', '23:59').length, 0);
+});
