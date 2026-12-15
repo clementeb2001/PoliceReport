@@ -1,121 +1,12 @@
 <!doctype html>
-<html lang="de" translate="no">
+<html lang="de">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="referrer" content="no-referrer" />
-    <meta name="theme-color" content="#0c1728" />
-    <meta
-      http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'none'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'; media-src 'none'"
-    />
-    <link rel="icon" type="image/svg+xml" href="icon.svg?v=14" />
-    <link rel="stylesheet" href="style.css?v=14" />
-    <link rel="stylesheet" href="forms.css?v=14" />
-    <title>PoliceReport Studio · Formulare</title>
+    <meta http-equiv="refresh" content="0; url=./#formulare" />
+    <title>PoliceReport Studio</title>
   </head>
-  <body class="forms-shell" spellcheck="false" autocorrect="off" autocapitalize="off" translate="no">
-    <header class="topbar">
-      <div class="brand">
-        <span class="mark"><img src="icon.svg?v=14" alt="" /></span>
-        <div>
-          <h1>PoliceReport <span class="studio-word">Studio</span><span class="version"> Formulare</span></h1>
-          <p>Blanko-Formulare automatisch ausfüllen und drucken</p>
-        </div>
-      </div>
-      <div class="header-tools">
-        <span id="offline" class="badge">Lokale Verarbeitung</span>
-        <a class="secondary button-link" href="index.html">Protokoll-Editor</a>
-        <button class="secondary" id="reset">Neuer Vorgang</button>
-      </div>
-    </header>
-
-    <main class="forms-layout">
-      <section class="panel" aria-labelledby="lib-title">
-        <div class="panel-top">
-          <span class="step">01</span>
-          <div class="panel-title">
-            <h2 id="lib-title">Formulare</h2>
-            <p>Deine Word-Blankoformulare</p>
-          </div>
-        </div>
-        <div class="lib-actions">
-          <button id="connect" class="small">Ordner verbinden</button>
-          <button id="pick" class="secondary small">Dateien wählen</button>
-          <input id="file" type="file" accept=".docx" multiple hidden />
-        </div>
-        <button id="reconnect" class="secondary" hidden></button>
-        <p id="lib-note" class="muted"></p>
-        <div class="search-wrap">
-          <span aria-hidden="true">⌕</span>
-          <input id="search" placeholder="Formular suchen…" aria-label="Formular suchen" autocomplete="off" />
-        </div>
-        <div id="library" class="library-list"></div>
-      </section>
-
-      <section class="panel" aria-labelledby="data-title">
-        <div class="panel-top">
-          <span class="step">02</span>
-          <div class="panel-title">
-            <h2 id="data-title">Angaben</h2>
-            <p>Einmal eingeben, überall eingesetzt</p>
-          </div>
-        </div>
-        <h3 class="group-title">Vorgang</h3>
-        <div class="data-grid">
-          <label>Datum<input id="g-date" placeholder="TT.MM.JJJJ" autocomplete="off" /></label>
-          <label>Uhrzeit<input id="g-time" placeholder="HH:MM" autocomplete="off" /></label>
-          <label class="wide">Ort<input id="g-place" autocomplete="off" /></label>
-          <label>Dienststelle<input id="g-unit" autocomplete="off" /></label>
-          <label>Protokollnummer<input id="g-reportNo" autocomplete="off" /></label>
-          <label class="wide">Amtierende(r)<input id="g-officer1" autocomplete="off" /></label>
-        </div>
-        <button id="now" class="secondary small">Heute und jetzt</button>
-        <h3 class="group-title">Personen <button id="add-person" class="small">+ Person</button></h3>
-        <div id="people"></div>
-      </section>
-
-      <section class="panel fill-panel" aria-labelledby="fill-title">
-        <div class="panel-top">
-          <span class="step">03</span>
-          <div class="panel-title">
-            <h2 id="fill-title">Ausfüllen</h2>
-            <p>Erkannte Lücken, automatisch gefüllt</p>
-          </div>
-        </div>
-        <div id="tabs" class="tabs" role="tablist"></div>
-        <div id="fill-body"></div>
-      </section>
-
-      <section class="panel preview-panel" aria-labelledby="prev-title">
-        <div class="panel-top">
-          <span class="step">04</span>
-          <div class="panel-title">
-            <h2 id="prev-title">Vorschau</h2>
-            <p>So wird gedruckt</p>
-          </div>
-        </div>
-        <div class="preview-actions">
-          <button id="print">Drucken</button>
-          <button id="save" class="secondary">Als Word speichern</button>
-          <button id="print-all" class="secondary">Alle drucken</button>
-          <button id="save-all" class="secondary">Alle als ZIP</button>
-        </div>
-        <p id="status" class="status" role="status"></p>
-        <div id="preview" class="preview-surface"><p class="empty">Wähle links ein Formular aus.</p></div>
-      </section>
-    </main>
-    <div id="print-root" aria-hidden="true"></div>
-    <footer>
-      <span class="privacy-dot"></span> Alles läuft lokal in diesem Browser. Es wird nichts hochgeladen. Der
-      Vorgang bleibt im Arbeitsspeicher und ist nach dem Schliessen des Tabs gelöscht.
-    </footer>
-    <script src="version.js"></script>
-    <script src="vendor/jszip.min.js?v=14"></script>
-    <script src="vendor/docx-preview.min.js?v=14"></script>
-    <script src="docx-forms.js?v=14"></script>
-    <script src="forms-data.js?v=14"></script>
-    <script src="forms.js?v=14"></script>
+  <body>
+    <p><a href="./#formulare">Weiter zu PoliceReport Studio</a></p>
   </body>
 </html>
 

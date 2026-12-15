@@ -8,17 +8,18 @@
     <meta name="theme-color" content="#0c1728" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'none'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'; media-src 'none'; font-src 'self'"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'; media-src 'none'; font-src 'self'"
     />
-    <link rel="icon" type="image/svg+xml" href="icon.svg?v=14" />
+    <link rel="icon" type="image/svg+xml" href="icon.svg?v=15" />
     <link rel="manifest" href="manifest.webmanifest" />
-    <link rel="stylesheet" href="style.css?v=14" />
+    <link rel="stylesheet" href="style.css?v=15" />
+    <link rel="stylesheet" href="forms.css?v=15" />
     <title>PoliceReport Studio · Assistant de rédaction</title>
   </head>
   <body class="studio-shell" spellcheck="false" autocorrect="off" autocapitalize="off" translate="no">
     <header class="topbar">
       <div class="brand">
-        <span class="mark"><img src="icon.svg?v=14" alt="" /></span>
+        <span class="mark"><img src="icon.svg?v=15" alt="" /></span>
         <div>
           <h1>PoliceReport <span class="studio-word">Studio</span><span class="version"> 5.0</span></h1>
           <p>Assistant de rédaction · Version 5.0</p>
@@ -29,11 +30,6 @@
         ><button class="secondary privacy-button" id="open-privacy">Confidentialité</button
         ><label class="draft-toggle" title="Brouillon local chiffré, 24 h max."
           ><input type="checkbox" id="draft-toggle" />Enregistrer le brouillon</label
-        ><a
-          class="secondary"
-          href="formulare.html"
-          id="open-forms"
-          >Formulare</a
         ><button class="secondary" id="vault-open" data-de="▣ Vorgangstresor" data-fr="▣ Coffre dossiers">Vorgangstresor</button><button class="secondary" id="theme-toggle">◐ Dunkel</button><button class="secondary" id="reset">Nouveau rapport</button>
       </div>
     </header>
@@ -47,7 +43,7 @@
         <strong>Prototype de démonstration.</strong> Données fictives uniquement. Les modèles ne sont pas validés pour un usage professionnel.
       </aside>
     </div>
-    <aside class="studio-bar" aria-label="Arbeitsplatz / Espace de travail"><div class="sidebar-heading" data-de="VORGANGSBEARBEITUNG" data-fr="GESTION DU DOSSIER"></div><nav id="studio-nav" aria-label="Arbeitsbereiche"></nav><div class="sidebar-heading sidebar-tools-heading" data-de="WERKZEUGE" data-fr="OUTILS"></div><div class="studio-tools"><button class="secondary" id="guide-toggle">Geführter Assistent</button><button class="secondary" id="layout-toggle">Fokusansicht</button></div><div class="sidebar-bottom"><span class="sidebar-status-dot" aria-hidden="true"></span><span data-de="Lokaler Arbeitsplatz" data-fr="Poste de travail local"></span></div></aside><div class="stage-bar" role="region" aria-labelledby="workspace-stage"><div><span class="eyebrow" data-de="VORGANG · LOKAL" data-fr="DOSSIER · LOCAL"></span><h2 id="workspace-stage"></h2></div><div class="stage-actions"><span class="muted" data-de="Alt + 1–6: Arbeitsbereiche · Alt + F: Suche" data-fr="Alt + 1–6 : espaces · Alt + F : recherche"></span><button class="secondary" id="guide-back" hidden>←</button><button id="guide-next" hidden>→</button></div></div><main class="workspace">
+    <aside class="studio-bar" aria-label="Arbeitsplatz / Espace de travail"><div class="sidebar-heading" data-de="VORGANGSBEARBEITUNG" data-fr="GESTION DU DOSSIER"></div><nav id="studio-nav" aria-label="Arbeitsbereiche"></nav><div class="sidebar-heading sidebar-tools-heading" data-de="WERKZEUGE" data-fr="OUTILS"></div><div class="studio-tools"><button class="secondary" id="guide-toggle">Geführter Assistent</button><button class="secondary" id="layout-toggle">Fokusansicht</button></div><div class="sidebar-bottom"><span class="sidebar-status-dot" aria-hidden="true"></span><span data-de="Lokaler Arbeitsplatz" data-fr="Poste de travail local"></span></div></aside><div class="stage-bar" role="region" aria-labelledby="workspace-stage"><div><span class="eyebrow" data-de="VORGANG · LOKAL" data-fr="DOSSIER · LOCAL"></span><h2 id="workspace-stage"></h2></div><div class="stage-actions"><span class="muted" data-de="Alt + 1–7: Arbeitsbereiche · Alt + F: Suche" data-fr="Alt + 1–7 : espaces · Alt + F : recherche"></span><button class="secondary" id="guide-back" hidden>←</button><button id="guide-next" hidden>→</button></div></div><main class="workspace">
       <section class="panel library">
         <div class="panel-top">
           <span class="step">01</span>
@@ -176,7 +172,64 @@
         </div>
         <p id="status" class="status" role="status"></p>
       </section>
+        <div class="forms-view" data-view="forms">
+          <section class="panel" aria-labelledby="lib-title">
+            <div class="panel-top">
+              <span class="step">07</span>
+              <div class="panel-title">
+                <h2 id="lib-title">Formulare</h2>
+                <p>Deine Word-Blankoformulare</p>
+              </div>
+            </div>
+            <div class="lib-actions">
+              <button id="connect" class="small">Ordner verbinden</button>
+              <button id="pick" class="secondary small">Dateien wählen</button>
+              <input id="f-file" type="file" accept=".docx" multiple hidden />
+            </div>
+            <button id="reconnect" class="secondary" hidden></button>
+            <p id="lib-note" class="muted"></p>
+            <div class="search-wrap">
+              <span aria-hidden="true">⌕</span>
+              <input id="f-search" placeholder="Formular suchen…" aria-label="Formular suchen" autocomplete="off" />
+            </div>
+            <div id="library" class="library-list"></div>
+            <h3 class="group-title">Weitere Angaben</h3>
+            <p class="muted">Datum, Uhrzeit und Ort kommen aus der Übersicht, Personen aus dem Bereich Personen.</p>
+            <div class="data-grid">
+              <label>Dienststelle<input id="f-unit" autocomplete="off" /></label>
+              <label>Protokollnummer<input id="f-reportNo" autocomplete="off" /></label>
+              <label class="wide">Amtierende(r)<input id="f-officer1" autocomplete="off" /></label>
+            </div>
+          </section>
+          <section class="panel fill-panel" aria-labelledby="fill-title">
+            <div class="panel-top">
+              <div class="panel-title">
+                <h2 id="fill-title">Ausfüllen</h2>
+                <p>Erkannte Lücken, automatisch gefüllt</p>
+              </div>
+            </div>
+            <div id="tabs" class="tabs" role="tablist"></div>
+            <div id="fill-body"></div>
+          </section>
+          <section class="panel preview-panel" aria-labelledby="prev-title">
+            <div class="panel-top">
+              <div class="panel-title">
+                <h2 id="prev-title">Vorschau</h2>
+                <p>So wird gedruckt</p>
+              </div>
+            </div>
+            <div class="preview-actions">
+              <button id="print">Drucken</button>
+              <button id="save" class="secondary">Als Word speichern</button>
+              <button id="print-all" class="secondary">Alle drucken</button>
+              <button id="save-all" class="secondary">Alle als ZIP</button>
+            </div>
+            <p id="f-status" class="status" role="status"></p>
+            <div id="f-preview" class="preview-surface"><p class="empty">Wähle links ein Formular aus.</p></div>
+          </section>
+        </div>
     </main>
+    <div id="print-root" aria-hidden="true"></div>
     <dialog id="vault-dialog" class="vault-dialog" aria-labelledby="vault-title"><div class="dialog-head"><div><div class="eyebrow" data-de="VERSCHLÜSSELT · NUR LOKAL" data-fr="CHIFFRÉ · LOCAL"></div><h2 id="vault-title" data-de="Vorgangstresor" data-fr="Coffre de dossiers"></h2></div><button id="vault-close" class="secondary" aria-label="Schließen / Fermer">×</button></div><p data-de="Speichere mehrere Vorgänge bewusst verschlüsselt. Ohne Passwort kann der Tresor nicht wiederhergestellt werden." data-fr="Enregistrez plusieurs dossiers de façon chiffrée. Sans mot de passe, le coffre ne peut pas être récupéré."></p><div id="vault-locked"><label><span data-de="Tresorpasswort (mindestens 12 Zeichen)" data-fr="Mot de passe du coffre (12 caractères minimum)"></span><input id="vault-pass" type="password" autocomplete="off" spellcheck="false"></label><div class="actions"><button id="vault-action" data-de="Entsperren / erstellen" data-fr="Déverrouiller / créer"></button><button id="vault-import" class="secondary" data-de="Sicherung wiederherstellen" data-fr="Restaurer sauvegarde"></button><input type="file" id="vault-file" accept=".prvault" hidden></div></div><div id="vault-unlocked" hidden><div class="vault-toolbar"><button id="vault-save" data-de="Aktiven Vorgang speichern" data-fr="Enregistrer le dossier actif"></button><button class="secondary" id="vault-new-copy" data-de="Als neuen Vorgang speichern" data-fr="Enregistrer comme nouveau"></button><button class="secondary" id="vault-backup" data-de="Verschlüsselte Sicherung" data-fr="Sauvegarde chiffrée"></button><button class="secondary" id="vault-lock" data-de="Sperren" data-fr="Verrouiller"></button></div><label><span data-de="Vorgänge suchen" data-fr="Rechercher les dossiers"></span><input id="vault-search" autocomplete="off" spellcheck="false"></label><div id="vault-list"></div></div><p id="vault-status" role="status" class="status"></p></dialog><dialog id="editor" aria-labelledby="editor-title">
       <form id="template-form" autocomplete="off">
         <div class="dialog-head">
@@ -323,16 +376,21 @@
       <span class="privacy-dot"></span> Traitement dans le navigateur · Les données restent locales. Le coffre et le brouillon sont facultatifs et chiffrés.
     </footer>
     <script src="version.js"></script>
-    <script src="features.js?v=14" defer></script>
-    <script src="data.js?v=14" defer></script>
-    <script src="export.js?v=14" defer></script>
-    <script src="app.js?v=14" defer></script>
-    <script src="studio.js?v=14" defer></script>
-    <script src="vendor/jszip.min.js?v=14" defer></script>
-    <script src="vault.js?v=14" defer></script>
-    <script src="pro.js?v=14" defer></script>
-    <script src="draft.js?v=14" defer></script>
-    <script src="proof-ui.js?v=14" defer></script>
+    <script src="features.js?v=15" defer></script>
+    <script src="data.js?v=15" defer></script>
+    <script src="export.js?v=15" defer></script>
+    <script src="app.js?v=15" defer></script>
+    <script src="studio.js?v=15" defer></script>
+    <script src="vendor/jszip.min.js?v=15" defer></script>
+    <script src="vendor/docx-preview.min.js?v=15" defer></script>
+    <script src="docx-forms.js?v=15" defer></script>
+    <script src="forms-data.js?v=15" defer></script>
+    <script src="vault.js?v=15" defer></script>
+    <script src="pro.js?v=15" defer></script>
+    <script src="draft.js?v=15" defer></script>
+    <script src="proof-ui.js?v=15" defer></script>
+    <script src="forms.js?v=15" defer></script>
   </body>
 </html>
+
 

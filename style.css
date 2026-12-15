@@ -1327,3 +1327,5 @@ body.studio-shell,body.forms-shell{font-size:13px;letter-spacing:0;background:va
 .studio-shell .topbar .header-tools a#open-forms{border-radius:4px}
 .studio-shell .preview .proof-note{margin:0}
 @media screen and (min-width:1180px){.studio-shell .workspace .composer .panel{min-height:initial}}
+.studio-shell .nav-button:nth-child(7){--nav-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2' stroke-linejoin='round' d='M5 2h14v20H5zM8 7h8M8 11h3m2 0h3m-8 4h3m2 0h3m-8 4h8'/%3E%3C/svg%3E")}
+@media screen and (min-width:761px) and (max-width:1179px){.studio-shell .studio-bar nav{grid-template-columns:repeat(7,minmax(0,1fr))}}
