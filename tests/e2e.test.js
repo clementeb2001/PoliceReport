@@ -556,6 +556,29 @@ test('Akte: file numbers, enclosure list and photo file (one photo per page)', {
   await ctx.close();
 });
 
+test('extras: command palette, text size, person tokens, consistency checks', { timeout: 60000 }, async () => {
+  const { ctx, page, errors } = await open();
+  await page.keyboard.press('Control+k');
+  await page.waitForSelector('#palette[open]');
+  await page.fill('#palette input', 'akte');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('#a-year', { state: 'visible' });
+  await page.click('.studio-tools button:has-text("A+")');
+  assert.equal(await page.evaluate(() => document.body.style.zoom), '1.1');
+  await page.reload();
+  assert.equal(await page.evaluate(() => document.body.style.zoom), '1.1');
+  await nav(page, 'Personen');
+  await page.click('#add-person');
+  await page.locator('#people input').nth(0).fill('Max Muster');
+  await nav(page, 'Bericht');
+  await page.click('#add-free');
+  await page.getByLabel('Freitext', { exact: true }).fill('@P1 sah am 15.12.2026 um 10:30 und 10.30 Uhr nichts; @P1.Name ging.');
+  assert.match(await page.textContent('#preview'), /Max Muster sah am .*; Muster ging\./);
+  assert.match(await page.textContent('#audit-list'), /Uhrzeitformate/);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 // keep last: it stops the test server
 test('forms: the page works offline once cached', { timeout: 120000 }, async () => {
   const { ctx, page } = await openForms();

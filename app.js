@@ -227,7 +227,8 @@ function sectionValue(s, f) {
   const ev=window.studioEntityValue?.(s,f);if(ev!==undefined)return ev;
   const k = K(f),
     p = Object.hasOwn(s.persons, k) ? people.find((x) => x.id === s.persons[k]) : null;
-  return (p ? p.name : Object.hasOwn(s.values, k) ? s.values[k] : '') || '';
+  const raw = (p ? p.name : Object.hasOwn(s.values, k) ? s.values[k] : '') || '';
+  return window.PRChecks && !p ? PRChecks.expandTokens(raw, people) : raw;
 }
 function applyContext() {
   let count = 0;
@@ -378,7 +379,12 @@ function renderSections() {
       inputs = el('div', undefined, 'section-fields'),
       state = el('span', undefined, 'section-state');
     state.dataset.sectionId = s.id;
-    heading.append(el('strong', i + 1 + '. ' + s.title, 'section-title'), el('br'), state);
+    const mixed = new Set(sections.map((x) => x.language || lang)).size > 1;
+    heading.append(
+      el('strong', i + 1 + '. ' + s.title + (mixed ? ' [' + (s.language || lang).toUpperCase() + ']' : ''), 'section-title'),
+      el('br'),
+      state
+    );
     const up = button('↑', () => move(i, -1), 'secondary', tr('Déplacer vers le haut')),
       down = button('↓', () => move(i, 1), 'secondary', tr('Déplacer vers le bas'));
     up.disabled = !i;
