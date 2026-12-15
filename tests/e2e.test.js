@@ -453,16 +453,14 @@ test(
   }
 );
 
-test('Studio 5: encrypted vault, attachment, DOCX and offline reload', { timeout: 120000 }, async () => {
-  const { ctx, page, errors } = await open({ acceptDownloads: true });
-  await page.waitForFunction(async () => navigator.serviceWorker.controller?.state === 'activated' && await window.policeReportReleaseReady?.(), null, { timeout: 90000 });
-  // Prime a navigation that is already controlled, rather than reloading the installation document.
-  await page.goto(base + 'index.html');
-  await page.waitForFunction(async () => navigator.serviceWorker.controller?.state === 'activated' && await window.policeReportReleaseReady?.());
+test('Studio 5: encrypted vault, attachment, DOCX and offline navigation', { timeout: 120000 }, async () => {
+  const { ctx, page, errors } = await openForms({ acceptDownloads: true });
+  await page.waitForFunction(() => /^Offline-Cache bereit$/.test(document.getElementById('offline').textContent.trim()), null, { timeout: 90000 });
   const port = server.address().port;
   await new Promise(resolve => { server.close(resolve); server.closeAllConnections(); });
   try {
-  await page.goto(base);
+  await page.reload();
+  await page.getByRole('link', { name: 'Protokoll-Editor' }).click();
   await page.getByLabel('Vorgangstitel', { exact: true }).fill('FIKTIVER VORGANG');
   await page.getByRole('button', { name: 'Bericht · 0', exact: true }).click();
   await page.click('#add-free');
