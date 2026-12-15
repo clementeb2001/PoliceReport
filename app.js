@@ -166,7 +166,8 @@ function loadTemplates() {
         id: typeof t.id === 'string' ? t.id : uid(),
         title: t.title,
         body: t.body,
-        category: safeCategory(t)
+        category: safeCategory(t),
+        ...rulesOf(t)
       }));
       const migration = 'policereport.smart-v3.' + lang;
       if (!localStorage.getItem(migration)) {
@@ -240,6 +241,20 @@ function field(label, value, fn, wide = false) {
   return l;
 }
 const K = (f) => f.toLowerCase();
+// Per-template field rules: 'must' = has to be filled in by hand, 'auto' = filled from the basic data (date/time/place).
+const CONTEXT_FIELDS = ['date', 'datum', 'heure', 'uhrzeit', 'lieu', 'ort'];
+function cleanRules(r) {
+  const out = {};
+  if (r && typeof r === 'object')
+    for (const [k, v] of Object.entries(r))
+      if (typeof k === 'string' && k.length <= 100 && (v === 'must' || (v === 'auto' && CONTEXT_FIELDS.includes(k))))
+        out[k] = v;
+  return out;
+}
+const rulesOf = (t) => {
+  const r = cleanRules(t.rules);
+  return Object.keys(r).length ? { rules: r } : {};
+};
 // One field per name, regardless of letter case ({{Person}} and {{person}} are the same field); first spelling is the label.
 function fields(body) {
   const seen = new Map();
@@ -367,11 +382,15 @@ function applyContext() {
 }
 function addSection(t, opts = {}) {
   const values = dict();
+  const rules = cleanRules(t.rules);
   for (const f of fields(t.body)) {
-    const v = contextValue(f);
+    // nothing is filled in on its own, except fields the template marks as automatic
+    if (rules[K(f)] !== 'auto') continue;
+    const v = contextValue(f, true);
     if (v) values[K(f)] = v;
   }
   sections.push({
+    rules,
     id: uid(),
     title: t.title,
     body: t.body,
@@ -601,17 +620,23 @@ function renderSections() {
           inputs.append(l);
         }
         if (!window.studioEntityField?.(s,f,inputs)&&!people.some((p) => Object.hasOwn(s.persons, K(f)) && p.id === s.persons[K(f)]))
-          inputs.append(
-            field(
-              f,
-              Object.hasOwn(s.values, K(f)) ? s.values[K(f)] : '',
-              (v) => {
-                s.values[K(f)] = v;
-                renderPreview();
-              },
-              isWide(f)
-            )
+        {
+          const lab = field(
+            f,
+            Object.hasOwn(s.values, K(f)) ? s.values[K(f)] : '',
+            (v) => {
+              s.values[K(f)] = v;
+              renderPreview();
+            },
+            isWide(f)
           );
+          if (s.rules?.[K(f)] === 'must') {
+            lab.classList.add('must-field');
+            lab.querySelector('input,textarea')?.setAttribute('aria-required', 'true');
+            lab.title = lang === 'de' ? 'Pflichtfeld: selbst ausfüllen' : 'Champ obligatoire';
+          }
+          inputs.append(lab);
+        }
       });
     c.append(inputs);
     box.append(c);
@@ -798,11 +823,40 @@ function deleteTemplate(template) {
   save();
   return true;
 }
+let editingRules = {};
+function drawRules() {
+  const box = $('field-rules');
+  if (!box) return;
+  box.replaceChildren();
+  const de = lang === 'de';
+  const names = fields($('body').value).filter((f) => f !== '@grammaticalForm');
+  for (const k of Object.keys(editingRules)) if (!names.some((f) => K(f) === k)) delete editingRules[k];
+  if (!names.length) return;
+  box.append(el('strong', de ? 'Felder dieser Vorlage' : 'Champs de ce modèle'));
+  for (const f of names) {
+    const row = el('label', f, 'rule-row'),
+      sel = el('select');
+    sel.append(new Option(de ? 'Offen lassen' : 'Laisser ouvert', ''));
+    sel.append(new Option(de ? 'Muss ich ausfüllen ★' : 'À remplir moi-même ★', 'must'));
+    if (CONTEXT_FIELDS.includes(K(f)))
+      sel.append(new Option(de ? 'Automatisch aus Grunddaten' : 'Automatiquement (données de base)', 'auto'));
+    sel.value = editingRules[K(f)] || '';
+    sel.setAttribute('aria-label', (de ? 'Verhalten des Felds ' : 'Comportement du champ ') + f);
+    sel.onchange = () => {
+      if (sel.value) editingRules[K(f)] = sel.value;
+      else delete editingRules[K(f)];
+    };
+    row.append(sel);
+    box.append(row);
+  }
+}
 function openEditor(t) {
   editing = t || null;
   $('title').value = t?.title || '';
   $('body').value = t?.body || '';
   $('template-category').value = t ? safeCategory(t) : 'custom';
+  editingRules = cleanRules(t?.rules);
+  drawRules();
   $('editor').showModal();
 }
 $('template-form').onsubmit = (e) => {
@@ -812,6 +866,7 @@ $('template-form').onsubmit = (e) => {
     title: $('title').value.trim(),
     body: $('body').value.trim(),
     category: $('template-category').value,
+    ...rulesOf({ rules: editingRules }),
     ...(editing?.session ? { session: true, reportDerived: editing.reportDerived } : {})
   };
   if (!valid(t)) return;
@@ -822,6 +877,7 @@ $('template-form').onsubmit = (e) => {
   save();
   $('editor').close();
 };
+$('body').addEventListener('input', drawRules);
 $('cancel').onclick = () => $('editor').close();
 $('new-template').onclick = () => openEditor(null);
 $('add-person').onclick = () => {
@@ -1038,6 +1094,7 @@ $('file').onchange = async () => {
         title: t.title,
         body: t.body,
         category: safeCategory(t),
+        ...rulesOf(t),
         ...(sessionOnly ? { session: true } : {})
       }));
     if (!fresh.length) {

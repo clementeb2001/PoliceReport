@@ -625,3 +625,11 @@ body.dark-theme .w-pop li:hover { background: #26405c; }
 #cat-dialog .cat-list { display: grid; gap: 6px; margin-bottom: 8px; max-height: 50vh; overflow: auto; }
 #cat-dialog .cat-row { display: flex; gap: 6px; align-items: center; }
 #cat-dialog .cat-row input { flex: 1; min-width: 0; }
+
+/* Per-template field rules */
+.field-rules { display: grid; gap: 6px; margin: 8px 0; }
+.field-rules .rule-row { margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.field-rules .rule-row select { flex: 0 0 55%; margin: 0; }
+.must-field { border-left: 3px solid #c0392b; padding-left: 8px; }
+.must-field::after { content: '★ Pflichtfeld'; font-size: 11px; color: #a23227; }
+body.dark-theme .must-field::after { color: #ffb4a8; }

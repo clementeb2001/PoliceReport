@@ -138,9 +138,13 @@
     const keyOf = (f) => f.toLowerCase().trim();
     body = body.replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (m, f) => {
       const k = keyOf(f);
-      if (['datum', 'date'].includes(k)) return ctx().date ? '@D' : m;
-      // time stays an open field: each action has its own time (insert it with @T)
-      if (['ort', 'lieu', 'tatort'].includes(k)) return ctx().place ? '@O' : m;
+      // date/time/place only when the template marks the field as automatic
+      if (t.rules?.[k] === 'auto') {
+        if (['datum', 'date'].includes(k)) return ctx().date ? '@D' : m;
+        if (['uhrzeit', 'heure'].includes(k)) return ctx().time ? '@T' : m;
+        if (['ort', 'lieu'].includes(k)) return ctx().place ? '@O' : m;
+      }
+      if (['datum', 'date', 'uhrzeit', 'heure', 'zeit', 'ort', 'lieu', 'tatort'].includes(k)) return m;
       if (person && /^(person|personne|name|nom)$/.test(k)) return token;
       const part = {
         nachname: ['Name', person?.name],

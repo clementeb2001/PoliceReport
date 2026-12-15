@@ -10,6 +10,10 @@
     const out = prevAudit ? prevAudit() : [];
     try {
       const data = window.studioGetData?.();
+      for (const sec of sections)
+        for (const f of fields(PRFeatures.activeBody(sec)))
+          if (sec.rules?.[K(f)] === 'must' && !sectionValue(sec, f).trim())
+            out.push(L('Pflichtfeld offen: ', 'Champ obligatoire ouvert : ') + f + ' («' + sec.title + '»)');
       out.push(...PRChecks.textChecks(typeof rawReport === 'string' ? rawReport : '', lang));
       for (const [i, j] of PRChecks.personDuplicates(people))
         out.push(
