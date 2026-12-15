@@ -77,7 +77,110 @@
     if (isPersonKey(key)) return { key, value: personValue(key, data.people[personIndex]) };
     return { key, value: String((data.general && data.general[key]) || '').trim() };
   }
+
+  // ---------- quick capture: "Muster Max, geb. 01.02.1990 in Bern, CH, Hauptstr. 5, 3000 Bern, 079 123 45 67" ----------
+  const NATIONS = [
+    [/\b(CH|Schweiz(?:er(?:in)?)?|Suisse|suisse)\b/, 'Schweiz'],
+    [/\b(DE|Deutschland|Deutsche[r]?)\b/, 'Deutschland'],
+    [/\b(FR|Frankreich|Franzose|Französin|France|française?)\b/, 'Frankreich'],
+    [/\b(IT|Italien|Italiener(?:in)?|Italie|italien(?:ne)?)\b/, 'Italien'],
+    [/\b(AT|Österreich|Österreicher(?:in)?)\b/, 'Österreich'],
+    [/\b(ES|Spanien|Spanier(?:in)?)\b/, 'Spanien'],
+    [/\b(PT|Portugal|Portugiese|Portugiesin)\b/, 'Portugal'],
+    [/\b(TR|Türkei|Türke|Türkin)\b/, 'Türkei'],
+    [/\b(XK|Kosovo|Kosovare|Kosovarin)\b/, 'Kosovo'],
+    [/\b(RS|Serbien|Serbe|Serbin)\b/, 'Serbien'],
+    [/\b(LK|Sri Lanka)\b/, 'Sri Lanka']
+  ];
+  function parsePerson(text, opts = {}) {
+    const out = {};
+    let rest = String(text || '')
+      .replace(/\r/g, '')
+      .trim();
+    if (!rest) return out;
+    // labelled lines ("Name: …", "Geburtsdatum: …") win over guessing
+    const LABELS = [
+      ['name', /^(?:name|nom)$/i],
+      ['birth', /^(?:geburtsdatum|geb(?:oren)?\.?|date de naissance|né(?:e)? le)$/i],
+      ['birthplace', /^(?:geburtsort|lieu de naissance)$/i],
+      ['nationality', /^(?:staatsangeh[öo]rigkeit|nationalit[ée]|nationalität)$/i],
+      ['address', /^(?:adresse|anschrift|wohnort|wohnhaft)$/i],
+      ['contact', /^(?:telefon|tel\.?|handy|mobile|kontakt|t[ée]l[ée]phone)$/i],
+      ['profession', /^(?:beruf|profession)$/i],
+      ['idDocument', /^(?:ausweis(?:dokument)?|ausweisnummer|pass|id|pi[èe]ce d.identit[ée])$/i]
+    ];
+    const labelled = {};
+    const lines = [];
+    for (const line of rest.split('\n')) {
+      const m = line.match(/^\s*([^:]{2,30}):\s*(.+)$/);
+      const hit = m && LABELS.find(([, re]) => re.test(m[1].trim()));
+      if (hit) labelled[hit[0]] = m[2].trim();
+      else lines.push(line);
+    }
+    Object.assign(out, labelled);
+    rest = lines.join(', ');
+    const take = (re, fn) => {
+      const m = rest.match(re);
+      if (!m) return;
+      fn(m);
+      rest = rest.replace(m[0], ', ');
+    };
+    if (!out.birth || !out.birthplace) {
+      take(
+        /(?:\b(?:geb(?:oren)?\.?|né(?:e)?|nee)\s*(?:am|le)?\s*)?\b(\d{1,2}\.\d{1,2}\.(?:\d{4}|\d{2}))(?:\s*(?:in|à|a)\s+([A-ZÄÖÜÉÈ][\wäöüéèà.\-]*(?:[ -][A-ZÄÖÜÉÈ][\wäöüéèà.\-]*)?))?/,
+        (m) => {
+          out.birth ||= m[1];
+          if (m[2] && !out.birthplace && !/^(?:CH|DE|FR|IT|AT)$/.test(m[2])) out.birthplace = m[2];
+        }
+      );
+    }
+    take(/(\+?\d[\d ./\-]{7,}\d)/, (m) => {
+      if (!out.contact) out.contact = m[1].trim();
+    });
+    if (!out.address)
+      take(
+        /(\d+\s?[a-zA-Z]?,?\s+(?:rue|avenue|av\.|chemin|ch\.|route|place|boulevard|quai)\b[\wäöüéèà.'’\- ]*?)\s*,?\s*(\d{4,5}\s+[A-ZÄÖÜÉÈ][\wäöüéèà.\-]*(?:[ -][A-ZÄÖÜÉÈ][\wäöüéèà.\-]*)?)/i,
+        (m) => (out.address = m[1].trim() + ', ' + m[2].trim())
+      );
+    if (!out.address)
+      take(
+        /([A-ZÄÖÜÉÈ][\wäöüéèà.\- ]*?\s\d+\s?[a-zA-Z]?)\s*,?\s*(\d{4,5}\s+[A-ZÄÖÜÉÈ][\wäöüéèà.\-]*(?:[ -][A-ZÄÖÜÉÈ][\wäöüéèà.\-]*)?)/,
+        (m) => (out.address = m[1].trim() + ', ' + m[2].trim())
+      );
+    if (!out.nationality)
+      for (const [re, name] of NATIONS) {
+        const m = rest.match(re);
+        if (m) {
+          out.nationality = name;
+          rest = rest.replace(m[0], ', ');
+          break;
+        }
+      }
+    const parts = rest
+      .split(/[,;]/)
+      .map((x) => x.replace(/\s+/g, ' ').trim())
+      .filter(Boolean);
+    if (!out.name && parts.length) out.name = parts.shift();
+    if (!out.profession && parts.length && !/\d/.test(parts[0])) out.profession = parts.shift();
+    if (out.name) {
+      const words = out.name.replace(/\s+/g, ' ').split(' ');
+      const isUpper = (w) => w.length > 1 && w === w.toLocaleUpperCase() && /[A-ZÄÖÜ]/.test(w);
+      const upper = words.filter(isUpper),
+        other = words.filter((w) => !isUpper(w));
+      // "MUSTER Max" -> "Max Muster"
+      if (upper.length && other.length)
+        out.name = [
+          ...other,
+          ...upper.map((w) => w.charAt(0) + w.slice(1).toLocaleLowerCase())
+        ].join(' ');
+      // "Muster Max" (family name first) -> "Max Muster"
+      else if (opts.lastFirst && !labelled.name && words.length >= 2)
+        out.name = [...words.slice(1), words[0]].join(' ');
+    }
+    return out;
+  }
   const api = {
+    parsePerson,
     semanticKey,
     isPersonKey,
     personValue,

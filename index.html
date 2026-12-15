@@ -10,16 +10,16 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'; media-src 'none'; font-src 'self'"
     />
-    <link rel="icon" type="image/svg+xml" href="icon.svg?v=16" />
+    <link rel="icon" type="image/svg+xml" href="icon.svg?v=17" />
     <link rel="manifest" href="manifest.webmanifest" />
-    <link rel="stylesheet" href="style.css?v=16" />
-    <link rel="stylesheet" href="forms.css?v=16" />
+    <link rel="stylesheet" href="style.css?v=17" />
+    <link rel="stylesheet" href="forms.css?v=17" />
     <title>PoliceReport Studio · Assistant de rédaction</title>
   </head>
   <body class="studio-shell" spellcheck="false" autocorrect="off" autocapitalize="off" translate="no">
     <header class="topbar">
       <div class="brand">
-        <span class="mark"><img src="icon.svg?v=16" alt="" /></span>
+        <span class="mark"><img src="icon.svg?v=17" alt="" /></span>
         <div>
           <h1>PoliceReport <span class="studio-word">Studio</span><span class="version"> 5.0</span></h1>
           <p>Assistant de rédaction · Version 5.0</p>
@@ -193,6 +193,22 @@
               <input id="f-search" placeholder="Formular suchen…" aria-label="Formular suchen" autocomplete="off" />
             </div>
             <div id="library" class="library-list"></div>
+            <h3 class="group-title">Person schnell erfassen</h3>
+            <p class="muted">
+              Personalien einfügen, z. B. «Muster Max, geb. 01.02.1990 in Bern, CH, Hauptstrasse 5, 3000 Bern,
+              079 123 45 67». Gross geschriebener Name (MUSTER Max) wird erkannt.
+            </p>
+            <label>Personalien<textarea id="f-paste" rows="3" autocomplete="off" spellcheck="false"></textarea></label>
+            <div class="lib-actions">
+              <label class="inline-select"
+                >Reihenfolge
+                <select id="f-order">
+                  <option value="last">Name Vorname</option>
+                  <option value="first">Vorname Name</option>
+                </select></label
+              >
+              <button id="f-paste-add" class="small">Person erfassen</button>
+            </div>
             <h3 class="group-title">Weitere Angaben</h3>
             <p class="muted">Datum, Uhrzeit und Ort kommen aus der Übersicht, Personen aus dem Bereich Personen.</p>
             <div class="data-grid">
@@ -376,20 +392,20 @@
       <span class="privacy-dot"></span> Traitement dans le navigateur · Les données restent locales. Le coffre et le brouillon sont facultatifs et chiffrés.
     </footer>
     <script src="version.js"></script>
-    <script src="features.js?v=16" defer></script>
-    <script src="data.js?v=16" defer></script>
-    <script src="export.js?v=16" defer></script>
-    <script src="app.js?v=16" defer></script>
-    <script src="studio.js?v=16" defer></script>
-    <script src="vendor/jszip.min.js?v=16" defer></script>
-    <script src="vendor/docx-preview.min.js?v=16" defer></script>
-    <script src="docx-forms.js?v=16" defer></script>
-    <script src="forms-data.js?v=16" defer></script>
-    <script src="vault.js?v=16" defer></script>
-    <script src="pro.js?v=16" defer></script>
-    <script src="draft.js?v=16" defer></script>
-    <script src="proof-ui.js?v=16" defer></script>
-    <script src="forms.js?v=16" defer></script>
+    <script src="features.js?v=17" defer></script>
+    <script src="data.js?v=17" defer></script>
+    <script src="export.js?v=17" defer></script>
+    <script src="app.js?v=17" defer></script>
+    <script src="studio.js?v=17" defer></script>
+    <script src="vendor/jszip.min.js?v=17" defer></script>
+    <script src="vendor/docx-preview.min.js?v=17" defer></script>
+    <script src="docx-forms.js?v=17" defer></script>
+    <script src="forms-data.js?v=17" defer></script>
+    <script src="vault.js?v=17" defer></script>
+    <script src="pro.js?v=17" defer></script>
+    <script src="draft.js?v=17" defer></script>
+    <script src="proof-ui.js?v=17" defer></script>
+    <script src="forms.js?v=17" defer></script>
   </body>
 </html>
 

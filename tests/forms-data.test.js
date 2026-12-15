@@ -51,3 +51,23 @@ test('short labels are resolved with the surrounding text', () => {
   assert.equal(D.semanticKey('in', 'Geburtsdatum: ........ in ▁▁▁'), 'birthplace');
   assert.equal(D.semanticKey('in', 'Wohnhaft in ▁▁▁'), null);
 });
+
+test('parsePerson: free text becomes person fields', () => {
+  const PRData = require('../forms-data.js');
+  const p = PRData.parsePerson(
+    'Muster Max, geb. 01.02.1990 in Bern, CH, Hauptstrasse 5, 3000 Bern, 079 123 45 67, Schreiner',
+    { lastFirst: true }
+  );
+  assert.deepEqual(p, {
+    birth: '01.02.1990',
+    birthplace: 'Bern',
+    contact: '079 123 45 67',
+    address: 'Hauptstrasse 5, 3000 Bern',
+    nationality: 'Schweiz',
+    name: 'Max Muster',
+    profession: 'Schreiner'
+  });
+  assert.equal(PRData.parsePerson('MUSTER Max, 01.02.1990, Schweizer').name, 'Max Muster');
+  assert.equal(PRData.parsePerson('Name: Anna Beispiel\nGeburtsdatum: 3.4.85').birth, '3.4.85');
+  assert.deepEqual(PRData.parsePerson('   '), {});
+});
