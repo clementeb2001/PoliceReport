@@ -525,7 +525,7 @@ kbd {
 }
 
 /* Dark mode: keep primary buttons, key hints and outputs readable (WCAG AA). */
-body.dark-theme button:not(.secondary):not(.danger):not(.nav-button):not(.metric):not(.favorite-button):not(.preset-button):not(.icon-button):not([role]) {
+body.dark-theme button:not(.secondary):not(.danger):not(.nav-button):not(.metric):not(.favorite-button):not(.preset-button):not(.icon-button):not(.writer-template):not([role]) {
   background: #246da9;
   color: #fff;
   border-color: #3a86c8;

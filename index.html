@@ -10,20 +10,20 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'; media-src 'none'; font-src 'self'"
     />
-    <link rel="icon" type="image/svg+xml" href="icon.svg?v=29" />
+    <link rel="icon" type="image/svg+xml" href="icon.svg?v=30" />
     <link rel="manifest" href="manifest.webmanifest" />
-    <link rel="stylesheet" href="style.css?v=29" />
-    <link rel="stylesheet" href="forms.css?v=29" />
-    <link rel="stylesheet" href="workspace.css?v=29" />
+    <link rel="stylesheet" href="style.css?v=30" />
+    <link rel="stylesheet" href="forms.css?v=30" />
+    <link rel="stylesheet" href="workspace.css?v=30" />
     <title>PoliceReport Studio · Assistant de rédaction</title>
   </head>
   <body class="studio-shell workspace-next" spellcheck="false" autocorrect="off" autocapitalize="off" translate="no">
     <header class="topbar">
       <div class="brand">
-        <span class="mark"><img src="icon.svg?v=29" alt="" /></span>
+        <span class="mark"><img src="icon.svg?v=30" alt="" /></span>
         <div>
           <h1>PoliceReport <span class="studio-word">Studio</span><span class="version"> 5.0</span></h1>
-          <p>Assistant de rédaction · Version 5.0</p>
+          <p>Assistant de rédaction</p>
         </div>
       </div>
       <div class="header-tools">
@@ -47,7 +47,8 @@
         <p>De la saisie des faits au texte final, en un seul endroit.</p>
       </div>
       <aside class="warning">
-        <strong>Prototype de démonstration.</strong> Données fictives uniquement. Les modèles ne sont pas validés pour un usage professionnel.
+        <strong>Outil personnel.</strong> Pas pour un usage de service.
+        <button type="button" id="warning-close" class="icon-button" aria-label="Hinweis schliessen / Fermer l'avis">×</button>
       </aside>
     </div>
     <aside class="studio-bar" aria-label="Arbeitsplatz / Espace de travail"><div class="sidebar-heading" data-de="VORGANGSBEARBEITUNG" data-fr="GESTION DU DOSSIER"></div><nav id="studio-nav" aria-label="Arbeitsbereiche"></nav><div class="sidebar-heading sidebar-tools-heading" data-de="WERKZEUGE" data-fr="OUTILS"></div><div class="studio-tools"><button class="secondary" id="guide-toggle">Geführter Assistent</button><button class="secondary" id="layout-toggle">Fokusansicht</button></div><div class="sidebar-bottom"><span class="sidebar-status-dot" aria-hidden="true"></span><span data-de="Lokaler Arbeitsplatz" data-fr="Poste de travail local"></span></div></aside><div class="stage-bar" role="region" aria-labelledby="workspace-stage"><div><span class="eyebrow" data-de="VORGANG · LOKAL" data-fr="DOSSIER · LOCAL"></span><h2 id="workspace-stage"></h2></div><div class="stage-actions"><span class="muted" data-de="Alt + 1–9: Arbeitsbereiche · Alt + F: Suche" data-fr="Alt + 1–9 : espaces · Alt + F : recherche"></span><button class="secondary" id="guide-back" hidden>←</button><button id="guide-next" hidden>→</button></div></div><main class="workspace">
@@ -164,6 +165,7 @@
               <h2>Rapport</h2>
               <p>Ajoutez les passages réellement nécessaires et complétez les champs.</p>
             </div>
+            <button class="secondary small" id="report-back" data-de="← Zurück zum Schreiben" data-fr="← Retour à la rédaction">← Retour à la rédaction</button>
             <button class="secondary small" id="add-free">+ Texte libre</button>
           </div>
           <div id="report-count" class="muted"></div>
@@ -546,25 +548,25 @@
       <span class="privacy-dot"></span> Traitement dans le navigateur · Les données restent locales. Le coffre et le brouillon sont facultatifs et chiffrés.
     </footer>
     <script src="version.js"></script>
-    <script src="features.js?v=29" defer></script>
-    <script src="data.js?v=29" defer></script>
-    <script src="export.js?v=29" defer></script>
-    <script src="app.js?v=29" defer></script>
-    <script src="studio.js?v=29" defer></script>
-    <script src="vendor/jszip.min.js?v=29" defer></script>
-    <script src="vendor/docx-preview.min.js?v=29" defer></script>
-    <script src="docx-forms.js?v=29" defer></script>
-    <script src="forms-data.js?v=29" defer></script>
-    <script src="vault.js?v=29" defer></script>
-    <script src="pro.js?v=29" defer></script>
-    <script src="draft.js?v=29" defer></script>
-    <script src="proof-ui.js?v=29" defer></script>
-    <script src="forms.js?v=29" defer></script>
-    <script src="akte.js?v=29" defer></script>
-    <script src="checks.js?v=29" defer></script>
-    <script src="delikt.js?v=29" defer></script>
-    <script src="writer.js?v=29" defer></script>
-    <script src="extras.js?v=29" defer></script>
+    <script src="features.js?v=30" defer></script>
+    <script src="data.js?v=30" defer></script>
+    <script src="export.js?v=30" defer></script>
+    <script src="app.js?v=30" defer></script>
+    <script src="studio.js?v=30" defer></script>
+    <script src="vendor/jszip.min.js?v=30" defer></script>
+    <script src="vendor/docx-preview.min.js?v=30" defer></script>
+    <script src="docx-forms.js?v=30" defer></script>
+    <script src="forms-data.js?v=30" defer></script>
+    <script src="vault.js?v=30" defer></script>
+    <script src="pro.js?v=30" defer></script>
+    <script src="draft.js?v=30" defer></script>
+    <script src="proof-ui.js?v=30" defer></script>
+    <script src="forms.js?v=30" defer></script>
+    <script src="akte.js?v=30" defer></script>
+    <script src="checks.js?v=30" defer></script>
+    <script src="delikt.js?v=30" defer></script>
+    <script src="writer.js?v=30" defer></script>
+    <script src="extras.js?v=30" defer></script>
   </body>
 </html>
 
