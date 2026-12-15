@@ -13,3 +13,5 @@ Demonstration only: fictional data exclusively. No professional validation or ap
 ## Development
 
 `version.js` is the single source of truth for the release (cache name, asset list). Bump `v` there once per release. Unit tests for `features.js`: `node --test tests/features.test.js`.
+
+Code style: `npx prettier --write .` (config in `.prettierrc.json`).
