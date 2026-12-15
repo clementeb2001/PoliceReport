@@ -270,8 +270,8 @@
   if (rel) {
     const ver = document.querySelector('h1 .version');
     if (ver) ver.textContent = ' v' + rel;
-    const sub = document.querySelector('.studio-bar header p, header p');
-    if (sub) sub.textContent = sub.textContent.replace(/Version\s*[\d.]+/, 'Version ' + rel);
+    const close = document.getElementById('warning-close');
+    if (close) close.onclick = () => close.closest('.warning').remove();
   }
   window.PRExtras = { commands };
 })();

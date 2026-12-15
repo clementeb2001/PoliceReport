@@ -9,13 +9,13 @@ const definitions={
  events:[['date','Datum','Date'],['time','Uhrzeit','Heure'],['place','Ort','Lieu'],['description','Ereignis / Beobachtung','Événement / observation']]
 };
 const names={overview:['Übersicht','Vue générale'],people:['Personen','Personnes'],vehicles:['Fahrzeuge','Véhicules'],objects:['Gegenstände','Objets'],events:['Zeitstrahl','Chronologie'],write:['Schreiben','Rédaction'],report:['Bericht','Rapport'],forms:['Word-Formulare','Formulaires Word'],akte:['Akte & Bildakte','Dossier & photos']};
-const order=Object.keys(names);
+const order=Object.keys(names).filter(k=>k!=='report');
 function N(k){return L(...names[k])}
 function labelField(d,o,refresh){return field(L(d[1],d[2]),o[d[0]],v=>{o[d[0]]=v;refresh?.();window.draftChanged?.()},['notes','description'].includes(d[0]))}
 function recordName(kind,r){return (kind==='vehicles'?[r.plate,r.make,r.color]:[r.name,r.description,r.reference]).filter(Boolean).join(' · ')}
 function eventTime(r){let d=PRFeatures.parseDate(r.date||''),t=PRFeatures.parseTime(r.time||'');return d===null||t===null?Infinity:d+t}
 function navigate(k){step=k;document.body.dataset.workspaceView=k;document.body.classList.toggle('forms-active',k==='forms'||k==='akte'||k==='write');renderNav();document.querySelectorAll('[data-view]').forEach(n=>n.hidden=n.dataset.view!==k);$('workspace-stage').textContent=N(k);if(k==='forms')window.PRForms?.shown?.();if(k==='akte')window.PRAkte?.shown?.();if(k==='write')window.PRWriter?.shown?.()}
-function renderNav(){document.body.classList.toggle('has-report',sections.length>0);const b=$('studio-nav');b.replaceChildren();order.forEach((k,i)=>{let count=k==='people'?people.length:k==='report'?sections.length:records[k]?.length;const x=button((guiding?(i+1)+'. ':'')+N(k)+(count===undefined?'':' · '+count),()=>navigate(k),'nav-button'+(step===k?' selected':''));x.setAttribute('aria-current',step===k?'page':'false');b.append(x)});$('guide-back').disabled=step===order[0];$('guide-next').disabled=step===order.at(-1);$('guide-back').hidden=$('guide-next').hidden=!guiding;$('guide-toggle').textContent=guiding?L('Freier Arbeitsmodus','Mode libre'):L('Geführter Assistent','Assistant guidé')}
+function renderNav(){document.body.classList.toggle('has-report',sections.length>0);const b=$('studio-nav');b.replaceChildren();order.forEach((k,i)=>{let count=k==='people'?people.length:k==='report'?sections.length:records[k]?.length;const x=button((guiding?(i+1)+'. ':'')+N(k)+(count===undefined?'':' · '+count),()=>navigate(k),'nav-button'+(step===k||(k==='write'&&step==='report')?' selected':''));x.setAttribute('aria-current',step===k?'page':'false');b.append(x)});$('guide-back').disabled=step===order[0];$('guide-next').disabled=step===order.at(-1);$('guide-back').hidden=$('guide-next').hidden=!guiding;$('guide-toggle').textContent=guiding?L('Freier Arbeitsmodus','Mode libre'):L('Geführter Assistent','Assistant guidé')}
 function refresh(){renderNav();renderOverview();renderPreview()}
 function renderOverview(){const b=$('case-meta');b.replaceChildren();for(let d of [['number','Vorgangsreferenz (optional)','Référence (facultative)'],['title','Vorgangstitel','Intitulé'],['type','Vorgangsart','Type de dossier'],['status','Bearbeitungsstatus','État du dossier'],['notes','Arbeitsnotizen (nicht im Bericht)','Notes de travail (hors rapport)']])b.append(labelField(d,meta));const cards=$('case-metrics');cards.replaceChildren();for(let [k,v] of [['people',people.length],['vehicles',records.vehicles.length],['objects',records.objects.length],['events',records.events.length],['report',sections.length]]){let c=button('',()=>navigate(k),'metric');c.append(el('strong',String(v)),el('span',N(k)));cards.append(c)}}
 function addRecord(k){records[k].push({id:uid()});renderRecords(k);refresh()}
@@ -31,6 +31,7 @@ window.studioGetData=()=>({meta:{...meta},records:Object.fromEntries(Object.entr
 window.studioSetData=data=>{meta={number:'',title:'',type:'',notes:'',status:''};records={vehicles:[],objects:[],events:[]};if(!data||typeof data!=='object')return;for(const k of Object.keys(meta))if(typeof data.meta?.[k]==='string')meta[k]=data.meta[k];for(const k of Object.keys(records))if(Array.isArray(data.records?.[k]))records[k]=data.records[k].slice(0,200).filter(r=>r&&typeof r.id==='string').map(r=>Object.fromEntries([['id',r.id],...definitions[k].map(d=>[d[0],typeof r[d[0]]==='string'?r[d[0]]:''])]));};
 window.studioPeopleDetails=peopleDetails;
 window.studioOpenReport=()=>navigate('report');
+$('report-back').onclick=()=>navigate('write');
 $('open-writing').onclick=()=>navigate('write');
 $('home-vault').onclick=()=>$('vault-open').click();
 $('home-forms').onclick=()=>navigate('forms');

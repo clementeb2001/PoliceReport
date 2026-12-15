@@ -11,7 +11,9 @@ let lang = 'de',
   rawReport = '',
   reviewedText = null,
   reviewedSource = null;
-translations['Assistant de rédaction · Version 5.0']='Protokollassistent · Version 5.0';
+translations['Assistant de rédaction']='Protokollassistent';
+translations['Outil personnel.']='Persönliches Hilfsmittel.';
+translations['Pas pour un usage de service.']='Nicht für den dienstlichen Einsatz.';
 translations['Traitement dans le navigateur · Les données restent locales. Le coffre et le brouillon sont facultatifs et chiffrés.']='Verarbeitung im Browser · Daten bleiben lokal. Tresor und Entwurf sind optional und verschlüsselt.';
 const tr = (t) => (lang === 'de' ? translations[t] || t : t);
 const countText = (n, deOne, deMany, frOne, frMany) =>

@@ -172,7 +172,7 @@ test(
       null,
       { timeout: 60000 }
     );
-    await page.getByRole('button', { name: 'Bericht · 0', exact: true }).click();
+    await openReport(page);
     await page.click('#add-free');
     await page.fill('#sections textarea', 'Das ist ein Saztz.');
     await page.click('#add-free');
@@ -248,6 +248,10 @@ test('session-only import keeps templates in memory only', async () => {
 });
 
 // ---------- forms mode ----------
+const openReport = async (page) => {
+  await nav(page, 'Schreiben');
+  await page.click('#w-finish');
+};
 const nav = (page, name) => page.locator('#studio-nav button', { hasText: name }).click();
 const asFile = (name, buffer) => ({ name, mimeType: 'application/octet-stream', buffer });
 async function openForms(opts = {}) {
@@ -462,7 +466,7 @@ test('Studio 5: encrypted vault, attachment, DOCX and offline navigation', { tim
   try {
   await page.reload();
   await page.getByLabel('Vorgangstitel', { exact: true }).fill('FIKTIVER VORGANG');
-  await page.getByRole('button', { name: 'Bericht · 0', exact: true }).click();
+  await openReport(page);
   await page.click('#add-free');
   await page.getByLabel('Freitext', { exact: true }).fill('Fiktiver Bericht.');
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#download-docx')]);
@@ -570,7 +574,7 @@ test('extras: command palette, text size, person tokens, consistency checks', { 
   await nav(page, 'Personen');
   await page.click('#add-person');
   await page.locator('#people input').nth(0).fill('Max Muster');
-  await nav(page, 'Bericht');
+  await openReport(page);
   await page.click('#add-free');
   await page.getByLabel('Freitext', { exact: true }).fill('@P1 sah am 15.12.2026 um 10:30 und 10.30 Uhr nichts; @P1.Name ging.');
   assert.match(await page.textContent('#preview'), /Max Muster sah am .*; Muster ging\./);
@@ -616,7 +620,7 @@ test('vehicles and objects from text; duplicates merge; offence package and comp
     await page.click('#add-person');
     await page.locator('#people .person-item').last().locator('input').first().fill(n);
   }
-  await nav(page, 'Bericht');
+  await openReport(page);
   await page.click('#add-free');
   await page.keyboard.press('Control+k');
   await page.fill('#palette input', 'doppelte');
@@ -696,7 +700,7 @@ test('writer: free text with SUB tokens, @ and / pickers, Tab fields, save as te
   await page.getByRole('button', { name: 'Löschen · Geänderter Testbaustein' }).click();
   assert.match(await page.textContent('#w-template-list'), /Keine passenden Vorlagen/);
   // the text is a normal report passage
-  await nav(page, 'Bericht');
+  await openReport(page);
   assert.match(await page.textContent('#preview'), /Max Muster traf Anna Beispiel in Bern\./);
   // save a selection as a template: names turn into tokens
   await nav(page, 'Schreiben');
@@ -712,13 +716,13 @@ test('writer: free text with SUB tokens, @ and / pickers, Tab fields, save as te
       .join('')
   );
   assert.doesNotMatch(stored, /Antreffen Test|Fiktiver vertraulicher Vermerk/);
-  await nav(page, 'Bericht');
+  await openReport(page);
   assert.match(await page.textContent('#templates'), /Antreffen Test/);
   await nav(page, 'Schreiben');
   await page.fill('#w-text', 'SUB1 wurde angetroffen. SUB2 war dabei.');
   await nav(page, 'Personen');
   await page.locator('#people').getByRole('button', { name: 'Löschen', exact: true }).first().click();
-  await nav(page, 'Bericht');
+  await openReport(page);
   assert.match(await page.textContent('#preview'), /Personenbezug entfernt/);
   assert.doesNotMatch(await page.textContent('#preview'), /Anna Beispiel wurde/);
   assert.match(await page.textContent('#preview'), /Anna Beispiel war dabei/);
@@ -734,7 +738,7 @@ test('gender: the grammatical form is chosen from the linked person', { timeout:
   await page.click('#add-person');
   await page.locator('#people .person-item').last().locator('input').first().fill('Anna Beispiel');
   await page.getByLabel('Geschlecht (für Formen im Text)').selectOption('f');
-  await nav(page, 'Bericht');
+  await openReport(page);
   await page.fill('#search', 'grammatische Form');
   await add(page).first().click();
   await page.locator('#sections select[data-person]').first().selectOption({ index: 1 });
