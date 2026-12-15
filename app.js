@@ -243,7 +243,7 @@ function applyContext() {
   renderSections();
   $('status').textContent = tr('Champs vides complétés : ') + count;
 }
-function addSection(t) {
+function addSection(t, opts = {}) {
   const values = dict();
   for (const f of fields(t.body)) {
     const v = contextValue(f);
@@ -261,7 +261,7 @@ function addSection(t) {
     grammar: ''
   });
   renderSections();
-  window.studioOpenReport?.();
+  if (!opts.stay) window.studioOpenReport?.();
 }
 function renderPeople() {
   const box = $('people');
@@ -524,7 +524,7 @@ function renderPreview() {
       return rendered;
     })
     .join('\n\n');
-  rawReport = result;
+  rawReport = window.PRChecks ? PRChecks.expandTokens(result, people, window.PRCtx?.()) : result;
   if (reviewedSource !== null && rawReport !== reviewedSource) {
     reviewedText = null;
     reviewedSource = null;

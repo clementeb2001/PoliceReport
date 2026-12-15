@@ -47,8 +47,12 @@
       if (m[1] <= 24 && m[3] <= 24 && b < a)
         out.push(T('Zeitraum prüfen (Ende vor Beginn): ', 'Vérifier la plage horaire (fin avant début) : ') + m[0]);
     }
-    for (const m of uniq(text.match(/@P\d{1,2}(?:\.\w+)?/gi) || []))
-      out.push(T('Platzhalter ohne Person: ', 'Marqueur sans personne : ') + m);
+    for (const m of uniq(text.match(/(?:@P|\bSUB)\d{1,2}(?:\.\w+)?/gi) || []))
+      out.push(T('Kürzel ohne Person: ', 'Marqueur sans personne : ') + m);
+    for (const m of uniq(text.match(/@(?:AZ|D|T|O|N)(?![\w])/g) || []))
+      out.push(T('Kürzel ohne Angabe: ', 'Marqueur sans donnée : ') + m);
+    const open = text.match(/\{\{[^{}]+\}\}/g);
+    if (open) out.push(T('Offene Platzhalter im Text: ', 'Champs ouverts dans le texte : ') + open.length + ' (' + uniq(open).slice(0, 3).join(', ') + ')');
     return out;
   }
   function timelineChecks(events, docs, parseDate, parseTime, now, lang) {
@@ -85,17 +89,21 @@
     const i = name.lastIndexOf(' ');
     return i < 0 ? { lastname: name, firstname: '' } : { firstname: name.slice(0, i), lastname: name.slice(i + 1) };
   }
-  // "@P1" -> full name, "@P1.Name" family name, ".Vorname", ".geb", ".adr", ".tel"
-  function expandTokens(text, people) {
-    return String(text).replace(/@P(\d{1,2})(?:\.(Name|Vorname|geb|adr|tel))?(?![\w])/gi, (m, n, part) => {
-      const p = people[Number(n) - 1];
-      if (!p) return m;
-      const s = splitName(p.name);
-      const v = !part
-        ? p.name
-        : { name: s.lastname, vorname: s.firstname, geb: p.birth, adr: p.address, tel: p.contact }[part.toLowerCase()];
-      return v || m;
-    });
+  // "SUB1" / "@P1" -> full name, ".Name" family name, ".Vorname", ".geb", ".adr", ".tel";
+  // "@D" date, "@T" time, "@O" place, "@AZ" file number, "@N" officer
+  function expandTokens(text, people, ctx) {
+    ctx = ctx || {};
+    return String(text)
+      .replace(/(?:@P|\bSUB)(\d{1,2})(?:\.(Name|Vorname|geb|adr|tel))?(?![\w])/gi, (m, n, part) => {
+        const p = people[Number(n) - 1];
+        if (!p) return m;
+        const s = splitName(p.name);
+        const v = !part
+          ? p.name
+          : { name: s.lastname, vorname: s.firstname, geb: p.birth, adr: p.address, tel: p.contact }[part.toLowerCase()];
+        return v || m;
+      })
+      .replace(/@(AZ|D|T|O|N)(?![\w])/g, (m, k) => ctx[{ AZ: 'az', D: 'date', T: 'time', O: 'place', N: 'officer' }[k]] || m);
   }
   const normName = (n) =>
     String(n || '')
