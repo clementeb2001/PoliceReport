@@ -787,27 +787,36 @@ test('categories: add, rename, filter and delete', async () => {
   await ctx.close();
 });
 
-test('time from the basic data is not put into every template', async () => {
+test('template field rules: nothing automatic by default; auto and must per field', async () => {
   const { ctx, page, errors } = await open();
   await page.fill('#context-date', '01.02.2026');
   await page.fill('#context-time', '14:30');
   await page.fill('#context-place', 'Bern');
+  // default: no automatic filling at all
   await add(page).nth(1).click();
   await nav(page, 'Übersicht');
   await add(page).nth(2).click();
-  const vals = await page.evaluate(() => sections.map((s) => JSON.stringify(s.values)));
-  assert.ok(vals.length === 2);
-  for (const v of vals) {
-    assert.doesNotMatch(v, /14:30/);
-  }
-  assert.ok(vals.some((v) => /01\.02\.2026|Bern/.test(v)));
-  // writer template: date/place filled, time left open
+  let vals = await page.evaluate(() => sections.map((s) => JSON.stringify(s.values)));
+  assert.equal(vals.length, 2);
+  for (const v of vals) assert.doesNotMatch(v, /14:30|01\.02\.2026|Bern/);
+  // own template: Uhrzeit automatic, Ort must be filled in
+  await page.click('#new-template');
+  await page.fill('#title', 'Regeltest');
+  await page.fill('#body', 'Um {{Uhrzeit}} in {{Ort}} festgestellt.');
+  await page.getByLabel('Verhalten des Felds Uhrzeit').selectOption('auto');
+  await page.getByLabel('Verhalten des Felds Ort').selectOption('must');
+  await page.click('#template-form button[type=submit]');
+  await page.fill('#search', 'Regeltest');
+  await add(page).first().click();
+  vals = await page.evaluate(() => JSON.stringify(sections.at(-1).values));
+  assert.match(vals, /14:30/);
+  assert.doesNotMatch(vals, /Bern/);
   await nav(page, 'Schreiben');
-  await page.fill('#w-template-search', 'Eintreffen');
-  await page.locator('#w-template-list .writer-template').first().click();
-  const text = await page.inputValue('#w-text');
-  assert.doesNotMatch(text, /14:30/);
-  assert.match(text, /\{\{[Uu]hrzeit\}\}/);
+  await page.click('#w-finish');
+  assert.match(await page.textContent('#audit-list'), /Pflichtfeld offen: Ort/);
+  // persisted
+  const stored = await page.evaluate(() => localStorage.getItem('policereport.templates.de.v1'));
+  assert.match(stored, /"rules"/);
   assert.deepEqual(errors, []);
   await ctx.close();
 });
