@@ -456,7 +456,9 @@ test(
 test('Studio 5: encrypted vault, attachment, DOCX and offline reload', { timeout: 120000 }, async () => {
   const { ctx, page, errors } = await open({ acceptDownloads: true });
   await page.waitForFunction(async () => navigator.serviceWorker.controller?.state === 'activated' && await window.policeReportReleaseReady?.(), null, { timeout: 90000 });
-  await ctx.setOffline(true);
+  const port = server.address().port;
+  await new Promise(resolve => { server.close(resolve); server.closeAllConnections(); });
+  try {
   await page.reload();
   await page.getByLabel('Vorgangstitel', { exact: true }).fill('FIKTIVER VORGANG');
   await page.getByRole('button', { name: 'Bericht · 0', exact: true }).click();
@@ -482,7 +484,10 @@ test('Studio 5: encrypted vault, attachment, DOCX and offline reload', { timeout
   await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
   assert.match(await page.textContent('#preview'), /Fiktiver Bericht/);
   assert.deepEqual(errors, []);
-  await ctx.close();
+  } finally {
+    await ctx.close();
+    await new Promise(resolve => server.listen(port, '127.0.0.1', resolve));
+  }
 });
 
 // keep last: it stops the test server
