@@ -196,3 +196,19 @@ test('no accessibility violations (axe)', { timeout: 60000 }, async () => {
   );
   await ctx.close();
 });
+
+test('"offline ready" badge only appears once the service worker is active', { timeout: 90000 }, async () => {
+  const { ctx, page } = await open();
+  await page.waitForFunction(
+    () => /^Offline-Cache bereit$/.test(document.getElementById('offline').textContent.trim()),
+    null,
+    {
+      timeout: 60000
+    }
+  );
+  const state = await page.evaluate(
+    async () => (await navigator.serviceWorker.getRegistration()).active?.state
+  );
+  assert.equal(state, 'activated');
+  await ctx.close();
+});
