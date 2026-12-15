@@ -65,3 +65,11 @@ File numbers follow `JDA <year>/<6 digits>-<n>`: `-1` is the Stammprotokoll, enc
 - **Person tokens** in any report field: `@P1` (full name), `@P1.Name`, `@P1.Vorname`, `@P1.geb`, `@P1.adr`, `@P1.tel` (number = order in the people workspace).
 - **Mixed-language reports:** every passage keeps its own language; a `[DE]`/`[FR]` marker shows when both are present. Persons, dates and places are shared.
 - **Command palette:** Ctrl/Cmd + K. **Text size:** A− / A+ in the toolbar (stored as interface preference only).
+
+### Offence packages, completeness, roles, remembered assignments, install
+
+- **Delikt-Paket** (Akte workspace): creates the enclosures, adds matching forms (by keyword in the file name) and a text module for the chosen offence. The packages in `delikt.js` are generic defaults. The completeness list shows what is still missing before hand-over.
+- **Roles** (suspect, injured, witness, reporting): form gaps such as "geschädigte Person" automatically take the person with that role.
+- **Gap assignment**: in the fill panel every gap has a "Zuordnung" menu. The choice is remembered per form (labels only, `localStorage`).
+- **Quick capture** for vehicles and objects, **duplicate people** detection and merge (Ctrl/Cmd + K).
+- **Install as an app**: PNG icons plus an install button (Chrome/Edge).

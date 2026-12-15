@@ -71,3 +71,22 @@ test('parsePerson: free text becomes person fields', () => {
   assert.equal(PRData.parsePerson('Name: Anna Beispiel\nGeburtsdatum: 3.4.85').birth, '3.4.85');
   assert.deepEqual(PRData.parsePerson('   '), {});
 });
+
+test('vehicles, objects and roles are recognised from text', () => {
+  assert.deepEqual(D.parseVehicle('ZH 123456, schwarzer VW Golf 7, Kratzer links'), {
+    plate: 'ZH 123456',
+    color: 'Schwarz',
+    make: 'VW Golf 7',
+    notes: 'Kratzer links'
+  });
+  assert.equal(D.parseVehicle('BE-123 456 weisser Audi A4').plate, 'BE 123456');
+  assert.deepEqual(D.parseObject('2x Parfum Dior, Wert CHF 120.50, Asservat 12'), {
+    reference: '12',
+    quantity: '2',
+    name: 'Parfum Dior',
+    description: 'Wert CHF 120.50'
+  });
+  assert.equal(D.roleOf('Name der geschädigten Person', ''), 'injured');
+  assert.equal(D.roleOf('Beschuldigter', ''), 'suspect');
+  assert.equal(D.roleOf('Name', ''), '');
+});

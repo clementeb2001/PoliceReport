@@ -179,7 +179,110 @@
     }
     return out;
   }
+
+  // ---------- roles, manual mapping ----------
+  const ROLE_RULES = [
+    ['suspect', /beschuldigt|täter|tatverdächtig|verdächtig|prévenu|auteur|suspect/i],
+    ['injured', /geschädigt|opfer|anzeigeerstatt|plaignant|lésé|victime/i],
+    ['witness', /zeuge|zeugin|témoin/i],
+    ['reporting', /meldende|melder|déclarant/i]
+  ];
+  const roleOf = (label, context) => {
+    const t = String(label || '') + ' ' + String(context || '');
+    const hit = ROLE_RULES.find(([, re]) => re.test(t));
+    return hit ? hit[0] : '';
+  };
+  const KEY_LABELS = {
+    fullname: 'Name Vorname',
+    lastname: 'Name',
+    firstname: 'Vorname',
+    birthdate: 'Geburtsdatum',
+    birthplace: 'Geburtsort',
+    nationality: 'Staatsangehörigkeit',
+    address: 'Adresse',
+    phone: 'Telefon',
+    profession: 'Beruf',
+    idDocument: 'Ausweisdokument',
+    date: 'Datum',
+    time: 'Uhrzeit',
+    place: 'Ort',
+    unit: 'Dienststelle',
+    reportNo: 'Protokollnummer / Aktenzeichen',
+    officer1: 'Amtierende(r)'
+  };
+  function valueForKey(key, data, personIndex) {
+    if (!key) return '';
+    if (isPersonKey(key)) return personValue(key, data.people[personIndex]);
+    return String((data.general && data.general[key]) || '').trim();
+  }
+
+  // ---------- quick capture: vehicles and objects ----------
+  const COLORS =
+    'schwarz|weiss|weiß|grau|silber|rot|blau|grün|gelb|orange|braun|beige|violett|gold|noir|blanc|gris|argent|rouge|bleu|vert|jaune|marron';
+  const MAKES =
+    'VW|Volkswagen|Audi|BMW|Mercedes|Opel|Ford|Renault|Peugeot|Citroën|Toyota|Fiat|Skoda|Seat|Tesla|Volvo|Honda|Mazda|Nissan|Hyundai|Kia|Suzuki|Dacia|Mini|Porsche|Yamaha|Piaggio|Kawasaki|Ducati|KTM|Jeep|Land Rover|Lexus|Subaru|Mitsubishi|Alfa Romeo|Smart|Cupra';
+  function parseVehicle(text) {
+    let rest = String(text || '').trim();
+    const out = {};
+    if (!rest) return out;
+    let m = rest.match(/\b([A-Z]{2})[ -]?(\d{1,3}[ .]\d{3}|\d{1,6})\b/);
+    if (m) {
+      out.plate = m[1] + ' ' + m[2].replace(/[ .]/g, '');
+      rest = rest.replace(m[0], ' ');
+    } else if ((m = rest.match(/\b([A-ZÄÖÜ]{1,3}-[A-Z]{1,2}\s?\d{1,4}[EH]?)\b/))) {
+      out.plate = m[1];
+      rest = rest.replace(m[0], ' ');
+    }
+    m = rest.match(new RegExp('\\b(' + COLORS + ')(?:e[rnms]?)?\\b', 'i'));
+    if (m) {
+      out.color = m[1][0].toUpperCase() + m[1].slice(1).toLowerCase();
+      rest = rest.replace(m[0], ' ');
+    }
+    m = rest.match(new RegExp('\\b(' + MAKES + ')\\b(?:\\s+([\\wÄÖÜäöüé.\\-]+(?:\\s+\\d[\\w.\\-]*)?))?', 'i'));
+    if (m) {
+      out.make = (m[1] + (m[2] ? ' ' + m[2] : '')).trim();
+      rest = rest.replace(m[0], ' ');
+    }
+    const left = rest.replace(/[,;]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (left) out.notes = left;
+    return out;
+  }
+  function parseObject(text) {
+    let rest = String(text || '').trim();
+    const out = {};
+    if (!rest) return out;
+    let m = rest.match(/(?:Asservat|Ass\.?|Sicherstellung|scellé)\s*(?:Nr\.?|No\.?|n°)?\s*([\w\-./]+)/i);
+    if (m) {
+      out.reference = m[1];
+      rest = rest.replace(m[0], ' ');
+    }
+    rest = rest.replace(/\b(?:Wert|Preis|Schaden|valeur|prix)\s*:?\s*(?=(?:CHF|Fr\.|EUR|€|\d))/i, '');
+    m = rest.match(/(?:CHF|Fr\.|SFr\.?|EUR|€)\s?(\d+(?:[.'’]\d+)*(?:[.,]\d{1,2})?)(?:\s?(?:CHF|Fr\.|EUR|€))?|(\d+(?:[.'’]\d+)*(?:[.,]\d{1,2})?)\s?(?:CHF|Fr\.|EUR|€)/i);
+    let price = '';
+    if (m) {
+      price = m[0].trim();
+      rest = rest.replace(m[0], ' ');
+    }
+    m = rest.match(/^\s*(\d{1,4})\s*(?:x|×|Stk\.?|Stück|pce|pièces?)?\s+(?=\S)/i);
+    if (m) {
+      out.quantity = m[1];
+      rest = rest.replace(m[0], ' ');
+    }
+    const parts = rest
+      .split(/[,;]/)
+      .map((x) => x.replace(/\s+/g, ' ').trim())
+      .filter(Boolean);
+    if (parts.length) out.name = parts.shift();
+    const desc = [...parts, price && 'Wert ' + price].filter(Boolean).join(', ');
+    if (desc) out.description = desc;
+    return out;
+  }
   const api = {
+    roleOf,
+    KEY_LABELS,
+    valueForKey,
+    parseVehicle,
+    parseObject,
     parsePerson,
     semanticKey,
     isPersonKey,

@@ -97,7 +97,47 @@
       return v || m;
     });
   }
-  const api = { textChecks, timelineChecks, expandTokens, splitName };
+  const normName = (n) =>
+    String(n || '')
+      .toLowerCase()
+      .replace(/[^a-zäöüéèàçêâîôû\s-]/g, ' ')
+      .split(/\s+/)
+      .filter(Boolean)
+      .sort()
+      .join(' ');
+  function lev(a, b) {
+    const m = a.length,
+      n = b.length;
+    if (Math.abs(m - n) > 2) return 9;
+    let prev = Array.from({ length: n + 1 }, (_, j) => j);
+    for (let i = 1; i <= m; i++) {
+      const cur = [i];
+      for (let j = 1; j <= n; j++)
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = cur;
+    }
+    return prev[n];
+  }
+  // pairs [i, j] of people that are probably the same person
+  function personDuplicates(people) {
+    const out = [];
+    for (let i = 0; i < people.length; i++)
+      for (let j = i + 1; j < people.length; j++) {
+        const a = normName(people[i].name),
+          b = normName(people[j].name);
+        if (!a || !b) continue;
+        const sameBirth = people[i].birth && people[i].birth === people[j].birth;
+        if (a === b || lev(a, b) <= 1 || (sameBirth && lev(a, b) <= 3)) out.push([i, j]);
+      }
+    return out;
+  }
+  // keep a's values, fill empty ones from b
+  function mergePersons(a, b) {
+    const m = { ...a };
+    for (const k of Object.keys(b)) if (k !== 'id' && !String(m[k] || '').trim() && b[k]) m[k] = b[k];
+    return m;
+  }
+  const api = { personDuplicates, mergePersons, textChecks, timelineChecks, expandTokens, splitName };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PRChecks = api;
 })(typeof self !== 'undefined' ? self : globalThis);

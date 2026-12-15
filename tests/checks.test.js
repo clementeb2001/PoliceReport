@@ -38,3 +38,13 @@ test('person tokens expand to names and details', () => {
   const people = [{ name: 'Max Muster', birth: '01.02.1990' }];
   assert.equal(C.expandTokens('@P1 / @P1.Name / @P1.Vorname / @P1.geb / @P2', people), 'Max Muster / Muster / Max / 01.02.1990 / @P2');
 });
+
+test('duplicate people are found and merged', () => {
+  const ppl = [{ name: 'Max Muster' }, { name: 'Muster Max', birth: '01.02.1990' }, { name: 'Anna Beispiel' }];
+  assert.deepEqual(C.personDuplicates(ppl), [[0, 1]]);
+  assert.deepEqual(C.mergePersons({ id: 'a', name: 'Max Muster', birth: '' }, { id: 'b', name: 'x', birth: '01.02.1990' }), {
+    id: 'a',
+    name: 'Max Muster',
+    birth: '01.02.1990'
+  });
+});
