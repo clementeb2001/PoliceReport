@@ -55,8 +55,7 @@ async function open(opts = {}) {
   await page.goto(base);
   return { ctx, page, errors };
 }
-const add = (page, label = 'Hinzufügen') =>
-  page.locator('#templates .template-item button', { hasText: label });
+const add = (page) => page.locator('#templates .template-item .tpl-add');
 
 test('basic report flow: person, context, export', { timeout: 60000 }, async () => {
   const { ctx, page, errors } = await open({ acceptDownloads: true });
@@ -105,9 +104,11 @@ test('restore deleted default templates; import skips duplicates', async () => {
   const count = async () => (await page.textContent('#library-count')).trim();
   const before = await count();
   await page.fill('#search', 'Beschlagnahmung');
+  await page.locator('#templates .template-item .tpl-menu summary').first().click();
   await page.locator('#templates .template-item button', { hasText: 'Löschen' }).first().click();
   await page.fill('#search', '');
   assert.notEqual(await count(), before);
+  await page.click('.library-manage summary');
   await page.click('#restore');
   assert.equal(await count(), before);
   await ctx.close();
@@ -223,6 +224,7 @@ test('"offline ready" badge only appears once the service worker is active', { t
 test('session-only import keeps templates in memory only', async () => {
   const { ctx, page } = await open();
   const json = JSON.stringify([{ title: 'Nur Sitzung', body: 'Geheim {{Ort}}' }]);
+  await page.click('.library-manage summary');
   await page.click('#import-session');
   await page.setInputFiles('#file', {
     name: 't.json',

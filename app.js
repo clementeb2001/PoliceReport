@@ -12,6 +12,7 @@ let lang = 'de',
   reviewedText = null,
   reviewedSource = null;
 translations['Assistant de rédaction']='Protokollassistent';
+translations['Plus']='Mehr';
 translations['Outil personnel.']='Persönliches Hilfsmittel.';
 translations['Pas pour un usage de service.']='Nicht für den dienstlichen Einsatz.';
 translations['Traitement dans le navigateur · Les données restent locales. Le coffre et le brouillon sont facultatifs et chiffrés.']='Verarbeitung im Browser · Daten bleiben lokal. Tresor und Entwurf sind optional und verschlüsselt.';
@@ -326,15 +327,25 @@ function renderTemplates() {
   );
   $('library-count').textContent = visible.length + ' / ' + templates.length + tr(' modèles');
   if (!visible.length) box.append(el('div', tr('Aucun résultat.'), 'empty'));
+  const chips = $('category-chips');
+  chips.replaceChildren();
+  for (const o of $('category-filter').options) {
+    const chip = button(o.text, () => {
+      $('category-filter').value = o.value;
+      renderTemplates();
+    }, 'filter' + (o.value === cat ? ' active' : ''));
+    chip.setAttribute('aria-pressed', String(o.value === cat));
+    chips.append(chip);
+  }
+  visible.sort((a, b) => Number(favourites.has(b.id)) - Number(favourites.has(a.id)));
   visible.forEach((t) => {
     const c = el('article', undefined, 'template-item'),
       h = el('div', undefined, 'template-head'),
-      cat = el(
+      tag = el(
         'span',
         tr(groups[safeCategory(t)]) + (t.session ? ' · ' + (lang === 'de' ? 'nur Sitzung' : 'session') : ''),
         'tag'
-      ),
-      acts = el('div', undefined, 'template-actions');
+      );
     const fav = button(
       favourites.has(t.id) ? '★' : '☆',
       () => toggleFavourite(t),
@@ -342,13 +353,19 @@ function renderTemplates() {
       tr(favourites.has(t.id) ? 'Retirer des favoris' : 'Ajouter aux favoris')
     );
     fav.setAttribute('aria-pressed', String(favourites.has(t.id)));
-    h.append(el('strong', t.title), fav);
-    acts.append(
-      button(tr('+ Ajouter'), () => addSection(t), ''),
-      button(tr('Modifier'), () => openEditor(t)),
-      button(tr('Supprimer'), () => deleteTemplate(t), 'danger')
+    const add = button('+', () => addSection(t), 'tpl-add small', tr('+ Ajouter') + ' · ' + t.title);
+    const menu = el('details', undefined, 'tpl-menu'),
+      summary = el('summary', '⋯');
+    summary.setAttribute('aria-label', tr('Plus') + ' · ' + t.title);
+    menu.append(
+      summary,
+      button(tr('Modifier'), () => openEditor(t), 'secondary small'),
+      button(tr('Supprimer'), () => deleteTemplate(t), 'danger small')
     );
-    c.append(h, cat, acts);
+    const name = el('strong', t.title);
+    name.title = t.title;
+    h.append(name, fav, add, menu);
+    c.append(h, tag);
     box.append(c);
   });
 }

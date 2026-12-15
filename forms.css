@@ -525,7 +525,7 @@ kbd {
 }
 
 /* Dark mode: keep primary buttons, key hints and outputs readable (WCAG AA). */
-body.dark-theme button:not(.secondary):not(.danger):not(.nav-button):not(.metric):not(.favorite-button):not(.preset-button):not(.icon-button):not(.writer-template):not([role]) {
+body.dark-theme button:not(.secondary):not(.danger):not(.nav-button):not(.metric):not(.favorite-button):not(.preset-button):not(.icon-button):not(.writer-template):not(.filter):not([role]) {
   background: #246da9;
   color: #fff;
   border-color: #3a86c8;
@@ -584,3 +584,18 @@ body.dark-theme .akte-out {
 @media screen and (max-width: 850px) {
   .studio-shell .writer-view { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Compact template library: one row per template, menu for rare actions. */
+#category-filter { display: none; }
+.chip-row { margin: 6px 0; }
+.template-item { grid-template-columns: minmax(0, 1fr); }
+.template-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.studio-shell .template-head strong { display: block; flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.template-head .tpl-add { padding: 3px 10px; font-size: 14px; line-height: 1.2; }
+.tpl-menu { position: relative; }
+.tpl-menu summary { cursor: pointer; list-style: none; padding: 2px 8px; border-radius: 6px; font-weight: 700; }
+.tpl-menu summary::-webkit-details-marker { display: none; }
+.tpl-menu[open] { display: flex; flex-wrap: wrap; gap: 4px; flex-basis: 100%; }
+.template-head:has(.tpl-menu[open]) { flex-wrap: wrap; }
+.library-manage { margin-top: 8px; }
+.library-manage summary { cursor: pointer; font-weight: 650; font-size: 12px; }
