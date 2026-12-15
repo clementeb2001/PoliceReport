@@ -124,7 +124,9 @@ function toggleFavourite(t){if(favourites.has(t.id))favourites.delete(t.id);else
 function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
 function button(text,fn,cls='secondary',description=''){const b=el('button',text,cls);b.type='button';b.onclick=fn;if(description){b.title=description;b.setAttribute('aria-label',description)}return b}
 function field(label,value,fn,wide=false){const l=el('label',label,wide?'wide':''),i=el(wide?'textarea':'input');i.value=value||'';i.spellcheck=false;i.autocomplete='off';i.setAttribute('autocorrect','off');i.setAttribute('autocapitalize','off');i.oninput=()=>fn(i.value);l.append(i);return l}
-function fields(body){return [...new Set([...body.matchAll(/\{\{\s*([^{}]+?)\s*\}\}/g)].map(m=>m[1].trim()))]}
+const K=f=>f.toLowerCase();
+// One field per name, regardless of letter case ({{Person}} and {{person}} are the same field); first spelling is the label.
+function fields(body){const seen=new Map();for(const m of body.matchAll(/\{\{\s*([^{}]+?)\s*\}\}/g)){const n=m[1].trim();if(!seen.has(K(n)))seen.set(K(n),n)}return [...seen.values()]}
 function fillCategories(){
  for(const [id,all] of [['category-filter',true],['template-category',false]]){const sel=$(id),prev=sel.value;sel.replaceChildren();if(all)sel.append(new Option(tr('Toutes catégories'),''));Object.entries(groups).forEach(([k,v])=>sel.append(new Option(tr(v),k)));sel.value=all?(Object.hasOwn(groups,prev)?prev:''):(Object.hasOwn(groups,prev)?prev:'custom')}
  $('category-filter').setAttribute('aria-label',tr('Catégorie'));
@@ -145,12 +147,12 @@ function applyLanguage(){
  $('cancel').setAttribute('aria-label',tr('Annuler'));$('status').textContent='';fillCategories();renderPeople();renderTemplates();renderSections();window.updateProofReady?.();
 }
 function contextValue(f){const k=f.toLowerCase();return ['date','datum'].includes(k)?$('context-date').value.trim():['heure','uhrzeit'].includes(k)?$('context-time').value.trim():['lieu','ort'].includes(k)?$('context-place').value.trim():''}
-function sectionValue(s,f){if(f==='@grammaticalForm')return '';const p=Object.hasOwn(s.persons,f)?people.find(x=>x.id===s.persons[f]):null;return (p?p.name:Object.hasOwn(s.values,f)?s.values[f]:'')||''}
-function applyContext(){let count=0;for(const s of sections)for(const f of fields(PRFeatures.activeBody(s))){const v=contextValue(f);if(v&&!sectionValue(s,f).trim()){s.values[f]=v;count++}}
+function sectionValue(s,f){if(f==='@grammaticalForm')return '';const k=K(f),p=Object.hasOwn(s.persons,k)?people.find(x=>x.id===s.persons[k]):null;return (p?p.name:Object.hasOwn(s.values,k)?s.values[k]:'')||''}
+function applyContext(){let count=0;for(const s of sections)for(const f of fields(PRFeatures.activeBody(s))){const v=contextValue(f);if(v&&!sectionValue(s,f).trim()){s.values[K(f)]=v;count++}}
  renderSections();$('status').textContent=tr('Champs vides complétés : ')+count;
 }
 function addSection(t){
- const values=dict();for(const f of fields(t.body)){const v=contextValue(f);if(v)values[f]=v;}
+ const values=dict();for(const f of fields(t.body)){const v=contextValue(f);if(v)values[K(f)]=v;}
  sections.push({id:uid(),title:t.title,body:t.body,values,persons:dict(),options:dict(),grammar:''});renderSections();
 }
 function renderPeople(){
@@ -189,9 +191,9 @@ function renderSections(){
   if(controls.children.length)c.append(controls);
   fields(PRFeatures.activeBody(s)).filter(f=>f!=='@grammaticalForm').forEach(f=>{
    if(['personne','person'].includes(f.toLowerCase())&&people.length){
-    const l=el('label',tr('Personne enregistrée')),sel=el('select');sel.dataset.person='';sel.append(new Option(tr('Saisie manuelle'),''));people.forEach(p=>sel.append(new Option(p.name||tr('Personne sans nom'),p.id)));sel.value=(Object.hasOwn(s.persons,f)&&s.persons[f])||'';sel.onchange=()=>{s.persons[f]=sel.value;if(sel.value)delete s.values[f];renderSections()};l.append(sel);inputs.append(l);
+    const l=el('label',tr('Personne enregistrée')),sel=el('select');sel.dataset.person='';sel.append(new Option(tr('Saisie manuelle'),''));people.forEach(p=>sel.append(new Option(p.name||tr('Personne sans nom'),p.id)));sel.value=(Object.hasOwn(s.persons,K(f))&&s.persons[K(f)])||'';sel.onchange=()=>{s.persons[K(f)]=sel.value;if(sel.value)delete s.values[K(f)];renderSections()};l.append(sel);inputs.append(l);
    }
-   if(!people.some(p=>p.id===s.persons[f]))inputs.append(field(f,Object.hasOwn(s.values,f)?s.values[f]:'',v=>{s.values[f]=v;renderPreview()},isWide(f)));
+   if(!people.some(p=>Object.hasOwn(s.persons,K(f))&&p.id===s.persons[K(f)]))inputs.append(field(f,Object.hasOwn(s.values,K(f))?s.values[K(f)]:'',v=>{s.values[K(f)]=v;renderPreview()},isWide(f)));
   });
   c.append(inputs);box.append(c)
  });renderPreview()
@@ -203,7 +205,7 @@ function renderPreview(){
  $('preview').textContent=finalText||tr('Votre texte apparaîtra ici.');$('checks').textContent=missing?countText(missing,'fehlendes Feld','fehlende Felder','champ manquant','champs manquants'):sections.length?tr('Champs complétés'):tr('Aucun passage');
  $('checks').classList.toggle('incomplete',missing>0);$('checks').classList.toggle('complete',sections.length>0&&missing===0);
  const words=finalText.trim()?finalText.trim().split(/\s+/).length:0;$('stats').textContent=countText(words,'Wort','Wörter','mot','mots')+' · '+countText(finalText.length,'Zeichen','Zeichen','caractère','caractères')+(reviewedText!==null?' · '+(lang==='de'?'Sprachlich überarbeitet':'Texte révisé'):'');
- $('copy').disabled=$('download').disabled=$('download-word').disabled=$('open-proof').disabled=!sections.length||missing>0||!finalText.trim();renderAudit();return finalText
+ $('open-proof').disabled=!finalText.trim();$('copy').disabled=$('download').disabled=$('download-word').disabled=!sections.length||missing>0||!finalText.trim();renderAudit();return finalText
 }
 function renderAudit(){
  const issues=PRFeatures.audit(sections,people,sectionValue,fields,lang),box=$('audit-box'),list=$('audit-list');

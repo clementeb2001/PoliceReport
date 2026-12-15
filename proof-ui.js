@@ -19,7 +19,9 @@
  };
  function renderResult(result){
   const box=$('proof-results');box.replaceChildren();
-  const current=result.matches.filter(m=>!ignored.has(m.rule+'|'+m.original));
+  // Open fields appear as "[Zu ergänzen: X]" / "[À compléter : X]" placeholders; they are not prose and are never reported.
+  const holes=[...checkedText.matchAll(/\[(?:Zu ergänzen|À compléter) ?: [^\]]*\]/g)].map(h=>[h.index,h.index+h[0].length]);
+  const current=result.matches.filter(m=>!ignored.has(m.rule+'|'+m.original)&&!holes.some(([a,b])=>m.start<b&&m.end>a));
   $('proof-count').textContent=current.length+' '+t(current.length===1?'Hinweis':'Hinweise',current.length===1?'suggestion':'suggestions');
   if(!current.length){const msg=document.createElement('div');msg.className='proof-success';msg.textContent=t('Keine weiteren Auffälligkeiten nach den verfügbaren Regeln. Bitte prüfe den Text trotzdem fachlich.','Aucune autre anomalie détectée selon les règles disponibles. Relisez néanmoins le contenu.');box.append(msg)}
   for(const m of current){
@@ -35,7 +37,7 @@
    suggestions.append(select,ignore);card.append(heading,term,message,context,suggestions);box.append(card)
   }
   const counts=Object.entries(result.counts).map(([l,n])=>l.toUpperCase()+': '+n.toLocaleString(document.documentElement.lang==='de'?'de-DE':'fr-FR')).join(' · ');
-  status(t('Lokale Prüfung abgeschlossen. Aktive Sprachregeln: ','Vérification locale terminée. Règles actives : ')+counts);
+  status(t('Lokale Prüfung abgeschlossen. Aktive Sprachregeln: ','Vérification locale terminée. Règles actives : ')+counts+(holes.length?' · '+t('Offene Felder wurden nicht geprüft.','les champs ouverts n’ont pas été vérifiés.'):''));
  }
  async function run(){
   const text=$('proof-text').value;if(!text.trim()){clearResults();status(t('Bitte Text eingeben.','Saisissez du texte.'));return;}
