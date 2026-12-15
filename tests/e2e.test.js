@@ -841,6 +841,25 @@ test('overview holds Aktenzeichen, date, time, place; syncs with the Akte worksp
   await ctx.close();
 });
 
+test('writer: template list can be filtered by category', async () => {
+  const { ctx, page, errors } = await open();
+  await nav(page, 'Schreiben');
+  const all = await page.locator('#w-template-list .writer-template').count();
+  await page.locator('#w-chips button', { hasText: 'Identität' }).click();
+  const some = await page.locator('#w-template-list .writer-template').count();
+  assert.ok(some > 0 && some < all);
+  await page.locator('#w-chips button', { hasText: 'Kategorien' }).click();
+  await page.getByLabel('Neue Kategorie', { exact: true }).fill('Mein Ordner');
+  await page.keyboard.press('Enter');
+  await page.locator('#cat-dialog').getByRole('button', { name: 'Schliessen' }).click();
+  await page.locator('#w-chips button', { hasText: 'Mein Ordner' }).click();
+  assert.equal(await page.locator('#w-template-list .writer-template').count(), 0);
+  await page.click('#w-new-template');
+  assert.equal(await page.locator('#template-category option:checked').textContent(), 'Mein Ordner');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 // keep last: it stops the test server
 test('forms: the page works offline once cached', { timeout: 120000 }, async () => {
   const { ctx, page } = await openForms();

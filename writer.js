@@ -172,10 +172,40 @@
     if (previous && people.some((person) => person.id === previous)) templatePerson.value = previous;
     else if (!people.length) templatePerson.value = '';
   }
+  let wCat = '';
+  function renderChips() {
+    const box = $('w-chips');
+    box.replaceChildren();
+    if (wCat && !Object.hasOwn(groups, wCat)) wCat = '';
+    const make = (label, value) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'filter' + (wCat === value ? ' active' : '');
+      b.textContent = label;
+      b.setAttribute('aria-pressed', String(wCat === value));
+      b.onclick = () => {
+        wCat = value;
+        renderTemplateList();
+      };
+      box.append(b);
+    };
+    make(T('Alle', 'Toutes'), '');
+    for (const [key, name] of Object.entries(groups)) make(tr(name), key);
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.className = 'filter';
+    edit.textContent = T('✎ Kategorien', '✎ Catégories');
+    edit.onclick = () => openCategoryDialog();
+    box.append(edit);
+  }
   function renderTemplateList() {
     const list = $('w-template-list');
     const query = templateSearch.value.trim().toLocaleLowerCase();
-    const matches = templates.filter((template) => template.title.toLocaleLowerCase().includes(query));
+    renderChips();
+    const matches = templates.filter(
+      (template) =>
+        template.title.toLocaleLowerCase().includes(query) && (!wCat || safeCategory(template) === wCat)
+    );
     list.replaceChildren();
     for (const template of matches) {
       const row = document.createElement('button');
@@ -224,7 +254,10 @@
   }
   templateSearch.addEventListener('input', renderTemplateList);
   $('editor').addEventListener('close', renderTemplateList);
-  $('w-new-template').onclick = () => openEditor(null);
+  $('w-new-template').onclick = () => {
+    openEditor(null);
+    if (wCat) $('template-category').value = wCat;
+  };
   $('w-finish').onclick = () => {
     expandBeforeCaret(true);
     sync();
