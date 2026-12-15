@@ -491,6 +491,32 @@ test('Studio 5: encrypted vault, attachment, DOCX and offline navigation', { tim
   }
 });
 
+test('forms: quick person capture, empty-gap warning and favourites', { timeout: 60000 }, async () => {
+  const { ctx, page } = await openForms();
+  const dialogs = [];
+  page.removeAllListeners('dialog');
+  page.on('dialog', (d) => {
+    dialogs.push(d.message());
+    d.accept();
+  });
+  await page.setInputFiles('#f-file', asFile('Personalien.docx', await fixtures.dotsForm()));
+  await page.fill('#f-paste', 'Muster Max, geb. 01.02.1990 in Bern, CH');
+  await page.click('#f-paste-add');
+  assert.match(await page.textContent('#f-status'), /Person erfasst: Max Muster.*Geburtsdatum/);
+  await page.locator('.lib-item').first().click();
+  await page.waitForSelector('.gap-row');
+  assert.equal(await page.inputValue('#gap-g0'), 'Muster');
+  assert.equal(await page.inputValue('#gap-g1'), 'Max');
+  assert.match(await page.textContent('#fill-body .muted'), /noch leer/);
+  await page.click('#save');
+  await page.waitForFunction(() => window.__downloads?.length === 1);
+  assert.match(dialogs[0], /noch leer/);
+  await page.click('.fav-btn');
+  assert.equal(await page.textContent('.fav-btn'), '★');
+  assert.equal(await page.evaluate(() => localStorage.getItem('policereport.forms.favorites')), '["Personalien"]');
+  await ctx.close();
+});
+
 // keep last: it stops the test server
 test('forms: the page works offline once cached', { timeout: 120000 }, async () => {
   const { ctx, page } = await openForms();

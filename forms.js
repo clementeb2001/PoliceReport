@@ -70,15 +70,43 @@
     status('');
     renderLibrary();
   }
+  const FAV_KEY = 'policereport.forms.favorites'; // only form file names, never case data
+  const loadFavs = () => {
+    try {
+      const v = JSON.parse(localStorage.getItem(FAV_KEY));
+      return new Set(Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
+    } catch {
+      return new Set();
+    }
+  };
+  const favs = loadFavs();
+  const recent = []; // names used in this session, most recent first
+  function toggleFav(name) {
+    favs.has(name) ? favs.delete(name) : favs.add(name);
+    try {
+      localStorage.setItem(FAV_KEY, JSON.stringify([...favs]));
+    } catch {}
+    renderLibrary();
+  }
   function renderLibrary() {
     const box = $('library'),
       q = $('f-search').value.toLowerCase().trim();
     box.replaceChildren();
-    const items = state.library.filter((i) => (i.path + i.name).toLowerCase().includes(q));
+    const rank = (i) => (favs.has(i.name) ? 0 : recent.includes(i.name) ? 1 : 2);
+    const items = state.library
+      .filter((i) => (i.path + i.name).toLowerCase().includes(q))
+      .map((i, n) => ({ i, n }))
+      .sort(
+        (a, b) =>
+          rank(a.i) - rank(b.i) ||
+          (rank(a.i) === 1 ? recent.indexOf(a.i.name) - recent.indexOf(b.i.name) : a.n - b.n)
+      )
+      .map((x) => x.i);
     if (!state.library.length)
       box.append(el('p', 'Noch keine Formulare. Verbinde einen Ordner oder wähle Dateien.', 'empty'));
     else if (!items.length) box.append(el('p', 'Keine Treffer.', 'empty'));
     for (const item of items) {
+      const row = el('div', undefined, 'lib-row');
       const b = el('button', undefined, 'lib-item');
       b.type = 'button';
       const label = el('span', item.name);
@@ -86,13 +114,22 @@
       b.append(label, el('span', '+', 'plus'));
       b.title = 'Zum Vorgang hinzufügen';
       b.onclick = () => addForm(item);
-      box.append(b);
+      const star = el('button', favs.has(item.name) ? '★' : '☆', 'fav-btn');
+      star.type = 'button';
+      star.title = favs.has(item.name) ? 'Favorit entfernen' : 'Als Favorit markieren';
+      star.setAttribute('aria-label', star.title + ': ' + item.name);
+      star.onclick = () => toggleFav(item.name);
+      row.append(b, star);
+      box.append(row);
     }
   }
   async function addForm(item) {
     try {
       status('Formular wird geladen…');
       const buffer = await item.load();
+      const ri = recent.indexOf(item.name);
+      if (ri >= 0) recent.splice(ri, 1);
+      recent.unshift(item.name);
       const form = { name: item.name, buffer, manual: {}, personFor: {}, brackets: false };
       await analyse(form);
       const same = state.vorgang.filter((f) => f.baseName === item.name).length;
@@ -101,6 +138,7 @@
       state.vorgang.push(form);
       state.active = state.vorgang.length - 1;
       status('');
+      renderLibrary();
       renderTabs();
       renderFill();
       schedulePreview();
@@ -166,6 +204,43 @@
       syncData();
       refresh();
     });
+
+  // ---------- quick capture of a person ----------
+  const FIELD_NAMES = {
+    birth: 'Geburtsdatum',
+    birthplace: 'Geburtsort',
+    nationality: 'Staatsangehörigkeit',
+    address: 'Adresse',
+    contact: 'Telefon',
+    profession: 'Beruf',
+    idDocument: 'Ausweis'
+  };
+  $('f-paste-add').onclick = () => {
+    const p = PRData.parsePerson($('f-paste').value, { lastFirst: $('f-order').value === 'last' });
+    if (!p.name && !Object.keys(p).length) return status('Nichts erkannt. Bitte Personalien einfügen.');
+    people.push({
+      id: crypto.randomUUID(),
+      name: p.name || '',
+      role: '',
+      birth: p.birth || '',
+      address: p.address || '',
+      contact: p.contact || '',
+      birthplace: p.birthplace || '',
+      nationality: p.nationality || '',
+      profession: p.profession || '',
+      idDocument: p.idDocument || ''
+    });
+    if (typeof renderPeople === 'function') renderPeople();
+    if (typeof renderSections === 'function') renderSections();
+    window.studioRefresh?.();
+    $('f-paste').value = '';
+    syncData();
+    state.defaultPerson = Math.max(0, Math.min(state.defaultPerson, state.data.people.length - 1));
+    renderFill();
+    schedulePreview();
+    const found = Object.keys(FIELD_NAMES).filter((k) => p[k]).map((k) => FIELD_NAMES[k]);
+    status('Person erfasst: ' + (p.name || 'ohne Namen') + (found.length ? ' (erkannt: ' + found.join(', ') + ')' : '') + '.');
+  };
 
   // ---------- fill panel ----------
   function renderTabs() {
@@ -238,7 +313,7 @@
     bar.append(br);
     body.append(bar);
     const auto = form.gaps.filter((g) => g.kind !== 'check' && autoFor(form, g)).length;
-    body.append(el('p', form.gaps.length + ' Lücken erkannt, ' + auto + ' automatisch gefüllt.', 'muted'));
+    body.append(el('p', form.gaps.length + ' Lücken erkannt, ' + auto + ' automatisch gefüllt' + (emptyGaps(form).length ? ', ' + emptyGaps(form).length + ' noch leer' : '') + '.', 'muted'));
     if (!form.gaps.length) {
       body.append(
         el(
@@ -425,8 +500,19 @@
     }
     style.textContent = css;
   }
+  const emptyGaps = (form) => form.gaps.filter((g) => g.kind !== 'check' && !String(valueFor(form, g) || '').trim());
+  function confirmEmpty(forms) {
+    const lines = forms.map((f) => [f.name, emptyGaps(f).length]).filter(([, n]) => n);
+    if (!lines.length) return true;
+    return confirm(
+      'Diese Lücken sind noch leer:\n\n' +
+        lines.map(([n, c]) => '• ' + n + ': ' + c).join('\n') +
+        '\n\nTrotzdem fortfahren?'
+    );
+  }
   async function printForms(forms) {
     if (!forms.length) return status('Kein Formular im Vorgang.');
+    if (!confirmEmpty(forms)) return status('Abgebrochen. Die leeren Lücken sind im Reiter «Ausfüllen» sichtbar.');
     status('Druck wird vorbereitet…');
     const root = $('print-root');
     root.replaceChildren();
@@ -454,11 +540,13 @@
   $('save').onclick = async () => {
     const f = state.vorgang[state.active];
     if (!f) return status('Kein Formular im Vorgang.');
+    if (!confirmEmpty([f])) return status('Abgebrochen.');
     download(safeName(f.name) + ' (ausgefüllt).docx', await exportOne(f));
     status('Word-Datei erstellt.');
   };
   $('save-all').onclick = async () => {
     if (!state.vorgang.length) return status('Kein Formular im Vorgang.');
+    if (!confirmEmpty(state.vorgang)) return status('Abgebrochen.');
     const zip = new JSZip(),
       used = new Set();
     for (const f of state.vorgang) {

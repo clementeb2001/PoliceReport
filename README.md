@@ -50,3 +50,7 @@ Case-centered workspace with person roles, vehicle and object registers, timelin
 
 ## Studio 5.0 desktop workspace
 Desktop-inspired responsive shell: persistent left navigation with local-only status, compact command bar, independent library/editor/preview panes, matching integrated forms workspace, dark appearance and focus layout. No new network dependencies or changes to case storage, export or offline policy.
+
+### Quick capture, empty-gap check, favourites
+
+Paste free text ("Muster Max, geb. 01.02.1990 in Bern, CH, Hauptstrasse 5, 3000 Bern, 079 …") in the forms workspace and a person is created. Before printing or exporting, the app warns about gaps that are still empty. Starred forms (only their file names, in `localStorage`) and recently used forms are listed first.

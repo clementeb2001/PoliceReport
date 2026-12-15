@@ -304,3 +304,31 @@ body.studio-shell.forms-active .workspace{grid-template-columns:minmax(0,1fr);al
  body.studio-shell.forms-active #print-root{display:block!important}
 }
 @media screen and (min-width:1180px){.studio-shell .forms-view .preview-panel{grid-column:auto}}
+
+.lib-row {
+  display: flex;
+  gap: 4px;
+  align-items: stretch;
+}
+.lib-row .lib-item {
+  flex: 1;
+}
+.fav-btn {
+  background: #fff;
+  color: #b07a00;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  margin: 5px 0;
+  padding: 0 10px;
+  font-size: 15px;
+}
+.inline-select {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  flex: 1;
+}
+.inline-select select {
+  width: auto;
+}
