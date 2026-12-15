@@ -8,17 +8,18 @@
     <meta name="theme-color" content="#0c1728" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'none'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'; media-src 'none'; font-src 'self'"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'; media-src 'none'; font-src 'self'"
     />
-    <link rel="icon" type="image/svg+xml" href="icon.svg?v=10" />
+    <link rel="icon" type="image/svg+xml" href="icon.svg?v=11" />
     <link rel="manifest" href="manifest.webmanifest" />
-    <link rel="stylesheet" href="style.css?v=10" />
+    <link rel="stylesheet" href="style.css?v=11" />
+    <link rel="stylesheet" href="forms.css?v=11" />
     <title>PoliceReport Studio · Assistant de rédaction</title>
   </head>
   <body spellcheck="false" autocorrect="off" autocapitalize="off" translate="no">
     <header class="topbar">
       <div class="brand">
-        <span class="mark"><img src="icon.svg?v=10" alt="" /></span>
+        <span class="mark"><img src="icon.svg?v=11" alt="" /></span>
         <div>
           <h1>PoliceReport <span class="studio-word">Studio</span><span class="version"> 3.1</span></h1>
           <p>Assistant de rédaction · Version 3.1</p>
@@ -29,15 +30,13 @@
         ><button class="secondary privacy-button" id="open-privacy">Confidentialité</button
         ><label class="draft-toggle" title="Brouillon local chiffré, 24 h max."
           ><input type="checkbox" id="draft-toggle" />Enregistrer le brouillon</label
-        ><a
-          class="secondary"
-          href="formulare.html"
-          id="open-forms"
-          style="text-decoration: none; display: inline-flex; align-items: center"
-          >Formulare</a
         ><button class="secondary" id="reset">Nouveau rapport</button>
       </div>
     </header>
+    <nav class="mode-tabs" aria-label="Arbeitsbereich">
+      <button id="tab-report" class="mode-tab" aria-pressed="true">Rédiger un rapport</button>
+      <button id="tab-forms" class="mode-tab" aria-pressed="false">Formulaires Word</button>
+    </nav>
     <div class="workspace-intro" role="region" aria-labelledby="intro-title">
       <div>
         <div class="eyebrow">ESPACE DE TRAVAIL</div>
@@ -49,7 +48,7 @@
         validés pour un usage professionnel.
       </aside>
     </div>
-    <main class="workspace">
+    <main class="workspace" id="view-report">
       <section class="panel library">
         <div class="panel-top">
           <span class="step">01</span>
@@ -92,61 +91,16 @@
         </div>
       </section>
       <div class="composer">
-        <section class="panel context">
-          <div class="panel-top">
-            <span class="step">02</span>
-            <div class="panel-title">
-              <h2>Données de base</h2>
-              <p>Réutiliser les informations communes, si nécessaire.</p>
-            </div>
-          </div>
-          <div class="context-fields">
-            <label
-              >Date<input
-                id="context-date"
-                placeholder="JJ.MM.AAAA"
-                autocomplete="off"
-                spellcheck="false"
-                autocorrect="off"
-                autocapitalize="off" /></label
-            ><label
-              >Heure<input
-                id="context-time"
-                placeholder="HH:MM"
-                autocomplete="off"
-                spellcheck="false"
-                autocorrect="off"
-                autocapitalize="off" /></label
-            ><label
-              >Lieu<input
-                id="context-place"
-                autocomplete="off"
-                spellcheck="false"
-                autocorrect="off"
-                autocapitalize="off"
-            /></label>
-          </div>
-          <button class="secondary" id="apply-context">Compléter les champs vides</button>
-        </section>
-        <section class="panel people-panel">
-          <div class="panel-top">
-            <span class="step">03</span>
-            <div class="panel-title">
-              <h2>Personnes</h2>
-              <p>Réutilisez une personne dans les différents passages du rapport.</p>
-            </div>
-            <button id="add-person" class="small">+ Ajouter</button>
-          </div>
-          <div id="people"></div>
-        </section>
+        <div id="report-shared-slot"></div>
         <section class="panel report">
           <div class="panel-top">
-            <span class="step">04</span>
+            <span class="step">03</span>
             <div class="panel-title">
               <h2>Rapport</h2>
               <p>Ajoutez les passages réellement nécessaires et complétez les champs.</p>
             </div>
-            <button class="secondary small" id="add-free">+ Texte libre</button>
+            <button class="secondary small" id="apply-context">Compléter les champs vides</button
+            ><button class="secondary small" id="add-free">+ Texte libre</button>
           </div>
           <div id="report-count" class="muted"></div>
           <div id="sections"></div>
@@ -154,7 +108,7 @@
       </div>
       <section class="panel preview">
         <div class="panel-top">
-          <span class="step">05</span>
+          <span class="step">04</span>
           <div class="panel-title">
             <h2>Aperçu</h2>
             <p>Votre texte prêt à copier</p>
@@ -179,6 +133,64 @@
         <p id="status" class="status" role="status"></p>
       </section>
     </main>
+    <main class="forms-layout" id="view-forms" hidden>
+      <section class="panel" aria-labelledby="lib-title">
+        <div class="panel-top">
+          <span class="step">01</span>
+          <div class="panel-title">
+            <h2 id="lib-title">Formulare</h2>
+            <p>Deine Word-Blankoformulare</p>
+          </div>
+        </div>
+        <div class="lib-actions">
+          <button id="connect" class="small">Ordner verbinden</button>
+          <button id="pick" class="secondary small">Dateien wählen</button>
+          <input id="f-file" type="file" accept=".docx" multiple hidden />
+        </div>
+        <button id="reconnect" class="secondary" hidden></button>
+        <p id="lib-note" class="muted"></p>
+        <div class="search-wrap">
+          <span aria-hidden="true">⌕</span>
+          <input
+            id="f-search"
+            placeholder="Formular suchen…"
+            aria-label="Formular suchen"
+            autocomplete="off"
+          />
+        </div>
+        <div id="library" class="library-list"></div>
+      </section>
+      <div id="forms-shared-slot"></div>
+      <section class="panel fill-panel" aria-labelledby="fill-title">
+        <div class="panel-top">
+          <span class="step">03</span>
+          <div class="panel-title">
+            <h2 id="fill-title">Ausfüllen</h2>
+            <p>Erkannte Lücken, automatisch gefüllt</p>
+          </div>
+        </div>
+        <div id="tabs" class="tabs" role="tablist"></div>
+        <div id="fill-body"></div>
+      </section>
+      <section class="panel preview-panel" aria-labelledby="prev-title">
+        <div class="panel-top">
+          <span class="step">04</span>
+          <div class="panel-title">
+            <h2 id="prev-title">Vorschau</h2>
+            <p>So wird gedruckt</p>
+          </div>
+        </div>
+        <div class="preview-actions">
+          <button id="print">Drucken</button>
+          <button id="save" class="secondary">Als Word speichern</button>
+          <button id="print-all" class="secondary">Alle drucken</button>
+          <button id="save-all" class="secondary">Alle als ZIP</button>
+        </div>
+        <p id="f-status" class="status" role="status"></p>
+        <div id="f-preview" class="preview-surface"><p class="empty">Wähle links ein Formular aus.</p></div>
+      </section>
+    </main>
+    <div id="print-root" aria-hidden="true"></div>
     <dialog id="editor" aria-labelledby="editor-title">
       <form id="template-form" autocomplete="off">
         <div class="dialog-head">
@@ -325,11 +337,17 @@
       mémoire pendant la session. Seuls les modèles personnalisés sont enregistrés localement.
     </footer>
     <script src="version.js"></script>
-    <script src="features.js?v=10" defer></script>
-    <script src="data.js?v=10" defer></script>
-    <script src="export.js?v=10" defer></script>
-    <script src="app.js?v=10" defer></script>
-    <script src="draft.js?v=10" defer></script>
-    <script src="proof-ui.js?v=10" defer></script>
+    <script src="vendor/jszip.min.js?v=11" defer></script>
+    <script src="vendor/docx-preview.min.js?v=11" defer></script>
+    <script src="docx-forms.js?v=11" defer></script>
+    <script src="forms-data.js?v=11" defer></script>
+    <script src="shared.js?v=11" defer></script>
+    <script src="features.js?v=11" defer></script>
+    <script src="data.js?v=11" defer></script>
+    <script src="export.js?v=11" defer></script>
+    <script src="app.js?v=11" defer></script>
+    <script src="draft.js?v=11" defer></script>
+    <script src="proof-ui.js?v=11" defer></script>
+    <script src="forms.js?v=11" defer></script>
   </body>
 </html>

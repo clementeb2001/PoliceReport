@@ -2,7 +2,6 @@
 const $ = (id) => document.getElementById(id);
 let lang = 'de',
   cacheState = 'Mode local',
-  people = [],
   sections = [],
   editing = null,
   templates = [],
@@ -11,6 +10,7 @@ let lang = 'de',
   rawReport = '',
   reviewedText = null,
   reviewedSource = null;
+const people = PRShared.people; // shared with the forms mode
 const tr = (t) => (lang === 'de' ? translations[t] || t : t);
 const countText = (n, deOne, deMany, frOne, frMany) =>
   n + ' ' + (lang === 'de' ? (n === 1 ? deOne : deMany) : n === 1 ? frOne : frMany);
@@ -190,7 +190,7 @@ function applyLanguage() {
     lang === 'de' ? 'Lokaler verschlüsselter Entwurf, max. 24 Std.' : 'Brouillon local chiffré, 24 h max.';
   $('search').placeholder = tr('Rechercher un modèle…');
   $('search').setAttribute('aria-label', tr('Rechercher'));
-  $('context-date').placeholder = lang === 'de' ? 'TT.MM.JJJJ' : 'JJ.MM.AAAA';
+  PRShared.setLanguage(lang);
   $('offline').textContent = tr(cacheState);
   switcher.textContent = lang === 'de' ? 'FR · Français' : 'DE · Deutsch';
   switcher.setAttribute(
@@ -202,7 +202,6 @@ function applyLanguage() {
   $('cancel').setAttribute('aria-label', tr('Annuler'));
   $('status').textContent = '';
   fillCategories();
-  renderPeople();
   renderTemplates();
   renderSections();
   window.updateProofReady?.();
@@ -253,39 +252,24 @@ function addSection(t) {
   });
   renderSections();
 }
-function renderPeople() {
-  const box = $('people');
-  box.replaceChildren();
-  if (!people.length) box.append(el('div', tr('Aucune personne renseignée.'), 'empty'));
-  people.forEach((p, i) => {
-    const c = el('div', undefined, 'item person-item');
-    c.append(
-      field(tr('Personne ') + (i + 1), p.name, (v) => {
-        p.name = v;
-        renderPreview();
-        document.querySelectorAll('select[data-person]').forEach((s) => {
-          for (const o of s.options) if (o.value === p.id) o.textContent = v || tr('Personne sans nom');
-        });
-      }),
-      button(
-        tr('Supprimer'),
-        () => {
-          people = people.filter((x) => x !== p);
-          for (const section of sections)
-            for (const [fieldName, id] of Object.entries(section.persons))
-              if (id === p.id) {
-                delete section.persons[fieldName];
-                delete section.values[fieldName];
-              }
-          renderPeople();
-          renderSections();
-        },
-        'danger small'
-      )
-    );
-    box.append(c);
-  });
-}
+PRShared.onChange((kind, info) => {
+  if (kind === 'person-changed') {
+    renderPreview();
+    const p = people.find((x) => x.id === info.id);
+    document.querySelectorAll('select[data-person]').forEach((sel) => {
+      for (const o of sel.options)
+        if (p && o.value === p.id) o.textContent = p.name || tr('Personne sans nom');
+    });
+  } else if (kind === 'person-removed') {
+    for (const section of sections)
+      for (const [fieldName, id] of Object.entries(section.persons))
+        if (id === info.id) {
+          delete section.persons[fieldName];
+          delete section.values[fieldName];
+        }
+    renderSections();
+  } else if (kind === 'person-added') renderSections();
+});
 function renderTemplates() {
   const box = $('templates'),
     q = $('search').value.toLowerCase(),
@@ -655,11 +639,6 @@ $('template-form').onsubmit = (e) => {
 };
 $('cancel').onclick = () => $('editor').close();
 $('new-template').onclick = () => openEditor(null);
-$('add-person').onclick = () => {
-  people.push({ id: uid(), name: '' });
-  renderPeople();
-  renderSections();
-};
 $('search').oninput = renderTemplates;
 $('category-filter').onchange = renderTemplates;
 $('all-templates').onclick = () => {
@@ -677,14 +656,12 @@ $('add-free').onclick = () =>
   });
 $('apply-context').onclick = applyContext;
 function clearReport() {
-  people = [];
   sections = [];
   reviewedText = null;
   reviewedSource = null;
   rawReport = '';
   window.resetProof?.();
-  for (const id of ['context-date', 'context-time', 'context-place']) $(id).value = '';
-  renderPeople();
+  PRShared.reset();
   renderSections();
   $('status').textContent = '';
 }
@@ -725,7 +702,7 @@ window.PRApp = {
       lang = d.lang;
       loadTemplates();
     }
-    people = d.people.map((p) => ({ id: p.id, name: p.name }));
+    PRShared.setPeople(d.people.map((p) => ({ id: p.id, lastname: p.name })));
     sections = d.sections.map((s) => ({
       id: str(s.id) ? s.id : uid(),
       title: s.title,
@@ -755,7 +732,7 @@ window.addEventListener('pagehide', () => {
   if ($('editor').open) $('editor').close();
 });
 window.addEventListener('beforeunload', (e) => {
-  if ((sections.length || people.length) && !window.draftActive?.()) {
+  if ((sections.length || people.length || window.PRForms?.hasWork()) && !window.draftActive?.()) {
     e.preventDefault();
     e.returnValue = '';
   }
@@ -768,16 +745,27 @@ window.addEventListener('pageshow', (e) => {
 });
 $('reset').onclick = () => {
   if (
-    (!sections.length &&
-      !people.length &&
-      !$('context-date').value &&
-      !$('context-time').value &&
-      !$('context-place').value) ||
+    (!sections.length && PRShared.isEmpty() && !window.PRForms?.hasWork()) ||
     confirm(tr('Effacer le rapport et les personnes de cette session ?'))
   ) {
     clearReport();
+    window.PRForms?.reset();
   }
 };
+// One program, two work areas that share the same data panel.
+function showView(name) {
+  const forms = name === 'forms';
+  $('view-report').hidden = forms;
+  $('view-forms').hidden = !forms;
+  $(forms ? 'forms-shared-slot' : 'report-shared-slot').append(PRShared.panel);
+  $('tab-report').setAttribute('aria-pressed', String(!forms));
+  $('tab-forms').setAttribute('aria-pressed', String(forms));
+  if (forms) window.PRForms?.shown?.();
+  history.replaceState(null, '', forms ? '#formulare' : location.pathname + location.search);
+}
+$('tab-report').onclick = () => showView('report');
+$('tab-forms').onclick = () => showView('forms');
+if (location.hash === '#formulare') showView('forms');
 $('copy').onclick = async () => {
   try {
     await navigator.clipboard.writeText(renderPreview());

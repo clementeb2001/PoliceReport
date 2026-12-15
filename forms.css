@@ -247,3 +247,28 @@
   width: auto;
   margin: 0;
 }
+
+[hidden] {
+  display: none !important;
+}
+.mode-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 10px 20px 0;
+  max-width: 1900px;
+  margin: 0 auto;
+}
+.mode-tab {
+  background: #f4f7fa;
+  color: #35506b;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 9px 16px;
+  font-weight: 700;
+  font-size: 13px;
+}
+.mode-tab[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}

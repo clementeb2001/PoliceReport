@@ -33,3 +33,7 @@ Limits: only `.docx` (not the old `.doc`, not PDF); gaps in headers and footers 
 ## Optional local draft
 
 Off by default. When switched on (checkbox in the header), the report in progress is stored encrypted (AES-GCM, non-extractable key in IndexedDB) in this browser for at most 24 hours and restored on the next visit. Switching it off or using "New report" deletes it. This protects against casual reading of the stored data, not against someone using the same browser profile.
+
+## One program
+
+The report editor and the Word forms are two work areas (tabs) of the same page and share one "Angaben" panel (date, time, place, unit, officer, persons). `formulare.html` only redirects to `/#formulare`. The shared data lives in `shared.js` and is kept in memory only.

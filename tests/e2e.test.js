@@ -257,7 +257,8 @@ async function openForms(opts = {}) {
       window.__printed = document.getElementById('print-root').innerText;
     };
   });
-  await o.page.goto(base + 'formulare.html');
+  await o.page.reload(); // so the init script applies
+  await o.page.click('#tab-forms');
   return o;
 }
 const docxText = async (buf) => {
@@ -265,8 +266,8 @@ const docxText = async (buf) => {
   return xml.replace(/<\/w:p>/g, '\n').replace(/<[^>]+>/g, '');
 };
 async function enterPerson(page) {
-  await page.fill('#g-date', '15.12.2026');
-  await page.fill('#g-time', '10:30');
+  await page.fill('#context-date', '15.12.2026');
+  await page.fill('#context-time', '10:30');
   await page.click('#add-person');
   const inputs = page.locator('#people input');
   await inputs.nth(0).fill('Muster');
@@ -279,22 +280,22 @@ test(
   { timeout: 60000 },
   async () => {
     const { ctx, page, errors } = await openForms();
-    await page.setInputFiles('#file', asFile('Personalien.docx', await fixtures.dotsForm()));
+    await page.setInputFiles('#f-file', asFile('Personalien.docx', await fixtures.dotsForm()));
     await enterPerson(page);
     await page.locator('.lib-item').first().click();
     await page.waitForSelector('.gap-row');
     assert.match(await page.textContent('#fill-body .muted'), /8 Lücken erkannt, 5 automatisch gefüllt/);
     assert.equal(await page.inputValue('#gap-g0'), 'Muster');
     assert.equal(await page.inputValue('#gap-g2'), '01.02.1990');
-    await page.waitForFunction(() => /Vorname: Max/.test(document.getElementById('preview').innerText));
+    await page.waitForFunction(() => /Vorname: Max/.test(document.getElementById('f-preview').innerText));
     // manual override wins, clearing it returns to the automatic value
     await page.fill('#gap-g1', 'Maximilian');
     await page.waitForFunction(() =>
-      /Vorname: Maximilian/.test(document.getElementById('preview').innerText)
+      /Vorname: Maximilian/.test(document.getElementById('f-preview').innerText)
     );
     await page.fill('#gap-g1', '');
     await page.waitForFunction(() =>
-      /Vorname: Max(?!imilian)/.test(document.getElementById('preview').innerText)
+      /Vorname: Max(?!imilian)/.test(document.getElementById('f-preview').innerText)
     );
     const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#save')]);
     assert.deepEqual(await page.evaluate(() => window.__downloads), ['Personalien (ausgefüllt).docx']);
@@ -311,7 +312,7 @@ test(
   { timeout: 60000 },
   async () => {
     const { ctx, page } = await openForms();
-    await page.setInputFiles('#file', [
+    await page.setInputFiles('#f-file', [
       asFile('Personalien.docx', await fixtures.dotsForm()),
       asFile('Kontrollen.docx', await fixtures.sdtForm())
     ]);
@@ -347,8 +348,8 @@ test(
 
 test('forms: legacy form fields (text, dropdown, checkbox) can be filled', { timeout: 60000 }, async () => {
   const { ctx, page } = await openForms();
-  await page.setInputFiles('#file', asFile('Felder.docx', await fixtures.fieldForm()));
-  await page.fill('#g-place', 'x');
+  await page.setInputFiles('#f-file', asFile('Felder.docx', await fixtures.fieldForm()));
+  await page.fill('#context-place', 'x');
   await page.click('#add-person');
   await page.locator('#people input').nth(0).fill('Muster');
   await page.locator('.lib-item').first().click();
@@ -357,8 +358,8 @@ test('forms: legacy form fields (text, dropdown, checkbox) can be filled', { tim
   await page.check('#gap-g2');
   await page.waitForFunction(
     () =>
-      /weiblich/.test(document.getElementById('preview').innerText) &&
-      /☒/.test(document.getElementById('preview').innerText)
+      /weiblich/.test(document.getElementById('f-preview').innerText) &&
+      /☒/.test(document.getElementById('f-preview').innerText)
   );
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#save')]);
   const xml = await (await JSZip.loadAsync(fs.readFileSync(await dl.path())))
@@ -411,7 +412,7 @@ test('forms: a connected folder is scanned (mocked directory picker)', { timeout
 test('forms: no accessibility violations (axe)', { timeout: 60000 }, async () => {
   const axe = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
   const { ctx, page } = await openForms({ bypassCSP: true });
-  await page.setInputFiles('#file', asFile('Personalien.docx', await fixtures.dotsForm()));
+  await page.setInputFiles('#f-file', asFile('Personalien.docx', await fixtures.dotsForm()));
   await enterPerson(page);
   await page.locator('.lib-item').first().click();
   await page.waitForSelector('.gap-row');
@@ -431,7 +432,7 @@ test(
   { timeout: 60000 },
   async () => {
     const { ctx, page } = await openForms();
-    await page.setInputFiles('#file', [
+    await page.setInputFiles('#f-file', [
       asFile('Personalien.docx', await fixtures.dotsForm()),
       asFile('Kontrollen.docx', await fixtures.sdtForm())
     ]);
@@ -459,9 +460,24 @@ test('forms: the page works offline once cached', { timeout: 120000 }, async () 
   server.close();
   server.closeAllConnections();
   await page.reload();
-  await page.setInputFiles('#file', asFile('Personalien.docx', await fixtures.dotsForm()));
+  await page.setInputFiles('#f-file', asFile('Personalien.docx', await fixtures.dotsForm()));
   await page.locator('.lib-item').first().click();
   await page.waitForSelector('.gap-row');
-  await page.waitForFunction(() => /PERSONALIEN/.test(document.getElementById('preview').innerText));
+  await page.waitForFunction(() => /PERSONALIEN/.test(document.getElementById('f-preview').innerText));
+  await ctx.close();
+});
+
+test('one program: data typed once is used by the report and by the forms', { timeout: 60000 }, async () => {
+  const { ctx, page } = await open();
+  await page.fill('#context-place', 'Bern');
+  await page.click('#add-person');
+  await page.locator('#people input').nth(0).fill('Muster');
+  await page.locator('#people input').nth(1).fill('Max');
+  await page.click('#tab-forms');
+  assert.equal(await page.inputValue('#context-place'), 'Bern');
+  assert.equal(await page.locator('#people input').nth(1).inputValue(), 'Max');
+  await page.click('#tab-report');
+  assert.equal(await page.inputValue('#context-place'), 'Bern');
+  assert.equal(await page.locator('#shared-panel').count(), 1);
   await ctx.close();
 });
