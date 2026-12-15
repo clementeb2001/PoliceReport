@@ -139,7 +139,7 @@
     body = body.replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (m, f) => {
       const k = keyOf(f);
       if (['datum', 'date'].includes(k)) return ctx().date ? '@D' : m;
-      if (['uhrzeit', 'heure', 'zeit'].includes(k)) return ctx().time ? '@T' : m;
+      // time stays an open field: each action has its own time (insert it with @T)
       if (['ort', 'lieu', 'tatort'].includes(k)) return ctx().place ? '@O' : m;
       if (person && /^(person|personne|name|nom)$/.test(k)) return token;
       const part = {
