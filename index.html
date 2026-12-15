@@ -10,17 +10,17 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'; media-src 'none'; font-src 'self'"
     />
-    <link rel="icon" type="image/svg+xml" href="icon.svg?v=35" />
+    <link rel="icon" type="image/svg+xml" href="icon.svg?v=36" />
     <link rel="manifest" href="manifest.webmanifest" />
-    <link rel="stylesheet" href="style.css?v=35" />
-    <link rel="stylesheet" href="forms.css?v=35" />
-    <link rel="stylesheet" href="workspace.css?v=35" />
+    <link rel="stylesheet" href="style.css?v=36" />
+    <link rel="stylesheet" href="forms.css?v=36" />
+    <link rel="stylesheet" href="workspace.css?v=36" />
     <title>PoliceReport Studio · Assistant de rédaction</title>
   </head>
   <body class="studio-shell workspace-next" spellcheck="false" autocorrect="off" autocapitalize="off" translate="no">
     <header class="topbar">
       <div class="brand">
-        <span class="mark"><img src="icon.svg?v=35" alt="" /></span>
+        <span class="mark"><img src="icon.svg?v=36" alt="" /></span>
         <div>
           <h1>PoliceReport <span class="studio-word">Studio</span><span class="version"> 5.0</span></h1>
           <p>Assistant de rédaction</p>
@@ -112,12 +112,22 @@
             </button>
           </div>
         </section>
-        <section class="panel case-overview" data-view="overview"><div class="panel-top"><span class="step">01</span><div class="panel-title"><h2 data-de="Vorgangsübersicht" data-fr="Vue générale du dossier"></h2><p data-de="Arbeitsdaten bleiben lokal. Speichere sie bei Bedarf verschlüsselt im Tresor." data-fr="Les données restent locales. Enregistrez-les dans le coffre chiffré si nécessaire."></p></div></div><div id="case-metrics" class="metric-grid"></div><div id="case-meta" class="entity-fields"></div></section><section class="panel context" data-view="overview">
+        <section class="panel context" data-view="overview">
           <div class="panel-top">
             <span class="step">02</span>
             <div class="panel-title">
-              <h2>Données de base</h2>
-              <p>Réutiliser les informations communes, si nécessaire.</p>
+              <h2 data-de="Grunddaten" data-fr="Données de base"></h2>
+              <p data-de="Gelten für den ganzen Vorgang. Nichts wird von selbst in Vorlagen eingesetzt." data-fr="Valables pour tout le dossier. Rien n’est inséré automatiquement dans les modèles."></p>
+            </div>
+          </div>
+          <div class="az-block">
+            <span class="az-title" data-de="Aktenzeichen" data-fr="Numéro de dossier"></span>
+            <div class="az-row">
+              <span aria-hidden="true">JDA</span>
+              <input id="o-year" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="Aktenzeichen Jahr" />
+              <span aria-hidden="true">/</span>
+              <input id="o-number" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="123456" aria-label="Aktenzeichen Nummer (6 Ziffern)" />
+              <span id="o-az" class="muted"></span>
             </div>
           </div>
           <div class="context-fields">
@@ -146,7 +156,7 @@
                 autocapitalize="off"
             /></label>
           </div>
-          <button class="secondary" id="apply-context">Compléter les champs vides</button>
+          <div class="context-actions"><button class="secondary" id="apply-context">Compléter les champs vides</button><button class="secondary" id="open-report"></button></div>
         </section>
         <section class="panel people-panel" data-view="people">
           <div class="panel-top">
@@ -550,25 +560,25 @@
       <span class="privacy-dot"></span> Traitement dans le navigateur · Les données restent locales. Le coffre et le brouillon sont facultatifs et chiffrés.
     </footer>
     <script src="version.js"></script>
-    <script src="features.js?v=35" defer></script>
-    <script src="data.js?v=35" defer></script>
-    <script src="export.js?v=35" defer></script>
-    <script src="app.js?v=35" defer></script>
-    <script src="studio.js?v=35" defer></script>
-    <script src="vendor/jszip.min.js?v=35" defer></script>
-    <script src="vendor/docx-preview.min.js?v=35" defer></script>
-    <script src="docx-forms.js?v=35" defer></script>
-    <script src="forms-data.js?v=35" defer></script>
-    <script src="vault.js?v=35" defer></script>
-    <script src="pro.js?v=35" defer></script>
-    <script src="draft.js?v=35" defer></script>
-    <script src="proof-ui.js?v=35" defer></script>
-    <script src="forms.js?v=35" defer></script>
-    <script src="akte.js?v=35" defer></script>
-    <script src="checks.js?v=35" defer></script>
-    <script src="delikt.js?v=35" defer></script>
-    <script src="writer.js?v=35" defer></script>
-    <script src="extras.js?v=35" defer></script>
+    <script src="features.js?v=36" defer></script>
+    <script src="data.js?v=36" defer></script>
+    <script src="export.js?v=36" defer></script>
+    <script src="app.js?v=36" defer></script>
+    <script src="studio.js?v=36" defer></script>
+    <script src="vendor/jszip.min.js?v=36" defer></script>
+    <script src="vendor/docx-preview.min.js?v=36" defer></script>
+    <script src="docx-forms.js?v=36" defer></script>
+    <script src="forms-data.js?v=36" defer></script>
+    <script src="vault.js?v=36" defer></script>
+    <script src="pro.js?v=36" defer></script>
+    <script src="draft.js?v=36" defer></script>
+    <script src="proof-ui.js?v=36" defer></script>
+    <script src="forms.js?v=36" defer></script>
+    <script src="akte.js?v=36" defer></script>
+    <script src="checks.js?v=36" defer></script>
+    <script src="delikt.js?v=36" defer></script>
+    <script src="writer.js?v=36" defer></script>
+    <script src="extras.js?v=36" defer></script>
   </body>
 </html>
 

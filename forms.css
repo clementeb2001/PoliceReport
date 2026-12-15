@@ -633,3 +633,12 @@ body.dark-theme .w-pop li:hover { background: #26405c; }
 .must-field { border-left: 3px solid #c0392b; padding-left: 8px; }
 .must-field::after { content: '★ Pflichtfeld'; font-size: 11px; color: #a23227; }
 body.dark-theme .must-field::after { color: #ffb4a8; }
+
+/* Overview: basic data in one place */
+.az-block { display: grid; gap: 4px; margin-bottom: 12px; }
+.az-title { font-weight: 650; font-size: 12px; }
+.az-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.az-row input { margin: 0; }
+.az-row #o-year { width: 5.5em; }
+.az-row #o-number { width: 9em; }
+.context-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
