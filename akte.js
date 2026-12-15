@@ -52,6 +52,13 @@
       status('');
     },
     shown: () => render(),
+    number: () => state.number,
+    addDoc(type, title) {
+      if (state.docs.some((d) => d.type === type && type !== 'Anderes Dokument')) return false;
+      state.docs.push({ id: uid(), type, title: title || type, date: '' });
+      render();
+      return true;
+    },
     list: () => state.docs.map((d, i) => ({ ref: docRef(i), ...d }))
   };
 

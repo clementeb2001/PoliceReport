@@ -10,16 +10,16 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'; media-src 'none'; font-src 'self'"
     />
-    <link rel="icon" type="image/svg+xml" href="icon.svg?v=19" />
+    <link rel="icon" type="image/svg+xml" href="icon.svg?v=20" />
     <link rel="manifest" href="manifest.webmanifest" />
-    <link rel="stylesheet" href="style.css?v=19" />
-    <link rel="stylesheet" href="forms.css?v=19" />
+    <link rel="stylesheet" href="style.css?v=20" />
+    <link rel="stylesheet" href="forms.css?v=20" />
     <title>PoliceReport Studio · Assistant de rédaction</title>
   </head>
   <body class="studio-shell" spellcheck="false" autocorrect="off" autocapitalize="off" translate="no">
     <header class="topbar">
       <div class="brand">
-        <span class="mark"><img src="icon.svg?v=19" alt="" /></span>
+        <span class="mark"><img src="icon.svg?v=20" alt="" /></span>
         <div>
           <h1>PoliceReport <span class="studio-word">Studio</span><span class="version"> 5.0</span></h1>
           <p>Assistant de rédaction · Version 5.0</p>
@@ -201,6 +201,18 @@
             <label>Personalien<textarea id="f-paste" rows="3" autocomplete="off" spellcheck="false"></textarea></label>
             <div class="lib-actions">
               <label class="inline-select"
+                >Rolle
+                <select id="f-role">
+                  <option value="">—</option>
+                  <option value="suspect">Beschuldigt</option>
+                  <option value="injured">Geschädigt</option>
+                  <option value="witness">Zeuge / Zeugin</option>
+                  <option value="reporting">Meldend</option>
+                </select></label
+              >
+            </div>
+            <div class="lib-actions">
+              <label class="inline-select"
                 >Reihenfolge
                 <select id="f-order">
                   <option value="last">Name Vorname</option>
@@ -245,6 +257,22 @@
           </section>
         </div>
         <div class="forms-view akte-view" data-view="akte">
+          <section class="panel delikt-panel" aria-labelledby="d-title">
+            <div class="panel-top">
+              <div class="panel-title">
+                <h2 id="d-title">Delikt-Paket und Vollständigkeit</h2>
+                <p>Anlagen, Formulare und Textbausteine für das Delikt anlegen und prüfen, was noch fehlt</p>
+              </div>
+            </div>
+            <div class="lib-actions">
+              <select id="d-select" aria-label="Delikt"></select>
+              <button id="d-apply" class="small">Paket anlegen</button>
+              <button id="d-check" class="secondary small">Prüfen</button>
+            </div>
+            <p id="d-status" class="status" role="status"></p>
+            <p id="d-summary" class="muted"></p>
+            <ul id="d-list" class="check-list"></ul>
+          </section>
           <section class="panel" aria-labelledby="a-title">
             <div class="panel-top">
               <div class="panel-title">
@@ -448,23 +476,24 @@
       <span class="privacy-dot"></span> Traitement dans le navigateur · Les données restent locales. Le coffre et le brouillon sont facultatifs et chiffrés.
     </footer>
     <script src="version.js"></script>
-    <script src="features.js?v=19" defer></script>
-    <script src="data.js?v=19" defer></script>
-    <script src="export.js?v=19" defer></script>
-    <script src="app.js?v=19" defer></script>
-    <script src="studio.js?v=19" defer></script>
-    <script src="vendor/jszip.min.js?v=19" defer></script>
-    <script src="vendor/docx-preview.min.js?v=19" defer></script>
-    <script src="docx-forms.js?v=19" defer></script>
-    <script src="forms-data.js?v=19" defer></script>
-    <script src="vault.js?v=19" defer></script>
-    <script src="pro.js?v=19" defer></script>
-    <script src="draft.js?v=19" defer></script>
-    <script src="proof-ui.js?v=19" defer></script>
-    <script src="forms.js?v=19" defer></script>
-    <script src="akte.js?v=19" defer></script>
-    <script src="checks.js?v=19" defer></script>
-    <script src="extras.js?v=19" defer></script>
+    <script src="features.js?v=20" defer></script>
+    <script src="data.js?v=20" defer></script>
+    <script src="export.js?v=20" defer></script>
+    <script src="app.js?v=20" defer></script>
+    <script src="studio.js?v=20" defer></script>
+    <script src="vendor/jszip.min.js?v=20" defer></script>
+    <script src="vendor/docx-preview.min.js?v=20" defer></script>
+    <script src="docx-forms.js?v=20" defer></script>
+    <script src="forms-data.js?v=20" defer></script>
+    <script src="vault.js?v=20" defer></script>
+    <script src="pro.js?v=20" defer></script>
+    <script src="draft.js?v=20" defer></script>
+    <script src="proof-ui.js?v=20" defer></script>
+    <script src="forms.js?v=20" defer></script>
+    <script src="akte.js?v=20" defer></script>
+    <script src="checks.js?v=20" defer></script>
+    <script src="delikt.js?v=20" defer></script>
+    <script src="extras.js?v=20" defer></script>
   </body>
 </html>
 

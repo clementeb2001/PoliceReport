@@ -153,10 +153,51 @@
   }
 
   // ---------- values ----------
+  // ---------- remembered gap assignments (labels -> meaning, per form; no case data) ----------
+  const MAP_KEY = 'policereport.forms.mapping';
+  const loadMap = () => {
+    try {
+      const v = JSON.parse(localStorage.getItem(MAP_KEY));
+      return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+    } catch {
+      return {};
+    }
+  };
+  const normLabel = (l) => String(l || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const mapOf = (form, g) => {
+    const m = loadMap();
+    const e = m[form.baseName || form.name];
+    const k = e && Object.hasOwn(e, normLabel(g.label)) ? e[normLabel(g.label)] : '';
+    return k === 'none' || Object.hasOwn(PRData.KEY_LABELS, k) ? k : '';
+  };
+  function setMap(form, g, key) {
+    const m = loadMap(),
+      n = form.baseName || form.name;
+    m[n] = Object.assign(Object.create(null), m[n] || {});
+    if (key) m[n][normLabel(g.label)] = key;
+    else delete m[n][normLabel(g.label)];
+    try {
+      localStorage.setItem(MAP_KEY, JSON.stringify(m));
+    } catch {}
+  }
+  // person for a gap: explicit choice > person whose role matches the label ("geschädigte Person") > default
+  function personIdx(form, g) {
+    if (g.id in form.personFor) return form.personFor[g.id];
+    const role = PRData.roleOf(g.label, g.hint);
+    if (role) {
+      const i = state.data.people.findIndex((p) => p.role === role);
+      if (i >= 0) return i;
+    }
+    return state.defaultPerson;
+  }
   function autoFor(form, g) {
     if (g.kind === 'check') return false;
-    const idx = form.personFor[g.id] ?? state.defaultPerson;
-    const { value } = PRData.autoValue(g.label, state.data, idx, g.hint);
+    const idx = personIdx(form, g);
+    const mapped = mapOf(form, g);
+    let value;
+    if (mapped === 'none') value = '';
+    else if (mapped) value = PRData.valueForKey(mapped, state.data, idx);
+    else value = PRData.autoValue(g.label, state.data, idx, g.hint).value;
     if (g.kind === 'select') return g.options.includes(value) ? value : '';
     return value;
   }
@@ -194,6 +235,7 @@
       nationality: p.nationality || '',
       address: p.address || '',
       phone: p.contact || '',
+      role: p.role || '',
       profession: p.profession || '',
       idDocument: p.idDocument || ''
     }));
@@ -221,7 +263,7 @@
     people.push({
       id: crypto.randomUUID(),
       name: p.name || '',
-      role: '',
+      role: $('f-role').value,
       birth: p.birth || '',
       address: p.address || '',
       contact: p.contact || '',
@@ -372,12 +414,13 @@
     input.classList.toggle('auto', !(g.id in form.manual) && !!autoFor(form, g));
     inline.append(input);
     let personSelect = null;
-    const key = PRData.semanticKey(g.label, g.hint);
+    const mappedKey = mapOf(form, g);
+    const key = mappedKey && mappedKey !== 'none' ? mappedKey : PRData.semanticKey(g.label, g.hint);
     if (state.data.people.length > 1 && key && PRData.isPersonKey(key)) {
       personSelect = el('select');
       personSelect.setAttribute('aria-label', 'Person für ' + g.label);
       state.data.people.forEach((p, i) => personSelect.append(new Option(personName(p, i), String(i))));
-      personSelect.value = String(form.personFor[g.id] ?? state.defaultPerson);
+      personSelect.value = String(personIdx(form, g));
       personSelect.onchange = () => {
         form.personFor[g.id] = Number(personSelect.value);
         delete form.manual[g.id];
@@ -386,6 +429,21 @@
       inline.append(personSelect);
     }
     row.append(inline);
+    const det = el('details', undefined, 'map');
+    det.append(el('summary', 'Zuordnung' + (mappedKey ? ': ' + (PRData.KEY_LABELS[mappedKey] || 'nicht ausfüllen') : '')));
+    const ms = el('select');
+    ms.setAttribute('aria-label', 'Zuordnung für ' + g.label);
+    ms.append(new Option('Automatisch erkennen', ''), new Option('Nicht ausfüllen', 'none'));
+    for (const [k, name] of Object.entries(PRData.KEY_LABELS)) ms.append(new Option(name, k));
+    ms.value = mappedKey;
+    ms.onchange = () => {
+      setMap(form, g, ms.value);
+      delete form.manual[g.id];
+      renderFill();
+      schedulePreview();
+    };
+    det.append(ms, el('p', 'Gilt für dieses Formular, auch beim nächsten Mal.', 'hint'));
+    row.append(det);
     gapInputs.push({ g, input, form, personSelect });
     return row;
   }
@@ -403,7 +461,7 @@
       if (document.activeElement === gi.input) continue;
       gi.input.value = autoFor(gi.form, gi.g) || '';
       gi.input.classList.toggle('auto', !!gi.input.value);
-      if (gi.personSelect) gi.personSelect.value = String(gi.form.personFor[gi.g.id] ?? state.defaultPerson);
+      if (gi.personSelect) gi.personSelect.value = String(personIdx(gi.form, gi.g));
     }
     if (form) schedulePreview();
   }
@@ -614,6 +672,13 @@
   // ---------- reset, leaving ----------
   window.PRForms = {
     hasWork: () => state.vorgang.length > 0,
+    emptyCount: () => state.vorgang.reduce((n, f) => n + emptyGaps(f).length, 0),
+    async addByKeyword(kw) {
+      const it = state.library.find((i) => (i.path + i.name).toLowerCase().includes(kw.toLowerCase()));
+      if (!it) return false;
+      if (!state.vorgang.some((x) => x.baseName === it.name)) await addForm(it);
+      return true;
+    },
     shown() {
       syncData();
       renderFill();

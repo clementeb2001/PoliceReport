@@ -421,3 +421,43 @@ body.studio-shell.forms-active .workspace{grid-template-columns:minmax(0,1fr);al
   background: #e3efff;
   color: #14477d;
 }
+
+.gap-row details.map {
+  margin: 2px 0 4px;
+  font-size: 10.5px;
+  color: #5b7188;
+}
+.gap-row details.map summary {
+  cursor: pointer;
+}
+
+.delikt-panel {
+  grid-column: 1 / -1;
+}
+.check-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  columns: 2 280px;
+  gap: 18px;
+}
+.check-list li {
+  break-inside: avoid;
+  padding: 4px 0;
+  font-size: 13px;
+}
+.check-list .ok::before {
+  content: '✓ ';
+  color: #1d7a3a;
+  font-weight: 800;
+}
+.check-list .no::before {
+  content: '✗ ';
+  color: #b3261e;
+  font-weight: 800;
+}
+.check-list .opt::before {
+  content: '○ ';
+  color: #8a6d00;
+  font-weight: 800;
+}

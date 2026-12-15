@@ -579,6 +579,72 @@ test('extras: command palette, text size, person tokens, consistency checks', { 
   await ctx.close();
 });
 
+test('forms: a gap assignment is remembered; roles pick the matching person', { timeout: 60000 }, async () => {
+  const { ctx, page } = await openForms();
+  await page.setInputFiles('#f-file', asFile('Personalien.docx', await fixtures.dotsForm()));
+  await enterPerson(page);
+  await page.locator('.lib-item').first().click();
+  await page.waitForSelector('.gap-row');
+  assert.equal(await page.inputValue('#gap-g0'), 'Muster');
+  await page.locator('.gap-row').first().locator('summary').click();
+  await page.locator('.gap-row').first().locator('details select').selectOption('firstname');
+  assert.equal(await page.inputValue('#gap-g0'), 'Max');
+  await page.reload();
+  await nav(page, 'Personen');
+  await page.click('#add-person');
+  await page.locator('#people input').nth(0).fill('Max Muster');
+  await nav(page, 'Word-Formulare');
+  await page.setInputFiles('#f-file', asFile('Personalien.docx', await fixtures.dotsForm()));
+  await page.locator('.lib-item').first().click();
+  await page.waitForSelector('.gap-row');
+  assert.equal(await page.inputValue('#gap-g0'), 'Max');
+  await ctx.close();
+});
+
+test('vehicles and objects from text; duplicates merge; offence package and completeness; install', { timeout: 90000 }, async () => {
+  const { ctx, page, errors } = await open();
+  await nav(page, 'Fahrzeuge');
+  await page.fill('#q-vehicles', 'ZH 123456, schwarzer VW Golf');
+  await page.click('.quick-capture button >> nth=0');
+  assert.equal(await page.inputValue('#vehicles-list input >> nth=0'), 'ZH 123456');
+  await nav(page, 'Gegenstände');
+  await page.fill('#q-objects', '2x Parfum Dior, Wert CHF 120.50');
+  await page.locator('[data-view="objects"] .quick-capture button').click();
+  assert.match(await page.inputValue('[data-view="objects"] input >> nth=0'), /Parfum Dior/);
+  await nav(page, 'Personen');
+  for (const n of ['Max Muster', 'Muster Max']) {
+    await page.click('#add-person');
+    await page.locator('#people .person-item').last().locator('input').first().fill(n);
+  }
+  await nav(page, 'Bericht');
+  await page.click('#add-free');
+  await page.keyboard.press('Control+k');
+  await page.fill('#palette input', 'doppelte');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(200);
+  await nav(page, 'Personen');
+  assert.equal(await page.locator('#people .person-item').count(), 1);
+  await nav(page, 'Akte');
+  await page.selectOption('#d-select', 'Ladendiebstahl');
+  await page.click('#d-apply');
+  assert.match(await page.textContent('#d-status'), /Anlage\(n\) angelegt/);
+  assert.match(await page.textContent('#a-out'), /Einvernahme beschuldigte Person/);
+  await page.click('#d-check');
+  const summary = await page.textContent('#d-summary');
+  assert.match(summary, /von \d+ Pflichtpunkten erfüllt\./);
+  assert.match(await page.textContent('#d-list'), /Person mit Rolle «beschuldigte Person»/);
+  await page.evaluate(() => {
+    const e = new Event('beforeinstallprompt', { cancelable: true });
+    e.prompt = () => (window.__prompted = true);
+    e.userChoice = Promise.resolve({ outcome: 'accepted' });
+    window.dispatchEvent(e);
+  });
+  await page.click('button:has-text("App installieren")');
+  assert.equal(await page.evaluate(() => window.__prompted), true);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 // keep last: it stops the test server
 test('forms: the page works offline once cached', { timeout: 120000 }, async () => {
   const { ctx, page } = await openForms();
