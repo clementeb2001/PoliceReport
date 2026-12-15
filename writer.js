@@ -272,12 +272,12 @@
     const sel = ta.value.slice(ta.selectionStart, ta.selectionEnd) || ta.value;
     if (!title) return say('Bitte einen Titel für die Vorlage eingeben.');
     if (!sel.trim()) return say('Kein Text zum Speichern.');
-    const t = { id: crypto.randomUUID(), title, body: abstractText(sel).trim(), category: 'custom' };
+    const t = { id: crypto.randomUUID(), title, body: abstractText(sel).trim(), category: 'custom', session: true, reportDerived: true };
     if (!valid(t)) return say('Vorlage zu lang oder leer (Titel max. 100 Zeichen).');
     templates = [...templates, t];
-    save();
+    renderTemplates();
     $('w-tpl-title').value = '';
-    say('Vorlage «' + title + '» gespeichert. Namen und Daten sind durch Kürzel ersetzt (' + (/SUB\d|@[DTO]/.test(t.body) ? 'ja' : 'keine gefunden') + ').');
+    say(lang === 'de' ? 'Vorlage nur für diese Sitzung verfügbar.' : 'Modèle disponible uniquement pour cette session.');
   };
 
   window.PRWriter = {
@@ -293,6 +293,7 @@
       closePop();
       say('');
     },
+    refresh: load,
     abstractText,
     templateText
   };

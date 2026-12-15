@@ -681,7 +681,7 @@ test('writer: free text with SUB tokens, @ and / pickers, Tab fields, save as te
   assert.match(await page.textContent('#preview'), /Max Muster traf Anna Beispiel in Bern\./);
   // save a selection as a template: names turn into tokens
   await nav(page, 'Schreiben');
-  await page.fill('#w-text', 'Max Muster wurde in Bern angetroffen.');
+  await page.fill('#w-text', 'Max Muster wurde in Bern angetroffen. Fiktiver vertraulicher Vermerk.');
   await page.locator('#w-text').selectText();
   await page.fill('#w-tpl-title', 'Antreffen Test');
   await page.click('#w-save-tpl');
@@ -691,7 +691,15 @@ test('writer: free text with SUB tokens, @ and / pickers, Tab fields, save as te
       .map((k) => localStorage.getItem(k))
       .join('')
   );
-  assert.match(stored, /SUB1 wurde in @O angetroffen\./);
+  assert.doesNotMatch(stored, /Antreffen Test|Fiktiver vertraulicher Vermerk/);
+  await nav(page, 'Bericht');
+  assert.match(await page.textContent('#templates'), /Antreffen Test/);
+  await nav(page, 'Personen');
+  await page.locator('#people').getByRole('button', { name: 'Löschen', exact: true }).first().click();
+  await nav(page, 'Bericht');
+  assert.match(await page.textContent('#preview'), /Personenbezug entfernt/);
+  assert.doesNotMatch(await page.textContent('#preview'), /Anna Beispiel wurde/);
+  assert.equal(await page.isDisabled('#copy'), true);
   assert.doesNotMatch(stored, /Max Muster/);
   assert.deepEqual(errors, []);
   await ctx.close();

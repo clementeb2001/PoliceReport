@@ -263,6 +263,13 @@ function addSection(t, opts = {}) {
   renderSections();
   if (!opts.stay) window.studioOpenReport?.();
 }
+function remapReportPeople(previous, merged) {
+  const remap = (text) => PRChecks.remapPersonTokens(text, previous, people, merged);
+  for (const section of sections) {
+    section.body = remap(section.body);
+    for (const key of Object.keys(section.values)) section.values[key] = remap(section.values[key]);
+  }
+}
 function renderPeople() {
   const box = $('people');
   box.replaceChildren();
@@ -280,7 +287,9 @@ function renderPeople() {
       button(
         tr('Supprimer'),
         () => {
+          const previous = people;
           people = people.filter((x) => x !== p);
+          remapReportPeople(previous);
           for (const section of sections)
             for (const [fieldName, id] of Object.entries(section.persons))
               if (id === p.id) {
@@ -531,6 +540,7 @@ function renderPreview() {
     $('status').textContent = tr('Le rapport source a changé ; la révision doit être refaite.');
   }
   const finalText = reviewedText ?? rawReport;
+  if (window.PRChecks && rawReport.includes(PRChecks.removedPersonToken)) missing++;
   $('preview').textContent = finalText || tr('Votre texte apparaîtra ici.');
   $('checks').textContent = missing
     ? countText(missing, 'fehlendes Feld', 'fehlende Felder', 'champ manquant', 'champs manquants')
@@ -663,7 +673,7 @@ $('template-form').onsubmit = (e) => {
     title: $('title').value.trim(),
     body: $('body').value.trim(),
     category: $('template-category').value,
-    ...(editing?.session ? { session: true } : {})
+    ...(editing?.session ? { session: true, reportDerived: editing.reportDerived } : {})
   };
   if (!valid(t)) return;
   templates = editing ? templates.map((x) => (x === editing ? t : x)) : [...templates, t];
@@ -834,7 +844,7 @@ $('download-word').onclick = () => {
   $('status').textContent = tr('Téléchargement préparé.');
 };
 $('export').onclick = () =>
-  download('models-police-report-' + lang + '.json', JSON.stringify(templates, null, 2), 'application/json');
+  download('models-police-report-' + lang + '.json', JSON.stringify(templates.filter((t) => !t.reportDerived), null, 2), 'application/json');
 $('restore').onclick = () => {
   const defaults = [...(lang === 'de' ? deDefaults : frDefaults), ...PRFeatures.smart[lang]],
     missing = defaults.filter((d) => !templates.some((t) => t.id === d.id));

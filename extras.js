@@ -90,7 +90,10 @@
       for (const [k, id] of Object.entries(s.persons || {})) if (id === b.id) s.persons[k] = a.id;
       for (const ref of Object.values(s.entities || {})) if (ref && ref.kind === 'people' && ref.id === b.id) ref.id = a.id;
     }
+    const previous = [...people];
     people.splice(j, 1);
+    remapReportPeople(previous, { [b.id]: a.id });
+    window.PRWriter?.refresh?.();
     if (typeof renderPeople === 'function') renderPeople();
     renderSections();
     window.studioRefresh?.();

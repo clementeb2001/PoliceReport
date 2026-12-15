@@ -91,6 +91,17 @@
   }
   // "SUB1" / "@P1" -> full name, ".Name" family name, ".Vorname", ".geb", ".adr", ".tel";
   // "@D" date, "@T" time, "@O" place, "@AZ" file number, "@N" officer
+  const removedPersonToken = '⟦Personenbezug entfernt / Personne supprimée⟧';
+  function remapPersonTokens(text, previous, current, merged = {}) {
+    return text.replace(/(@P|\bSUB)(\d{1,2})(?:\.(Name|Vorname|geb|adr|tel|Anrede|er))?(?![\w])/gi,
+      (token, prefix, number, field) => {
+        const original = previous[Number(number) - 1];
+        if (!original) return token;
+        const id = Object.hasOwn(merged, original.id) ? merged[original.id] : original.id;
+        const index = current.findIndex((person) => person.id === id);
+        return index < 0 ? removedPersonToken : prefix + (index + 1) + (field ? '.' + field : '');
+      });
+  }
   function expandTokens(text, people, ctx) {
     ctx = ctx || {};
     return String(text)
@@ -160,7 +171,7 @@
     if (list.length === 1) return list[0].gender;
     return list.every((p) => p.gender === 'f') ? 'pf' : 'p';
   }
-  const api = { autoGrammar, personDuplicates, mergePersons, textChecks, timelineChecks, expandTokens, splitName };
+  const api = { remapPersonTokens, removedPersonToken, autoGrammar, personDuplicates, mergePersons, textChecks, timelineChecks, expandTokens, splitName };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PRChecks = api;
 })(typeof self !== 'undefined' ? self : globalThis);
