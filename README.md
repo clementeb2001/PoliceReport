@@ -77,3 +77,7 @@ File numbers follow `JDA <year>/<6 digits>-<n>`: `-1` is the Stammprotokoll, enc
 ### Schreiben (free writing, Alt + 6)
 
 Type the protocol yourself. `SUB1`, `SUB2` … are the persons in the order of the people workspace (`SUB1.Name`, `.Vorname`, `.geb`, `.adr`, `.tel`), `@D` date, `@T` time, `@O` place, `@AZ` file number, `@N` officer. `@` opens a list of these, `/` at the start of a line (or Ctrl+J) a list of templates that are inserted with the known data; `{{fields}}` that remain are reached with Tab / Shift+Tab. A selection can be saved as a template; names and data are turned back into tokens so no personal data is stored. The text is a normal report passage ("Stammprotokoll (Text)"), so preview, checks, proofreading and export work as before.
+
+### Gender and grammatical forms
+
+Persons have a "Geschlecht" field. Template variants (`[[form:…]]`) are chosen automatically from the persons a passage refers to (one man → masculine, one woman → feminine, several → plural, all women → feminine plural); if a gender is missing the passage still asks for the form. Form checkboxes "männlich/weiblich" and a "Geschlecht" gap follow the person too. Tokens `SUB1.Anrede` (Herr/Frau) and `SUB1.er` (er/sie) are available in free text.

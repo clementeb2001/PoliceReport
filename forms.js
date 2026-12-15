@@ -191,7 +191,11 @@
     return state.defaultPerson;
   }
   function autoFor(form, g) {
-    if (g.kind === 'check') return false;
+    if (g.kind === 'check') {
+      // checkboxes labelled männlich / weiblich follow the person's gender
+      const want = /^(männlich|homme|m)$/i.test(g.label.trim()) ? 'männlich' : /^(weiblich|femme|w|f)$/i.test(g.label.trim()) ? 'weiblich' : '';
+      return !!want && PRData.valueForKey('gender', state.data, personIdx(form, g)) === want;
+    }
     const idx = personIdx(form, g);
     const mapped = mapOf(form, g);
     let value;
@@ -236,6 +240,7 @@
       address: p.address || '',
       phone: p.contact || '',
       role: p.role || '',
+      gender: p.gender || '',
       profession: p.profession || '',
       idDocument: p.idDocument || ''
     }));
@@ -270,7 +275,8 @@
       birthplace: p.birthplace || '',
       nationality: p.nationality || '',
       profession: p.profession || '',
-      idDocument: p.idDocument || ''
+      idDocument: p.idDocument || '',
+      gender: p.gender || ''
     });
     if (typeof renderPeople === 'function') renderPeople();
     if (typeof renderSections === 'function') renderSections();
@@ -354,7 +360,7 @@
     br.append(brBox, document.createTextNode(' Auch [eckige Klammern] als Lücken'));
     bar.append(br);
     body.append(bar);
-    const auto = form.gaps.filter((g) => g.kind !== 'check' && autoFor(form, g)).length;
+    const auto = form.gaps.filter((g) => autoFor(form, g)).length;
     body.append(el('p', form.gaps.length + ' Lücken erkannt, ' + auto + ' automatisch gefüllt' + (emptyGaps(form).length ? ', ' + emptyGaps(form).length + ' noch leer' : '') + '.', 'muted'));
     if (!form.gaps.length) {
       body.append(
@@ -457,6 +463,7 @@
   function refresh() {
     const form = state.vorgang[state.active];
     for (const gi of gapInputs) {
+      if (gi.g.kind === 'check' && !(gi.g.id in gi.form.manual)) gi.input.checked = !!autoFor(gi.form, gi.g);
       if (gi.g.id in gi.form.manual || gi.g.kind === 'check') continue;
       if (document.activeElement === gi.input) continue;
       gi.input.value = autoFor(gi.form, gi.g) || '';

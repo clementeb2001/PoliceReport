@@ -8,6 +8,7 @@
       'fullname',
       /^(nach|familien)?name\s*(,|und|und\/|et|\/|&)\s*vorname$|^vorname\s*(,|und|et|\/|&)\s*(nach|familien)?name$|^nom\s*(,|et|\/)\s*prénom$|^name vorname$/
     ],
+    ['gender', /^(geschlecht|sexe|genre)$/],
     ['firstname', /^vorname|^prénom|^prenom/],
     ['lastname', /^(nach|familien)?name$|^nom( de famille)?$|^nachname|^familienname/],
     ['birthdate', /geburtsdatum|geboren am|^geb\.? ?am|date de naissance|né\(e\) le|^né le|^geburtstag$/],
@@ -37,7 +38,8 @@
     'address',
     'phone',
     'profession',
-    'idDocument'
+    'idDocument',
+    'gender'
   ]);
   const GENERAL_KEYS = ['date', 'time', 'place', 'unit', 'reportNo', 'officer1'];
 
@@ -68,6 +70,7 @@
       ]
         .filter(Boolean)
         .join(' ');
+    if (key === 'gender') return p.gender === 'f' ? 'weiblich' : p.gender === 'm' ? 'männlich' : '';
     return String(p[key] || '').trim();
   }
   // data = { general: {date, time, place, unit, reportNo, officer1}, people: [ {lastname, …} ] }
@@ -119,6 +122,11 @@
     }
     Object.assign(out, labelled);
     rest = lines.join(', ');
+    const gm = rest.match(/\b(Herr|männlich|homme|masculin|Frau|weiblich|femme|féminin)\b/i);
+    if (gm) {
+      out.gender = /^(herr|männlich|homme|masculin)$/i.test(gm[1]) ? 'm' : 'f';
+      rest = rest.replace(gm[0], ', ');
+    }
     const take = (re, fn) => {
       const m = rest.match(re);
       if (!m) return;
@@ -203,6 +211,7 @@
     phone: 'Telefon',
     profession: 'Beruf',
     idDocument: 'Ausweisdokument',
+    gender: 'Geschlecht',
     date: 'Datum',
     time: 'Uhrzeit',
     place: 'Ort',

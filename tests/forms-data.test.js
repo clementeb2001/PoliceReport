@@ -90,3 +90,10 @@ test('vehicles, objects and roles are recognised from text', () => {
   assert.equal(D.roleOf('Beschuldigter', ''), 'suspect');
   assert.equal(D.roleOf('Name', ''), '');
 });
+
+test('gender is recognised in captured text and as a form value', () => {
+  assert.equal(D.parsePerson('Frau Anna Beispiel, 01.02.1990').gender, 'f');
+  assert.equal(D.parsePerson('Herr Max Muster').gender, 'm');
+  assert.equal(D.valueForKey('gender', { people: [{ gender: 'f' }] }, 0), 'weiblich');
+  assert.equal(D.semanticKey('Geschlecht'), 'gender');
+});

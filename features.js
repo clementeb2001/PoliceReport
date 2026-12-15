@@ -5,9 +5,10 @@ window.PRFeatures = (() => {
   const options = (body) => [...new Set([...body.matchAll(option)].map((m) => m[1].trim()))];
   const hasVariant = (body) => [...body.matchAll(variants)].length > 0;
   function activeBody(s) {
+    const grammar = s.grammar || (typeof window !== 'undefined' && window.PRAutoGrammar ? window.PRAutoGrammar(s) : '');
     return s.body
       .replace(option, (_, label, content) => (s.options?.[label.trim()] ? content : ''))
-      .replace(variants, (_, m, f, p, pf) => ({ m, f, p, pf: pf || p })[s.grammar] || '{{@grammaticalForm}}')
+      .replace(variants, (_, m, f, p, pf) => ({ m, f, p, pf: pf || p })[grammar] || '{{@grammaticalForm}}')
       .replace(/[ \t]+\n/g, '\n')
       .trim();
   }

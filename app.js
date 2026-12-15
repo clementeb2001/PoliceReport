@@ -719,7 +719,7 @@ window.PRApp = {
       time: $('context-time').value,
       place: $('context-place').value
     },
-    people: people.map((p) => ({ id:p.id,name:p.name,role:p.role||'',birth:p.birth||'',address:p.address||'',contact:p.contact||'',birthplace:p.birthplace||'',nationality:p.nationality||'',profession:p.profession||'',idDocument:p.idDocument||'' })),
+    people: people.map((p) => ({ id:p.id,name:p.name,role:p.role||'',birth:p.birth||'',address:p.address||'',contact:p.contact||'',birthplace:p.birthplace||'',nationality:p.nationality||'',profession:p.profession||'',idDocument:p.idDocument||'',gender:p.gender||'' })),
     studio:window.studioGetData?.(),
     pro:window.proGetData?.(),
     review: reviewedText!==null?{text:reviewedText,source:reviewedSource}:null,
@@ -751,7 +751,7 @@ window.PRApp = {
       lang = d.lang;
       loadTemplates();
     }
-    people = d.people.map((p) => ({id:p.id,name:p.name,role:str(p.role)?p.role:'',birth:str(p.birth)?p.birth:'',address:str(p.address)?p.address:'',contact:str(p.contact)?p.contact:'',birthplace:str(p.birthplace)?p.birthplace:'',nationality:str(p.nationality)?p.nationality:'',profession:str(p.profession)?p.profession:'',idDocument:str(p.idDocument)?p.idDocument:''}));
+    people = d.people.map((p) => ({id:p.id,name:p.name,role:str(p.role)?p.role:'',birth:str(p.birth)?p.birth:'',address:str(p.address)?p.address:'',contact:str(p.contact)?p.contact:'',birthplace:str(p.birthplace)?p.birthplace:'',nationality:str(p.nationality)?p.nationality:'',profession:str(p.profession)?p.profession:'',idDocument:str(p.idDocument)?p.idDocument:'',gender:['m','f'].includes(p.gender)?p.gender:''}));
     sections = d.sections.map((s) => ({
       id: str(s.id) ? s.id : uid(),
       title: s.title,

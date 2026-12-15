@@ -94,13 +94,21 @@
   function expandTokens(text, people, ctx) {
     ctx = ctx || {};
     return String(text)
-      .replace(/(?:@P|\bSUB)(\d{1,2})(?:\.(Name|Vorname|geb|adr|tel))?(?![\w])/gi, (m, n, part) => {
+      .replace(/(?:@P|\bSUB)(\d{1,2})(?:\.(Name|Vorname|geb|adr|tel|Anrede|er))?(?![\w])/gi, (m, n, part) => {
         const p = people[Number(n) - 1];
         if (!p) return m;
         const s = splitName(p.name);
         const v = !part
           ? p.name
-          : { name: s.lastname, vorname: s.firstname, geb: p.birth, adr: p.address, tel: p.contact }[part.toLowerCase()];
+          : {
+              name: s.lastname,
+              vorname: s.firstname,
+              geb: p.birth,
+              adr: p.address,
+              tel: p.contact,
+              anrede: p.gender === 'f' ? 'Frau' : p.gender === 'm' ? 'Herr' : '',
+              er: p.gender === 'f' ? 'sie' : p.gender === 'm' ? 'er' : ''
+            }[part.toLowerCase()];
         return v || m;
       })
       .replace(/@(AZ|D|T|O|N)(?![\w])/g, (m, k) => ctx[{ AZ: 'az', D: 'date', T: 'time', O: 'place', N: 'officer' }[k]] || m);
@@ -145,7 +153,14 @@
     for (const k of Object.keys(b)) if (k !== 'id' && !String(m[k] || '').trim() && b[k]) m[k] = b[k];
     return m;
   }
-  const api = { personDuplicates, mergePersons, textChecks, timelineChecks, expandTokens, splitName };
+  // grammatical form from the genders of the persons a passage refers to: m, f, p (plural), pf (plural, all female)
+  function autoGrammar(persons) {
+    const list = persons.filter(Boolean);
+    if (!list.length || list.some((p) => !['m', 'f'].includes(p.gender))) return '';
+    if (list.length === 1) return list[0].gender;
+    return list.every((p) => p.gender === 'f') ? 'pf' : 'p';
+  }
+  const api = { autoGrammar, personDuplicates, mergePersons, textChecks, timelineChecks, expandTokens, splitName };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PRChecks = api;
 })(typeof self !== 'undefined' ? self : globalThis);

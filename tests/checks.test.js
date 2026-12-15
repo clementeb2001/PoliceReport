@@ -58,3 +58,18 @@ test('SUB tokens and data tokens expand', () => {
   );
   assert.match(C.textChecks('Offen {{Ort}} und SUB4', 'de').join('\n'), /Kürzel ohne Person: SUB4[\s\S]*Offene Platzhalter/);
 });
+
+test('grammatical form follows the genders; Anrede and er/sie tokens', () => {
+  const m = { gender: 'm' },
+    f = { gender: 'f' };
+  assert.equal(C.autoGrammar([m]), 'm');
+  assert.equal(C.autoGrammar([f]), 'f');
+  assert.equal(C.autoGrammar([f, f]), 'pf');
+  assert.equal(C.autoGrammar([m, f]), 'p');
+  assert.equal(C.autoGrammar([m, { name: 'x' }]), '');
+  assert.equal(C.autoGrammar([]), '');
+  assert.equal(
+    C.expandTokens('SUB1.Anrede SUB1.Name: SUB1.er', [{ name: 'Anna Beispiel', gender: 'f' }]),
+    'Frau Beispiel: sie'
+  );
+});
