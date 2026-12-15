@@ -599,3 +599,7 @@ body.dark-theme .akte-out {
 .template-head:has(.tpl-menu[open]) { flex-wrap: wrap; }
 .library-manage { margin-top: 8px; }
 .library-manage summary { cursor: pointer; font-weight: 650; font-size: 12px; }
+
+#update-bar { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 50; background: #12365f; color: #fff; padding: 10px 14px; border-radius: 10px; box-shadow: 0 8px 24px #0004; font-size: 13px; display: flex; gap: 10px; align-items: center; }
+#update-bar button { background: #fff; color: #12365f; border: 0; border-radius: 7px; padding: 6px 10px; font-weight: 700; }
+@media print { #update-bar { display: none !important; } }

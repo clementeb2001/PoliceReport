@@ -750,6 +750,20 @@ test('gender: the grammatical form is chosen from the linked person', { timeout:
   await ctx.close();
 });
 
+test('writer: vehicles and objects can be inserted with @', async () => {
+  const { ctx, page, errors } = await open();
+  await nav(page, 'Fahrzeuge');
+  await page.fill('#q-vehicles', 'ZH 123456, schwarzer VW Golf');
+  await page.click('.quick-capture button >> nth=0');
+  await nav(page, 'Schreiben');
+  await page.click('#w-text');
+  await page.keyboard.type('Das Fahrzeug @ZH');
+  await page.keyboard.press('Enter');
+  assert.match(await page.inputValue('#w-text'), /ZH 123456/);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 // keep last: it stops the test server
 test('forms: the page works offline once cached', { timeout: 120000 }, async () => {
   const { ctx, page } = await openForms();

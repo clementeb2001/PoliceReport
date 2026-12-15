@@ -67,6 +67,22 @@
   };
 
   // ---------- token list ----------
+  // vehicles and objects recorded in their own workspaces, as insertable text
+  const recordItems = () => {
+    const rec = window.studioGetData?.().records || {};
+    const out = [];
+    (rec.vehicles || []).forEach((v, i) => {
+      const model = [v.make, v.color].filter(Boolean).join(', ');
+      const full = [model, v.plate && '(' + v.plate + ')'].filter(Boolean).join(' ');
+      if (full) out.push({ label: 'FZG' + (i + 1) + ' · ' + full, text: full });
+      if (v.plate) out.push({ label: 'FZG' + (i + 1) + ' · Kennzeichen · ' + v.plate, text: v.plate });
+    });
+    (rec.objects || []).forEach((o, i) => {
+      const full = [o.name, o.description && '(' + o.description + ')'].filter(Boolean).join(' ');
+      if (full) out.push({ label: 'GEG' + (i + 1) + ' · ' + full, text: full });
+    });
+    return out;
+  };
   function renderTokens() {
     const box = $('w-tokens');
     box.replaceChildren();
@@ -92,6 +108,7 @@
       ['Amtierende(r)', '@N']
     ])
       add(l + ' · ' + t, PRChecks.expandTokens(t, people, ctx()));
+    for (const item of recordItems()) add(item.label, item.text);
     if (!people.length) {
       const p = document.createElement('p');
       p.className = 'muted';
@@ -221,7 +238,7 @@
     });
     for (const [l, t] of [['Datum', '@D'], ['Uhrzeit', '@T'], ['Ort', '@O'], ['Aktenzeichen', '@AZ'], ['Amtierende(r)', '@N']])
       items.push({ label: t + ' · ' + l, text: PRChecks.expandTokens(t, people, ctx()) });
-    return items;
+    return items.concat(recordItems());
   };
   const templateItems = () =>
     templates.map((t) => ({ label: t.title, text: templateText(t), field: true }));

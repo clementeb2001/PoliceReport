@@ -273,5 +273,22 @@
     const close = document.getElementById('warning-close');
     if (close) close.onclick = () => close.closest('.warning').remove();
   }
+  // A newer release was installed in the background: offer a reload (data is in memory only,
+  // so never reload automatically).
+  if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (document.getElementById('update-bar')) return;
+      const bar = document.createElement('div');
+      bar.id = 'update-bar';
+      bar.setAttribute('role', 'status');
+      bar.append('Neue Version bereit. Speichere zuerst, was du brauchst. ');
+      const go = document.createElement('button');
+      go.type = 'button';
+      go.textContent = 'Jetzt neu laden';
+      go.onclick = () => location.reload();
+      bar.append(go);
+      document.body.append(bar);
+    });
+  }
   window.PRExtras = { commands };
 })();
