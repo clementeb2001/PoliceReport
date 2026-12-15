@@ -10,15 +10,15 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'none'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'; media-src 'none'; font-src 'self'"
     />
-    <link rel="icon" type="image/svg+xml" href="icon.svg?v=8" />
+    <link rel="icon" type="image/svg+xml" href="icon.svg?v=9" />
     <link rel="manifest" href="manifest.webmanifest" />
-    <link rel="stylesheet" href="style.css?v=8" />
+    <link rel="stylesheet" href="style.css?v=9" />
     <title>PoliceReport Studio · Assistant de rédaction</title>
   </head>
   <body spellcheck="false" autocorrect="off" autocapitalize="off" translate="no">
     <header class="topbar">
       <div class="brand">
-        <span class="mark"><img src="icon.svg?v=8" alt="" /></span>
+        <span class="mark"><img src="icon.svg?v=9" alt="" /></span>
         <div>
           <h1>PoliceReport <span class="studio-word">Studio</span><span class="version"> 3.1</span></h1>
           <p>Assistant de rédaction · Version 3.1</p>
@@ -27,13 +27,15 @@
       <div class="header-tools">
         <span id="offline" class="badge">Mode local</span
         ><button class="secondary privacy-button" id="open-privacy">Confidentialité</button
+        ><label class="draft-toggle" title="Brouillon local chiffré, 24 h max."
+          ><input type="checkbox" id="draft-toggle" />Enregistrer le brouillon</label
         ><button class="secondary" id="reset">Nouveau rapport</button>
       </div>
     </header>
-    <div class="workspace-intro">
+    <div class="workspace-intro" role="region" aria-labelledby="intro-title">
       <div>
         <div class="eyebrow">ESPACE DE TRAVAIL</div>
-        <h2>Créer un rapport</h2>
+        <h2 id="intro-title">Créer un rapport</h2>
         <p>De la saisie des faits au texte final, en un seul endroit.</p>
       </div>
       <aside class="warning">
@@ -169,12 +171,12 @@
         <p id="status" class="status" role="status"></p>
       </section>
     </main>
-    <dialog id="editor">
+    <dialog id="editor" aria-labelledby="editor-title">
       <form id="template-form" autocomplete="off">
         <div class="dialog-head">
           <div>
             <div class="eyebrow">BIBLIOTHÈQUE</div>
-            <h2>Modifier le modèle</h2>
+            <h2 id="editor-title">Modifier le modèle</h2>
           </div>
           <button type="button" class="secondary" id="cancel" aria-label="Annuler">×</button>
         </div>
@@ -217,11 +219,11 @@
         <div class="actions"><button type="submit">Enregistrer</button></div>
       </form>
     </dialog>
-    <dialog id="preset-dialog" class="wide-dialog">
+    <dialog id="preset-dialog" aria-labelledby="preset-dialog-title" class="wide-dialog">
       <div class="dialog-head">
         <div>
           <div class="eyebrow">BIBLIOTHÈQUE</div>
-          <h2>Modèles de rapport</h2>
+          <h2 id="preset-dialog-title">Modèles de rapport</h2>
         </div>
         <button type="button" class="secondary" id="close-presets">×</button>
       </div>
@@ -233,11 +235,11 @@
       <div id="preset-details"></div>
       <div class="actions"><button id="insert-preset">Ajouter les passages sélectionnés</button></div>
     </dialog>
-    <dialog id="proof-dialog" class="proof-dialog">
+    <dialog id="proof-dialog" aria-labelledby="proof-dialog-title" class="proof-dialog">
       <div class="dialog-head">
         <div>
           <div class="eyebrow">CORRECTION LOCALE</div>
-          <h2>Orthographe, grammaire et style</h2>
+          <h2 id="proof-dialog-title">Orthographe, grammaire et style</h2>
         </div>
         <button class="secondary" id="close-proof" type="button">×</button>
       </div>
@@ -278,11 +280,11 @@
         ><button id="accept-proof">Utiliser le texte révisé</button>
       </div>
     </dialog>
-    <dialog id="privacy-dialog">
+    <dialog id="privacy-dialog" aria-labelledby="privacy-dialog-title">
       <div class="dialog-head">
         <div>
           <div class="eyebrow">CONFIDENTIALITÉ</div>
-          <h2>Traitement local</h2>
+          <h2 id="privacy-dialog-title">Traitement local</h2>
         </div>
         <button class="secondary" id="close-privacy" type="button">×</button>
       </div>
@@ -303,6 +305,11 @@
         Copier et exporter transmet le texte uniquement au presse-papiers ou au fichier local. Les fonctions
         du système, extensions et synchronisations du navigateur échappent au contrôle de l’application.
       </p>
+      <p>
+        Option : le brouillon, activé explicitement, est enregistré chiffré dans ce navigateur pendant 24
+        heures au plus ; il est supprimé en désactivant l’option ou avec « Nouveau rapport ». Ce chiffrement
+        ne protège pas contre une personne qui utilise ce profil de navigateur.
+      </p>
       <div class="actions"><button class="secondary" id="close-privacy-bottom">Fermer</button></div>
     </dialog>
     <footer>
@@ -310,8 +317,11 @@
       mémoire pendant la session. Seuls les modèles personnalisés sont enregistrés localement.
     </footer>
     <script src="version.js"></script>
-    <script src="features.js?v=8" defer></script>
-    <script src="app.js?v=8" defer></script>
-    <script src="proof-ui.js?v=8" defer></script>
+    <script src="features.js?v=9" defer></script>
+    <script src="data.js?v=9" defer></script>
+    <script src="export.js?v=9" defer></script>
+    <script src="app.js?v=9" defer></script>
+    <script src="draft.js?v=9" defer></script>
+    <script src="proof-ui.js?v=9" defer></script>
   </body>
 </html>

@@ -2,7 +2,7 @@
   color-scheme: light;
   --navy: #0c1728;
   --ink: #15283c;
-  --muted: #61758c;
+  --muted: #4b5f75;
   --border: #dbe4ee;
   --accent: #216ac3;
   --blue: #eaf2ff;
@@ -136,7 +136,7 @@ p {
   font-size: 10px;
   letter-spacing: 0.15em;
   font-weight: 800;
-  color: #637d99;
+  color: #4a627c;
 }
 .workspace-intro h2 {
   font-size: 28px;
@@ -360,7 +360,7 @@ input[hidden] {
 }
 .muted {
   font-size: 11px;
-  color: #647d96;
+  color: #4d647c;
 }
 .library {
   position: sticky;
@@ -521,7 +521,7 @@ input[hidden] {
   background: #f5f9fe;
   border-radius: 11px;
   padding: 20px;
-  color: #647c96;
+  color: #4d647c;
   text-align: center;
   font-size: 12px;
   margin: 8px 0;
@@ -596,7 +596,7 @@ footer {
   padding: 10px 20px 22px;
   text-align: center;
   font-size: 11px;
-  color: #70869c;
+  color: #4f647a;
 }
 .privacy-dot {
   display: inline-block;
@@ -817,7 +817,7 @@ dialog h2 {
   font-size: 10px;
   text-align: center;
   margin: 0 0 2px;
-  color: #708499;
+  color: #52667c;
 }
 .proof-dialog {
   width: min(1000px, 96vw);
@@ -1095,4 +1095,24 @@ dialog h2 {
     font-size: 10px !important;
     padding: 5px 7px !important;
   }
+}
+
+.draft-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 650;
+  color: #c7d6e8;
+  cursor: pointer;
+  margin: 0 4px;
+}
+.draft-toggle input {
+  width: auto;
+  margin: 0;
+  display: inline-block;
+}
+:focus-visible {
+  outline: 3px solid #2f7fd8;
+  outline-offset: 2px;
 }

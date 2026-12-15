@@ -12,6 +12,11 @@ Demonstration only: fictional data exclusively. No professional validation or ap
 
 ## Development
 
-`version.js` is the single source of truth for the release (cache name, asset list). Bump `v` there once per release. Unit tests for `features.js`: `node --test tests/features.test.js`.
+- `version.js` is the single source of truth for the release (cache name, asset list). Bump `v` there once per release.
+- Source layout: `data.js` (default templates, translations), `features.js` (smart templates, audit rules), `export.js` (download, RTF), `draft.js` (optional encrypted local draft, off by default), `app.js` (UI), `proof-*.js` (local language check).
+- Tests: `npm install`, then `npm test` (unit tests plus browser tests with Playwright and axe accessibility checks). With a pre-installed Chromium: `CHROMIUM_PATH=/path/to/chromium npm test`. CI runs the same on every pull request.
+- Code style: `npx prettier --write .` (config in `.prettierrc.json`).
 
-Code style: `npx prettier --write .` (config in `.prettierrc.json`).
+## Optional local draft
+
+Off by default. When switched on (checkbox in the header), the report in progress is stored encrypted (AES-GCM, non-extractable key in IndexedDB) in this browser for at most 24 hours and restored on the next visit. Switching it off or using "New report" deletes it. This protects against casual reading of the stored data, not against someone using the same browser profile.
