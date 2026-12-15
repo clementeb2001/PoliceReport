@@ -262,5 +262,13 @@
       input.focus();
     }
   });
+  // Show the real release instead of the hard-coded design version labels.
+  const rel = window.PR_RELEASE && window.PR_RELEASE.v;
+  if (rel) {
+    const ver = document.querySelector('h1 .version');
+    if (ver) ver.textContent = ' v' + rel;
+    const sub = document.querySelector('.studio-bar header p, header p');
+    if (sub) sub.textContent = sub.textContent.replace(/Version\s*[\d.]+/, 'Version ' + rel);
+  }
   window.PRExtras = { commands };
 })();
