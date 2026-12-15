@@ -399,4 +399,5 @@
   for (const t of TYPES) sel.append(new Option(t, t));
   $('a-year').value = state.year;
   render();
+  $('a-year').dispatchEvent(new Event('input')); // let the overview show the default year
 })();

@@ -467,7 +467,7 @@ test('Studio 5: encrypted vault, attachment, DOCX and offline navigation', { tim
   await new Promise(resolve => { server.close(resolve); server.closeAllConnections(); });
   try {
   await page.reload();
-  await page.getByLabel('Vorgangstitel', { exact: true }).fill('FIKTIVER VORGANG');
+  await page.evaluate(() => window.studioSetData({ meta: { title: 'FIKTIVER VORGANG' } }));
   await openReport(page);
   await page.click('#add-free');
   await page.getByLabel('Freitext', { exact: true }).fill('Fiktiver Bericht.');
@@ -817,6 +817,26 @@ test('template field rules: nothing automatic by default; auto and must per fiel
   // persisted
   const stored = await page.evaluate(() => localStorage.getItem('policereport.templates.de.v1'));
   assert.match(stored, /"rules"/);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('overview holds Aktenzeichen, date, time, place; syncs with the Akte workspace', async () => {
+  const { ctx, page, errors } = await open();
+  assert.equal(await page.locator('#case-meta, #case-metrics').count(), 0);
+  await page.fill('#o-year', '2026');
+  await page.fill('#o-number', '654321');
+  assert.match(await page.textContent('#o-az'), /JDA 2026\/654321-1/);
+  await nav(page, 'Akte');
+  assert.equal(await page.inputValue('#a-number'), '654321');
+  await page.fill('#a-number', '111222');
+  await nav(page, 'Übersicht');
+  assert.equal(await page.inputValue('#o-number'), '111222');
+  await page.fill('#context-date', '01.02.2026');
+  await page.fill('#context-time', '14:30');
+  await page.fill('#context-place', 'Bern');
+  await page.click('#open-report');
+  assert.ok(await page.isVisible('#report-back'));
   assert.deepEqual(errors, []);
   await ctx.close();
 });
