@@ -694,11 +694,14 @@ test('writer: free text with SUB tokens, @ and / pickers, Tab fields, save as te
   assert.doesNotMatch(stored, /Antreffen Test|Fiktiver vertraulicher Vermerk/);
   await nav(page, 'Bericht');
   assert.match(await page.textContent('#templates'), /Antreffen Test/);
+  await nav(page, 'Schreiben');
+  await page.fill('#w-text', 'SUB1 wurde angetroffen. SUB2 war dabei.');
   await nav(page, 'Personen');
   await page.locator('#people').getByRole('button', { name: 'Löschen', exact: true }).first().click();
   await nav(page, 'Bericht');
   assert.match(await page.textContent('#preview'), /Personenbezug entfernt/);
   assert.doesNotMatch(await page.textContent('#preview'), /Anna Beispiel wurde/);
+  assert.match(await page.textContent('#preview'), /Anna Beispiel war dabei/);
   assert.equal(await page.isDisabled('#copy'), true);
   assert.doesNotMatch(stored, /Max Muster/);
   assert.deepEqual(errors, []);
