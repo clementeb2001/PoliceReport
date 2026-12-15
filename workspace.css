@@ -6,11 +6,11 @@ body.workspace-next {
   --ink: #20283e;
   --muted: #546079;
   --border: #d7ddea;
-  --accent: #5139ba;
-  --accent-hover: #422ba5;
-  --accent-soft: #eeebfc;
+  --accent: #185da8;
+  --accent-hover: #134b89;
+  --accent-soft: #e7f1fc;
   --rail: #15192d;
-  --rail-active: #323052;
+  --rail-active: #243e5c;
   --radius: 12px;
 }
 body.workspace-next.dark-theme {
@@ -20,11 +20,11 @@ body.workspace-next.dark-theme {
   --ink: #f0f1fc;
   --muted: #c1c8e4;
   --border: #414b6d;
-  --accent: #9c89ff;
-  --accent-hover: #ac9cff;
-  --accent-soft: #332c58;
+  --accent: #8bc2ff;
+  --accent-hover: #a6d1ff;
+  --accent-soft: #243f5c;
   --rail: #121628;
-  --rail-active: #36315a;
+  --rail-active: #284666;
 }
 .workspace-next .topbar,
 .workspace-next.dark-theme .topbar {
@@ -83,7 +83,7 @@ body.workspace-next.dark-theme {
 .workspace-next .studio-bar .nav-button.selected {
   color: #fff; background: var(--rail-active); box-shadow: none; border-color: #60577e;
 }
-.workspace-next .studio-bar .nav-button.selected::before { color: #c4b8ff; }
+.workspace-next .studio-bar .nav-button.selected::before { color: #a9d2fa; }
 .workspace-next .studio-tools button { background: transparent; border-color: #4a506a; border-radius: 8px; }
 .workspace-next .sidebar-heading { color: #c7cbea; }
 .workspace-next .sidebar-bottom { color: #c7cbea; }
@@ -121,7 +121,7 @@ body.workspace-next.dark-theme {
 .workspace-next textarea,
 .workspace-next select { border-radius: 8px; }
 .workspace-next button:not(.secondary):not(.nav-button):not(.filter):not(.metric):not(.danger):not(.favorite-button):not(.writer-template):not(.tab):not(.lib-item):not(.preset-button) {
-  background: #5139ba; color: #fff; border-color: #5139ba;
+  background: #185da8; color: #fff; border-color: #185da8;
 }
 .workspace-next button:focus-visible, .workspace-next summary:focus-visible,
 .workspace-next input:focus-visible, .workspace-next textarea:focus-visible, .workspace-next select:focus-visible {
@@ -197,3 +197,15 @@ body.workspace-next.dark-theme {
   .workspace-next[data-workspace-view="overview"].has-report.focus-layout .workspace .preview { grid-column: 1; }
   .workspace-next[data-workspace-view="overview"].has-report .preview .paper { min-height: 100px; }
 }
+
+.writer-template-item {
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+.writer-template-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.writer-template-actions button { padding: 4px 8px; }

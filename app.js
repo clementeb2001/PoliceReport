@@ -344,20 +344,7 @@ function renderTemplates() {
     acts.append(
       button(tr('+ Ajouter'), () => addSection(t), ''),
       button(tr('Modifier'), () => openEditor(t)),
-      button(
-        tr('Supprimer'),
-        () => {
-          if (confirm(tr('Supprimer ce modèle ?'))) {
-            templates = templates.filter((x) => x !== t);
-            favourites.delete(t.id);
-            try {
-              localStorage.setItem(favKey(lang), JSON.stringify([...favourites]));
-            } catch {}
-            save();
-          }
-        },
-        'danger'
-      )
+      button(tr('Supprimer'), () => deleteTemplate(t), 'danger')
     );
     c.append(h, cat, acts);
     box.append(c);
@@ -660,6 +647,17 @@ $('insert-preset').onclick = () => {
     'passages ajoutés.'
   );
 };
+function deleteTemplate(template) {
+  if (!confirm(tr('Supprimer ce modèle ?'))) return false;
+  templates = templates.filter((item) => item !== template);
+  favourites.delete(template.id);
+  try {
+    localStorage.setItem(favKey(lang), JSON.stringify([...favourites].filter((id) =>
+      !templates.some((item) => item.id === id && item.session))));
+  } catch {}
+  save();
+  return true;
+}
 function openEditor(t) {
   editing = t || null;
   $('title').value = t?.title || '';

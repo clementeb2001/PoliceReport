@@ -659,10 +659,10 @@ test('writer: free text with SUB tokens, @ and / pickers, Tab fields, save as te
   await page.keyboard.type('SUB1 traf SUB2 in @O. ');
   assert.equal(await page.textContent('#w-preview'), 'Max Muster traf Anna Beispiel in Bern. ');
   // "@" opens the token list, Enter inserts the highlighted entry
-  await page.keyboard.type('@');
+  await page.keyboard.type('@sub');
   await page.waitForSelector('#w-pop:not([hidden])');
   await page.keyboard.press('Enter');
-  assert.match(await page.inputValue('#w-text'), /in @O\. SUB1$/);
+  assert.match(await page.inputValue('#w-text'), /in @O\. Max Muster$/);
   // templates: Ctrl+J, filter, Enter; known data is filled in, other fields stay as {{…}}
   await page.keyboard.type(' ');
   await page.keyboard.press('Control+j');
@@ -682,6 +682,18 @@ test('writer: free text with SUB tokens, @ and / pickers, Tab fields, save as te
   await page.locator('#w-template-list button').first().click();
   assert.match(await page.inputValue('#w-text'), /SUB2/);
   assert.match(await page.textContent('#w-preview'), /Anna Beispiel/);
+  // A personal template can be created, edited and deleted from the writing workspace.
+  await page.click('#w-new-template');
+  await page.fill('#title', 'Eigener Testbaustein');
+  await page.fill('#body', 'Fiktiver Platzhalter {{Ort}}.');
+  await page.click('#template-form button[type=submit]');
+  await page.fill('#w-template-search', 'Eigener Testbaustein');
+  await page.getByRole('button', { name: 'Bearbeiten · Eigener Testbaustein' }).click();
+  await page.fill('#title', 'Geänderter Testbaustein');
+  await page.click('#template-form button[type=submit]');
+  await page.fill('#w-template-search', 'Geänderter Testbaustein');
+  await page.getByRole('button', { name: 'Löschen · Geänderter Testbaustein' }).click();
+  assert.match(await page.textContent('#w-template-list'), /Keine passenden Vorlagen/);
   // the text is a normal report passage
   await nav(page, 'Bericht');
   assert.match(await page.textContent('#preview'), /Max Muster traf Anna Beispiel in Bern\./);

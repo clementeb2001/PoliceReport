@@ -81,7 +81,9 @@
       };
       box.append(b);
     };
-    people.forEach((p, i) => add('SUB' + (i + 1) + ' · ' + (p.name || 'ohne Namen'), 'SUB' + (i + 1)));
+    people.forEach((person, i) => {
+      if (person.name.trim()) add('SUB' + (i + 1) + ' · ' + person.name, person.name);
+    });
     for (const [l, t] of [
       ['Datum', '@D'],
       ['Uhrzeit', '@T'],
@@ -168,13 +170,36 @@
         insert(templateText(template), ta.selectionStart, ta.selectionEnd, true);
         say(T('Vorlage eingefügt: ', 'Modèle inséré : ') + template.title);
       };
-      list.append(row);
+      const item = document.createElement('article');
+      item.className = 'writer-template-item';
+      const actions = document.createElement('div');
+      actions.className = 'writer-template-actions';
+      const edit = document.createElement('button');
+      edit.type = 'button';
+      edit.className = 'secondary small';
+      edit.textContent = T('Bearbeiten', 'Modifier');
+      edit.setAttribute('aria-label', edit.textContent + ' · ' + template.title);
+      edit.onclick = () => openEditor(template);
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'danger small';
+      remove.textContent = T('Löschen', 'Supprimer');
+      remove.setAttribute('aria-label', remove.textContent + ' · ' + template.title);
+      remove.onclick = () => {
+        if (deleteTemplate(template)) {
+          renderTemplateList();
+          templateSearch.focus();
+        }
+      };
+      actions.append(edit, remove);
+      item.append(row, actions);
+      list.append(item);
     }
     if (!matches.length) list.append(T('Keine passenden Vorlagen.', 'Aucun modèle correspondant.'));
   }
   templateSearch.addEventListener('input', renderTemplateList);
   $('editor').addEventListener('close', renderTemplateList);
-  $('w-new-template').onclick = () => $('new-template').click();
+  $('w-new-template').onclick = () => openEditor(null);
   $('w-finish').onclick = () => window.studioOpenReport?.();
 
   // ---------- suggestion popup ----------
@@ -183,9 +208,12 @@
     const items = [];
     people.forEach((p, i) => {
       const n = 'SUB' + (i + 1);
-      items.push({ label: n + ' · ' + (p.name || 'ohne Namen'), text: n });
-      for (const [part, l] of [['Name', 'Nachname'], ['Vorname', 'Vorname'], ['geb', 'Geburtsdatum'], ['adr', 'Adresse'], ['tel', 'Telefon']])
-        items.push({ label: n + '.' + part + ' · ' + l, text: n + '.' + part });
+      if (p.name.trim()) items.push({ label: n + ' · ' + p.name, text: p.name });
+      for (const [part, label] of [['Name', 'Nachname'], ['Vorname', 'Vorname'], ['geb', 'Geburtsdatum'], ['adr', 'Adresse'], ['tel', 'Telefon']]) {
+        const token = n + '.' + part;
+        const value = PRChecks.expandTokens(token, people);
+        if (value !== token) items.push({ label: token + ' · ' + label + ' · ' + value, text: value });
+      }
     });
     for (const [l, t] of [['Datum', '@D'], ['Uhrzeit', '@T'], ['Ort', '@O'], ['Aktenzeichen', '@AZ'], ['Amtierende(r)', '@N']])
       items.push({ label: t + ' · ' + l, text: t });
