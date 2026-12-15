@@ -8,7 +8,7 @@ window.PRFeatures=(()=>{
  const smart={
   de:[
    {id:'smart-de-identity',title:'Identitätsüberprüfung · mit optionalen Angaben',category:'identity',body:'Am {{Datum}} um {{Uhrzeit}} wurde in {{Ort}} die Identität von {{Person}} überprüft. Identitätsnachweis: {{Dokument}}. Ergebnis: {{Ergebnis}}.[[?Weitere Feststellungen]] Weitere Feststellungen: {{Feststellungen}}.[[/]][[?Dokument übergeben]] Übergebenes Dokument: {{Übergebenes Dokument}}.[[/]]'},
-   {id:'smart-de-notice',title:'Mitteilung · grammatische Form',category:'communication',body:'[[form:Die betroffene Person (männlich)|Die betroffene Person (weiblich)|Die betroffenen Personen]] {{Person}} [[form:erhielt|erhielt|erhielten]] am {{Datum}} um {{Uhrzeit}} folgende Mitteilung: {{Mitteilung}}.[[?Reaktion dokumentieren]] Reaktion: {{Reaktion}}.[[/]]'},
+   {id:'smart-de-notice',title:'Mitteilung · grammatische Form',category:'communication',body:'[[form:Der Betroffene|Die Betroffene|Die Betroffenen]] {{Person}} [[form:erhielt|erhielt|erhielten]] am {{Datum}} um {{Uhrzeit}} folgende Mitteilung: {{Mitteilung}}.[[?Reaktion dokumentieren]] Reaktion: {{Reaktion}}.[[/]]'},
    {id:'smart-de-statement',title:'Angaben der betroffenen Person(en)',category:'communication',body:'[[form:Der Betroffene|Die Betroffene|Die Betroffenen]] {{Person}} [[form:gab|gab|gaben]] am {{Datum}} um {{Uhrzeit}} folgende Angaben zu Protokoll: {{Aussage}}.[[?Ergänzung aufgenommen]] Ergänzung: {{Ergänzung}}.[[/]]'}
   ],
   fr:[

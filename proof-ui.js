@@ -3,8 +3,7 @@
  const $=id=>document.getElementById(id);
  const t=(de,fr)=>document.documentElement.lang==='de'?de:fr;
  let worker=null,sequence=0,checkedText='',ignored=new Set(),checking=false,lastResult=null;
- const assetNames=['./lt_wasm_bg.wasm','./de.pack.gz','./fr.pack.gz'];
- async function ready(){try{return (await Promise.all(assetNames.map(x=>caches.match(new URL(x,location.href))))).every(x=>x?.ok)}catch{return false}}
+ async function ready(){return await window.policeReportReleaseReady?.()===true}
  window.updateProofReady=async()=>{const ok=await ready();$('proof-ready').textContent=ok?t('Sprachpakete DE/FR lokal verfügbar','Ressources DE/FR disponibles localement'):t('Sprachpakete werden einmalig lokal vorbereitet. Online laden und warten.','Préparation unique des ressources. Charger en ligne et patienter.');return ok};
  let probes=0;const probe=setInterval(async()=>{if(await window.updateProofReady()||++probes>120)clearInterval(probe)},1000);window.updateProofReady();
  function status(msg){$('proof-progress').textContent=msg}
@@ -21,7 +20,7 @@
  function renderResult(result){
   const box=$('proof-results');box.replaceChildren();
   const current=result.matches.filter(m=>!ignored.has(m.rule+'|'+m.original));
-  $('proof-count').textContent=current.length+' '+t('Hinweise','suggestions');
+  $('proof-count').textContent=current.length+' '+t(current.length===1?'Hinweis':'Hinweise',current.length===1?'suggestion':'suggestions');
   if(!current.length){const msg=document.createElement('div');msg.className='proof-success';msg.textContent=t('Keine weiteren Auffälligkeiten nach den verfügbaren Regeln. Bitte prüfe den Text trotzdem fachlich.','Aucune autre anomalie détectée selon les règles disponibles. Relisez néanmoins le contenu.');box.append(msg)}
   for(const m of current){
    const card=document.createElement('article');card.className='proof-issue';
@@ -43,7 +42,7 @@
   const id=++sequence;checking=true;clearResults();$('run-proof').disabled=true;$('accept-proof').disabled=true;status(t('Prüfe Rechtschreibung, Grammatik, Zeichensetzung und Stil lokal…','Vérification locale de l’orthographe, de la grammaire, de la ponctuation et du style…'));
   if(!await ready()){if(id!==sequence)return;checking=false;$('run-proof').disabled=false;$('accept-proof').disabled=false;status(t('Die Sprachpakete sind noch nicht vollständig gespeichert. Bitte einmal online laden, bis der Offline-Cache bereit ist.','Les ressources ne sont pas encore intégralement stockées. Charger en ligne jusqu’à ce que le cache soit prêt.'));return}
   if(id!==sequence)return;
-  if(!worker){worker=new Worker('./proof-worker.js?v=6',{type:'module'});worker.onmessage=({data})=>{
+  if(!worker){worker=new Worker('./proof-worker.js?v=7',{type:'module'});worker.onmessage=({data})=>{
     if(data.id!==sequence)return;checking=false;$('run-proof').disabled=false;$('accept-proof').disabled=false;
     if(data.error){status(t('Lokale Sprachprüfung konnte nicht abgeschlossen werden: ','La correction locale a échoué : ')+data.error);return}
     checkedText=$('proof-text').value;lastResult=data;renderResult(data)

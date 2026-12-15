@@ -1,1 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="36" fill="#14283f"/><rect x="38" y="35" width="116" height="122" rx="12" fill="#3876ab"/><text x="96" y="112" font-size="53" text-anchor="middle" font-family="sans-serif" font-weight="bold" fill="white">PR</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" role="img" aria-label="PoliceReport Studio">
+ <defs><linearGradient id="tile" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#162b49"/><stop offset="1" stop-color="#081628"/></linearGradient><linearGradient id="line" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#aef2ff"/><stop offset="1" stop-color="#4d9cfb"/></linearGradient></defs>
+ <rect x="3" y="3" width="186" height="186" rx="46" fill="url(#tile)" stroke="#30537b" stroke-width="4"/>
+ <path d="M96 24c22 11 42 15 57 17v47c0 37-24 66-57 81-33-15-57-44-57-81V41c15-2 35-6 57-17Z" fill="#193f63" stroke="url(#line)" stroke-width="6" stroke-linejoin="round"/>
+ <path d="M74 55h36l19 19v54c0 7-5 12-12 12H74c-7 0-12-5-12-12V67c0-7 5-12 12-12Z" fill="#f1f8ff"/>
+ <path d="M110 55v19h19" fill="#a4c4e1" stroke="#193f63" stroke-width="2" stroke-linejoin="round"/>
+ <path d="M79 88h32m-32 13h32m-32 13h12" fill="none" stroke="#376b9f" stroke-width="6" stroke-linecap="round"/>
+ <path d="m103 119 8 8 17-19" fill="none" stroke="#168d86" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

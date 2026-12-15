@@ -7,7 +7,7 @@ const hashes={
 const engines=new Map();
 let core;
 async function bytes(name){
- const response=await caches.match(new URL(name,import.meta.url).href);
+ const cache=await caches.open('policereport-studio-3.1-v7');const response=await cache.match(new URL(name,import.meta.url).href);
  if(!response?.ok)throw Error('Offline language files are not cached yet. Reload online and wait for the offline cache.');
  const data=await response.arrayBuffer();
  if(hashes[name]){const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),b=>b.toString(16).padStart(2,'0')).join('');if(hash!==hashes[name])throw Error('Language file integrity check failed');}
@@ -27,7 +27,8 @@ function matchText(text,base,lang,e){
  message:m.message||m.short_message||m.description||'',rule:m.rule_id,suggestions:(m.suggestions||[]).map(s=>s.value).filter(s=>typeof s==='string').slice(0,8)}
  }).filter(Boolean);
 }
-self.onmessage=async({data})=>{
+let queue=Promise.resolve();self.onmessage=({data})=>{queue=queue.then(()=>handle(data)).catch(()=>{})};
+async function handle(data){
  if(data.type!=='check')return;let {id,text,language,fallback}=data;
  try{
   await initialize();const matches=[],counts={},segments=language==='auto'?Array.from(text.matchAll(/[^\n]+(?:\n(?!\n)[^\n]+)*/g)).map(m=>({text:m[0],start:m.index})): [{text,start:0}];

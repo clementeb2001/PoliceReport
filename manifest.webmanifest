@@ -1,1 +1,1 @@
-{"name":"PoliceReport – Assistant de rédaction","short_name":"PoliceReport","start_url":"./","scope":"./","display":"standalone","background_color":"#eef2f6","theme_color":"#14283f","icons":[{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}]}
+{"name":"PoliceReport Studio – Protokollassistent","short_name":"PoliceReport","start_url":"./","scope":"./","display":"standalone","background_color":"#edf2f7","theme_color":"#0c1728","icons":[{"src":"icon.svg?v=7","sizes":"any","type":"image/svg+xml","purpose":"any"}]}

@@ -87,11 +87,24 @@ Object.assign(translations,{
 'Le rapport source a changé ; la révision doit être refaite.':'Das Protokoll wurde geändert; die Sprachprüfung muss erneut durchgeführt werden.',
 ' passages ajoutés.':' Abschnitte hinzugefügt.'
 });
+Object.assign(translations,{
+'Assistant de rédaction · Version 3.1':'Protokollassistent · Version 3.1',
+'Confidentialité':'Datenschutz','CONFIDENTIALITÉ':'DATENSCHUTZ','Traitement local':'Lokale Verarbeitung','Fermer':'Schließen',
+'Les modèles sont enregistrés dans ce navigateur. N’y incluez aucune donnée de dossier ni donnée personnelle.':'Vorlagen bleiben in diesem Browser gespeichert. Trage dort keine Vorgangs- oder Personendaten ein.',
+'Les données du rapport et les personnes restent dans la mémoire de cet onglet et sont effacées lorsqu’on quitte ou recharge la page.':'Protokolldaten und Personen bleiben im Arbeitsspeicher dieses Tabs und werden beim Verlassen oder Neuladen gelöscht.',
+'Les modèles généraux et favoris sont enregistrés dans le navigateur. Aucun texte saisi n’est envoyé par cette application.':'Allgemeine Vorlagen und Favoriten werden im Browser gespeichert. Die App überträgt keine eingegebenen Texte.',
+'Après la mise en cache complète, l’application bloque toutes les requêtes sauf les fichiers statiques exacts de cette version ; les ressources viennent du cache. Le navigateur peut vérifier les mises à jour du programme.':'Nach dem vollständigen Laden blockiert die App alle Anfragen außer den genau festgelegten Programmdateien, die aus dem lokalen Cache stammen. Der Browser kann nach Programmupdates suchen.',
+'Copier et exporter transmet le texte uniquement au presse-papiers ou au fichier local. Les fonctions du système, extensions et synchronisations du navigateur échappent au contrôle de l’application.':'Kopieren und Export geben den Text ausschließlich an die Zwischenablage oder eine lokale Datei weiter. Systemfunktionen, Erweiterungen und Browser-Synchronisierung liegen außerhalb der Kontrolle der App.',
+'Préparation du cache hors ligne…':'Offline-Cache wird vorbereitet…','Cache hors ligne incomplet':'Offline-Cache noch nicht bereit',
+'Une mise à jour est prête. Rechargez la page après avoir terminé votre rapport.':'Ein Update ist bereit. Lade neu, nachdem du dein Protokoll abgeschlossen hast.',
+'[[?Libellé]] texte [[/]]':'[[?Bezeichnung]] Text [[/]]','[[form:masculin|féminin|pluriel masculin|pluriel féminin]]':'[[form:männlich|weiblich|Mehrzahl m/gemischt|Mehrzahl weiblich]]'
+});
 const groups={general:'Général',identity:'Identité',measures:'Mesures',observations:'Constatations',communication:'Communication',custom:'Personnalisé'};
 const baseGroups=['identity','observations','measures','communication','measures','communication','observations','communication','measures','general'];
 for(const list of [frDefaults,deDefaults])list.forEach((t,i)=>t.category=baseGroups[i]);
 let lang='de',cacheState='Mode local',people=[],sections=[],editing=null,templates=[],favourites=new Set(),onlyFavourites=false,rawReport='',reviewedText=null,reviewedSource=null;
 const tr=t=>lang==='de'?(translations[t]||t):t;
+const countText=(n,deOne,deMany,frOne,frMany)=>n+' '+(lang==='de'?(n===1?deOne:deMany):(n===1?frOne:frMany));
 const keyFor=l=>l==='fr'?'policereport.templates.v1':'policereport.templates.de.v1';
 const favKey=l=>'policereport.favourites.'+l+'.v1';
 const uid=()=>crypto.randomUUID();
@@ -106,7 +119,7 @@ function save(){try{localStorage.setItem(keyFor(lang),JSON.stringify(templates))
 function toggleFavourite(t){if(favourites.has(t.id))favourites.delete(t.id);else favourites.add(t.id);try{localStorage.setItem(favKey(lang),JSON.stringify([...favourites]))}catch{}renderTemplates()}
 function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
 function button(text,fn,cls='secondary',description=''){const b=el('button',text,cls);b.type='button';b.onclick=fn;if(description){b.title=description;b.setAttribute('aria-label',description)}return b}
-function field(label,value,fn,wide=false){const l=el('label',label,wide?'wide':''),i=el(wide?'textarea':'input');i.value=value||'';i.spellcheck=false;i.autocomplete='off';i.setAttribute('autocapitalize','off');i.oninput=()=>fn(i.value);l.append(i);return l}
+function field(label,value,fn,wide=false){const l=el('label',label,wide?'wide':''),i=el(wide?'textarea':'input');i.value=value||'';i.spellcheck=false;i.autocomplete='off';i.setAttribute('autocorrect','off');i.setAttribute('autocapitalize','off');i.oninput=()=>fn(i.value);l.append(i);return l}
 function fields(body){return [...new Set([...body.matchAll(/\{\{\s*([^{}]+?)\s*\}\}/g)].map(m=>m[1].trim()))]}
 function fillCategories(){
  for(const [id,all] of [['category-filter',true],['template-category',false]]){const sel=$(id),prev=sel.value;sel.replaceChildren();if(all)sel.append(new Option(tr('Toutes catégories'),''));Object.entries(groups).forEach(([k,v])=>sel.append(new Option(tr(v),k)));sel.value=all?(Object.hasOwn(groups,prev)?prev:''):(Object.hasOwn(groups,prev)?prev:'custom')}
@@ -117,10 +130,10 @@ for(const root of document.querySelectorAll('header, .workspace-intro, main, dia
  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;
  while(n=walker.nextNode()){const k=n.nodeValue.trim();if(Object.hasOwn(translations,k))staticNodes.push([n,k,n.nodeValue]);}
 }
-const switcher=button('FR · Français',()=>{lang=lang==='de'?'fr':'de';onlyFavourites=false;loadTemplates();applyLanguage();if(sections.length)$('status').textContent=lang==='de'?'Vorhandene Abschnitte bleiben in ihrer ursprünglichen Sprache.':'Les passages existants conservent leur langue d’origine.'},'secondary');
+const switcher=button('FR · Français',()=>{lang=lang==='de'?'fr':'de';onlyFavourites=false;$('search').value='';$('category-filter').value='';loadTemplates();applyLanguage();if(sections.length)$('status').textContent=lang==='de'?'Vorhandene Abschnitte bleiben in ihrer ursprünglichen Sprache.':'Les passages existants conservent leur langue d’origine.'},'secondary');
 switcher.id='language-switch';$('offline').after(switcher);
 function applyLanguage(){
- document.documentElement.lang=lang;document.title='PoliceReport · '+(lang==='de'?'Protokollassistent':'Assistant de rédaction');
+ document.documentElement.lang=lang;document.title='PoliceReport Studio · '+(lang==='de'?'Protokollassistent':'Assistant de rédaction');
  for(const [n,k,original] of staticNodes)n.nodeValue=original.replace(k,tr(k));
  $('search').placeholder=tr('Rechercher un modèle…');$('search').setAttribute('aria-label',tr('Rechercher'));
  $('context-date').placeholder=lang==='de'?'TT.MM.JJJJ':'JJ.MM.AAAA';
@@ -138,7 +151,7 @@ function addSection(t){
 }
 function renderPeople(){
  const box=$('people');box.replaceChildren();if(!people.length)box.append(el('div',tr('Aucune personne renseignée.'),'empty'));
- people.forEach((p,i)=>{const c=el('div',undefined,'item person-item');c.append(field(tr('Personne ')+(i+1),p.name,v=>{p.name=v;renderPreview();document.querySelectorAll('select[data-person]').forEach(s=>{for(const o of s.options)if(o.value===p.id)o.textContent=v||tr('Personne sans nom')})}),button(tr('Supprimer'),()=>{people=people.filter(x=>x!==p);renderPeople();renderSections()},'danger small'));box.append(c)})
+ people.forEach((p,i)=>{const c=el('div',undefined,'item person-item');c.append(field(tr('Personne ')+(i+1),p.name,v=>{p.name=v;renderPreview();document.querySelectorAll('select[data-person]').forEach(s=>{for(const o of s.options)if(o.value===p.id)o.textContent=v||tr('Personne sans nom')})}),button(tr('Supprimer'),()=>{people=people.filter(x=>x!==p);for(const section of sections)for(const [fieldName,id] of Object.entries(section.persons))if(id===p.id){delete section.persons[fieldName];delete section.values[fieldName]}renderPeople();renderSections()},'danger small'));box.append(c)})
 }
 function renderTemplates(){
  const box=$('templates'),q=$('search').value.toLowerCase(),cat=$('category-filter').value;box.replaceChildren();
@@ -153,9 +166,9 @@ function renderTemplates(){
   c.append(h,cat,acts);box.append(c)
  });
 }
-function isWide(f){return /observation|beobachtung|déclaration|aussage|description|beschreibung|événement|ereignis|instructions|anweisungen|motif|grund|modalit|freitext|texte libre|mitteilung|notification|réaction|reaktion|feststellung/i.test(f)}
+function isWide(f){return /observation|beobachtung|déclaration|aussage|description|beschreibung|événement|ereignis|instructions|anweisungen|motif|grund|modalit|freitext|texte libre|mitteilung|notification|réaction|reaktion|feststellung|verlauf|hergang|vorgehen|sachverhalt|fahrzeuge|schäden|verletzungen|déroulement|faits|dommages|suite|véhicules/i.test(f)}
 function renderSections(){
- const box=$('sections');box.replaceChildren();$('report-count').textContent=sections.length+tr(' passage(s)');
+ const box=$('sections');box.replaceChildren();$('report-count').textContent=countText(sections.length,'Abschnitt','Abschnitte','passage','passages');
  if(!sections.length)box.append(el('div',tr('Aucun passage. Ajoutez un modèle ou un texte libre.'),'empty'));
  sections.forEach((s,i)=>{
   const c=el('article',undefined,'item section-item'),h=el('div',undefined,'section-head'),heading=el('div'),acts=el('div',undefined,'section-actions'),inputs=el('div',undefined,'section-fields'),state=el('span',undefined,'section-state');
@@ -172,7 +185,7 @@ function renderSections(){
   if(controls.children.length)c.append(controls);
   fields(PRFeatures.activeBody(s)).filter(f=>f!=='@grammaticalForm').forEach(f=>{
    if(['personne','person'].includes(f.toLowerCase())&&people.length){
-    const l=el('label',tr('Personne enregistrée')),sel=el('select');sel.dataset.person='';sel.append(new Option(tr('Saisie manuelle'),''));people.forEach(p=>sel.append(new Option(p.name||tr('Personne sans nom'),p.id)));sel.value=s.persons[f]||'';sel.onchange=()=>{s.persons[f]=sel.value;renderSections()};l.append(sel);inputs.append(l);
+    const l=el('label',tr('Personne enregistrée')),sel=el('select');sel.dataset.person='';sel.append(new Option(tr('Saisie manuelle'),''));people.forEach(p=>sel.append(new Option(p.name||tr('Personne sans nom'),p.id)));sel.value=s.persons[f]||'';sel.onchange=()=>{s.persons[f]=sel.value;if(sel.value)delete s.values[f];renderSections()};l.append(sel);inputs.append(l);
    }
    if(!people.some(p=>p.id===s.persons[f]))inputs.append(field(f,s.values[f],v=>{s.values[f]=v;renderPreview()},isWide(f)));
   });
@@ -181,16 +194,16 @@ function renderSections(){
 }
 function move(i,d){const target=i+d;if(target<0||target>=sections.length)return;[sections[i],sections[target]]=[sections[target],sections[i]];renderSections()}
 function renderPreview(){
- let missing=0;const result=sections.map(s=>{let sectionMissing=0;const rendered=PRFeatures.activeBody(s).replace(/\{\{\s*([^{}]+?)\s*\}\}/g,(_,raw)=>{const f=raw.trim(),v=sectionValue(s,f);if(!v.trim()){missing++;sectionMissing++;return '['+tr('À compléter : ')+(f==='@grammaticalForm'?tr('Forme grammaticale'):f)+']'}return v});const state=document.querySelector('[data-section-id="'+s.id+'"]');if(state){state.textContent=sectionMissing?sectionMissing+tr(' champ(s) ouvert(s)'):tr('Complet');state.classList.toggle('complete',sectionMissing===0)}return rendered}).join('\n\n');
+ let missing=0;const result=sections.map(s=>{const missingFields=new Set();const rendered=PRFeatures.activeBody(s).replace(/\{\{\s*([^{}]+?)\s*\}\}(\.)?/g,(_,raw,dot='')=>{const f=raw.trim(),v=sectionValue(s,f);if(!v.trim()){missingFields.add(f);return '['+tr('À compléter : ')+(f==='@grammaticalForm'?tr('Forme grammaticale'):f)+']'+dot}if(dot&&/[.?!…]$/.test(v.trimEnd()))return v.trimEnd();return v+dot});const sectionMissing=missingFields.size;missing+=sectionMissing;const state=document.querySelector('[data-section-id="'+s.id+'"]');if(state){state.textContent=sectionMissing?countText(sectionMissing,'offenes Feld','offene Felder','champ ouvert','champs ouverts'):tr('Complet');state.classList.toggle('complete',sectionMissing===0)}return rendered}).join('\n\n');
  rawReport=result;if(reviewedSource!==null&&rawReport!==reviewedSource){reviewedText=null;reviewedSource=null;$('status').textContent=tr('Le rapport source a changé ; la révision doit être refaite.')};const finalText=reviewedText??rawReport;
- $('preview').textContent=finalText||tr('Votre texte apparaîtra ici.');$('checks').textContent=missing?missing+tr(' champ(s) manquant(s)'):sections.length?tr('Champs complétés'):tr('Aucun passage');
+ $('preview').textContent=finalText||tr('Votre texte apparaîtra ici.');$('checks').textContent=missing?countText(missing,'fehlendes Feld','fehlende Felder','champ manquant','champs manquants'):sections.length?tr('Champs complétés'):tr('Aucun passage');
  $('checks').classList.toggle('incomplete',missing>0);$('checks').classList.toggle('complete',sections.length>0&&missing===0);
- const words=finalText.trim()?finalText.trim().split(/\s+/).length:0;$('stats').textContent=words+tr(' mots · ')+finalText.length+tr(' caractères')+(reviewedText!==null?' · '+(lang==='de'?'Sprachlich überarbeitet':'Texte révisé'):'');
+ const words=finalText.trim()?finalText.trim().split(/\s+/).length:0;$('stats').textContent=countText(words,'Wort','Wörter','mot','mots')+' · '+countText(finalText.length,'Zeichen','Zeichen','caractère','caractères')+(reviewedText!==null?' · '+(lang==='de'?'Sprachlich überarbeitet':'Texte révisé'):'');
  $('copy').disabled=$('download').disabled=$('download-word').disabled=$('open-proof').disabled=!sections.length||missing>0||!finalText.trim();renderAudit();return finalText
 }
 function renderAudit(){
  const issues=PRFeatures.audit(sections,people,sectionValue,fields,lang),box=$('audit-box'),list=$('audit-list');
- $('audit-summary').textContent=tr('Contrôle de cohérence')+' · '+(issues.length?issues.length+tr(' indice(s) à vérifier'):sections.length?tr('Aucun indice selon les règles disponibles.'):'—');
+ $('audit-summary').textContent=tr('Contrôle de cohérence')+' · '+(issues.length?countText(issues.length,'Hinweis zur Prüfung','Hinweise zur Prüfung','indice à vérifier','indices à vérifier'):sections.length?tr('Aucun indice selon les règles disponibles.'):'—');
  box.classList.toggle('warning-audit',issues.length>0);list.replaceChildren();for(const issue of issues)list.append(el('li',issue));
  if(!issues.length)list.append(el('li',tr('Aucun indice selon les règles disponibles.')));
 }
@@ -205,19 +218,28 @@ function renderPresets(){
 }
 $('open-presets').onclick=()=>{chosenPreset=null;chosenParts=new Set();renderPresets();$('preset-dialog').showModal()};
 $('close-presets').onclick=()=>$('preset-dialog').close();
-$('insert-preset').onclick=()=>{if(!chosenPreset)return;let added=0;for(const [i,s] of chosenPreset.sections.entries())if(chosenParts.has(i)){addSection(s);added++}$('preset-dialog').close();$('status').textContent=added+tr(' passages ajoutés.')};
+$('insert-preset').onclick=()=>{if(!chosenPreset)return;let added=0;for(const [i,s] of chosenPreset.sections.entries())if(chosenParts.has(i)){addSection(s);added++}$('preset-dialog').close();$('status').textContent=countText(added,'Abschnitt hinzugefügt.','Abschnitte hinzugefügt.','passage ajouté.','passages ajoutés.')};
 function openEditor(t){editing=t||null;$('title').value=t?.title||'';$('body').value=t?.body||'';$('template-category').value=t?safeCategory(t):'custom';$('editor').showModal()}
-$('template-form').onsubmit=e=>{e.preventDefault();const t={id:editing?.id||uid(),title:$('title').value.trim(),body:$('body').value.trim(),category:$('template-category').value};if(!valid(t))return;templates=editing?templates.map(x=>x===editing?t:x):[...templates,t];save();$('editor').close()};
+$('template-form').onsubmit=e=>{e.preventDefault();const t={id:editing?.id||uid(),title:$('title').value.trim(),body:$('body').value.trim(),category:$('template-category').value};if(!valid(t))return;templates=editing?templates.map(x=>x===editing?t:x):[...templates,t];onlyFavourites=false;$('search').value='';$('category-filter').value=t.category;save();$('editor').close()};
 $('cancel').onclick=()=>$('editor').close();$('new-template').onclick=()=>openEditor(null);$('add-person').onclick=()=>{people.push({id:uid(),name:''});renderPeople();renderSections()};
 $('search').oninput=renderTemplates;$('category-filter').onchange=renderTemplates;$('all-templates').onclick=()=>{onlyFavourites=false;renderTemplates()};$('favorites').onclick=()=>{onlyFavourites=true;renderTemplates()};
 $('add-free').onclick=()=>addSection({title:tr('Texte libre'),body:lang==='de'?'{{Freitext}}':'{{Texte libre du rapport}}'});$('apply-context').onclick=applyContext;
-$('reset').onclick=()=>{if(!sections.length&&!people.length&&!$('context-date').value&&!$('context-time').value&&!$('context-place').value||confirm(tr('Effacer le rapport et les personnes de cette session ?'))){people=[];sections=[];reviewedText=null;reviewedSource=null;rawReport='';window.resetProof?.();for(const id of ['context-date','context-time','context-place'])$(id).value='';renderPeople();renderSections();$('status').textContent=''}};
+function clearReport(){people=[];sections=[];reviewedText=null;reviewedSource=null;rawReport='';window.resetProof?.();for(const id of ['context-date','context-time','context-place'])$(id).value='';renderPeople();renderSections();$('status').textContent='';}
+$('open-privacy').onclick=()=>$('privacy-dialog').showModal();$('close-privacy').onclick=$('close-privacy-bottom').onclick=()=>$('privacy-dialog').close();
+window.addEventListener('pagehide',()=>{clearReport();$('search').value='';$('title').value='';$('body').value='';editing=null;if($('editor').open)$('editor').close()});
+window.addEventListener('pageshow',e=>{if(e.persisted)clearReport()});
+$('reset').onclick=()=>{if(!sections.length&&!people.length&&!$('context-date').value&&!$('context-time').value&&!$('context-place').value||confirm(tr('Effacer le rapport et les personnes de cette session ?'))){clearReport()}};
 function download(name,data,type){const url=URL.createObjectURL(new Blob([data],{type})),a=el('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 function rtf(text){let escaped='';for(const ch of text){if(ch==='\n')escaped+='\\par\n';else if(ch==='\\'||ch==='{'||ch==='}')escaped+='\\'+ch;else if(ch.charCodeAt(0)>127){for(let i=0;i<ch.length;i++){let n=ch.charCodeAt(i);escaped+='\\u'+(n>32767?n-65536:n)+'?'}}else escaped+=ch}return '{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0 Calibri;}}\\fs24 '+escaped+'}'}
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(renderPreview());$('status').textContent=tr('Texte copié.')}catch{$('status').textContent=tr('Copie indisponible. Sélectionnez le texte manuellement.')}};
 $('download').onclick=()=>{download(lang==='de'?'protokoll-fiktiv.txt':'rapport-fictif.txt',renderPreview(),'text/plain;charset=utf-8');$('status').textContent=tr('Téléchargement préparé.')};
 $('download-word').onclick=()=>{download(lang==='de'?'protokoll-fiktiv.rtf':'rapport-fictif.rtf',rtf(renderPreview()),'application/rtf');$('status').textContent=tr('Téléchargement préparé.')};
 $('export').onclick=()=>download('models-police-report-'+lang+'.json',JSON.stringify(templates,null,2),'application/json');
-$('import').onclick=()=>$('file').click();$('file').onchange=async()=>{try{const f=$('file').files[0];if(!f||f.size>1000000)throw Error();const a=JSON.parse(await f.text());if(!Array.isArray(a)||a.length>200||!a.every(valid))throw Error();templates=[...templates,...a.map(t=>({id:uid(),title:t.title,body:t.body,category:safeCategory(t)}))];save();$('status').textContent=tr('Modèles importés.')}catch{$('status').textContent=tr('Fichier JSON invalide.')}$('file').value=''};
+$('import').onclick=()=>$('file').click();$('file').onchange=async()=>{try{const f=$('file').files[0];if(!f||f.size>1000000)throw Error();const a=JSON.parse(await f.text());if(!Array.isArray(a)||a.length>200||!a.every(valid))throw Error();templates=[...templates,...a.map(t=>({id:uid(),title:t.title,body:t.body,category:safeCategory(t)}))];onlyFavourites=false;$('search').value='';$('category-filter').value='';save();$('status').textContent=tr('Modèles importés.')}catch{$('status').textContent=tr('Fichier JSON invalide.')}$('file').value=''};
 loadTemplates();applyLanguage();
-if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{cacheState='Cache hors ligne prêt';$('offline').textContent=tr(cacheState)}).catch(()=>{cacheState='Mode local · cache indisponible';$('offline').textContent=tr(cacheState)});
+const releaseCache='policereport-studio-3.1-v7';
+const releaseFiles=['./','./index.html','./style.css?v=7','./app.js?v=7','./features.js?v=7','./proof-ui.js?v=7','./proof-worker.js?v=7','./manifest.webmanifest','./icon.svg?v=7','./lt_wasm.js','./lt_wasm_bg.wasm','./de.pack.gz','./fr.pack.gz'];
+window.policeReportReleaseReady=async()=>{try{if(!await caches.has(releaseCache))return false;const c=await caches.open(releaseCache);return (await Promise.all(releaseFiles.map(path=>c.match(new URL(path,location.href).href)))).every(r=>r?.ok)}catch{return false}};
+async function checkOffline(){const ready=await window.policeReportReleaseReady();cacheState=ready?'Cache hors ligne prêt':'Préparation du cache hors ligne…';$('offline').textContent=tr(cacheState);$('offline').classList.toggle('pending',!ready);return ready}
+if('serviceWorker'in navigator){let probes=0;const timer=setInterval(async()=>{if(await checkOffline()||++probes>180)clearInterval(timer)},1000);checkOffline();navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(()=>navigator.serviceWorker.ready).then(checkOffline).catch(()=>{cacheState='Cache hors ligne incomplet';$('offline').textContent=tr(cacheState);$('offline').classList.add('pending')});}
+else{cacheState='Mode local · cache indisponible';$('offline').textContent=tr(cacheState);$('offline').classList.add('pending')}
