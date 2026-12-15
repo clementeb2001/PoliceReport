@@ -44,6 +44,5 @@ Case-centered workspace with person roles, vehicle and object registers, timelin
 - Native DOCX export, browser-local print/Save as PDF, dark appearance, improved validation. Print destinations and browser/OS settings are outside the app’s control; select local PDF rather than a cloud printer.
 - Limitations: offline use requires an initial successful cache installation; the browser can remove local storage. The vault is not an agency-approved records management or evidence system and cannot protect against a compromised browser profile/device. Fictional data only until independently authorized and assessed.
 
-## Word forms inside the workspace
-
-"Word-Formulare" is the 7th workspace (Alt + 7). It reads date, time and place from the overview and the persons from the people workspace, so nothing is typed twice. `formulare.html` only redirects to `/#formulare`. Forms and the data stay in memory; only the connected folder handle is remembered.
+## Studio 5.0 desktop workspace
+Desktop-inspired responsive shell: persistent left navigation with local-only status, compact command bar, independent library/editor/preview panes, matching forms workspace, dark appearance and focus layout. No new network dependencies or changes to case storage, export or offline policy.

@@ -248,31 +248,11 @@
   margin: 0;
 }
 
-.forms-view {
-  display: grid;
-  grid-template-columns: minmax(260px, 0.8fr) minmax(300px, 1fr) minmax(360px, 1.5fr);
-  gap: 14px;
-  align-items: start;
-  grid-column: 1 / -1;
-}
-body.forms-active .workspace {
-  grid-template-columns: 1fr;
-}
-body.forms-active .library,
-body.forms-active .composer,
-body.forms-active .preview {
-  display: none !important;
-}
-@media (max-width: 1100px) {
-  .forms-view {
-    grid-template-columns: 1fr 1fr;
-  }
-  .forms-view .preview-panel {
-    grid-column: 1 / -1;
-  }
-}
-@media (max-width: 760px) {
-  .forms-view {
-    grid-template-columns: 1fr;
-  }
-}
+
+/* Matching form workstation: connected columns instead of separate cards. */
+.forms-shell .forms-layout{max-width:none;width:100%;gap:1px;background:var(--border);padding:0;margin:0;align-items:stretch}
+.forms-shell .lib-item,.forms-shell .tab,.forms-shell .gap-row{border-radius:4px}
+.forms-shell .preview-surface{border-radius:2px;background:#e5ebf1}
+@media screen and (min-width:1450px){.forms-shell .forms-layout{grid-template-columns:minmax(205px,.8fr) minmax(230px,.9fr) minmax(260px,1.05fr) minmax(380px,1.65fr);min-height:calc(100dvh - 86px)}}
+@media screen and (min-width:761px) and (max-width:1449px){.forms-shell .forms-layout{grid-template-columns:minmax(225px,.8fr) minmax(260px,1fr) minmax(300px,1.15fr)}.forms-shell .preview-panel{grid-column:1/-1}}
+@media screen and (max-width:760px){.forms-shell .forms-layout{grid-template-columns:1fr}.forms-shell .preview-panel{grid-column:1}}
