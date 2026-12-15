@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr" translate="no">
+<html lang="de" translate="no">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -10,18 +10,18 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'none'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'; media-src 'none'; font-src 'self'"
     />
-    <link rel="icon" type="image/svg+xml" href="icon.svg?v=11" />
+    <link rel="icon" type="image/svg+xml" href="icon.svg?v=12" />
     <link rel="manifest" href="manifest.webmanifest" />
-    <link rel="stylesheet" href="style.css?v=11" />
+    <link rel="stylesheet" href="style.css?v=12" />
     <title>PoliceReport Studio · Assistant de rédaction</title>
   </head>
   <body spellcheck="false" autocorrect="off" autocapitalize="off" translate="no">
     <header class="topbar">
       <div class="brand">
-        <span class="mark"><img src="icon.svg?v=11" alt="" /></span>
+        <span class="mark"><img src="icon.svg?v=12" alt="" /></span>
         <div>
-          <h1>PoliceReport <span class="studio-word">Studio</span><span class="version"> 4.0</span></h1>
-          <p>Assistant de rédaction · Version 4.0</p>
+          <h1>PoliceReport <span class="studio-word">Studio</span><span class="version"> 5.0</span></h1>
+          <p>Assistant de rédaction · Version 5.0</p>
         </div>
       </div>
       <div class="header-tools">
@@ -35,7 +35,7 @@
           id="open-forms"
           style="text-decoration: none; display: inline-flex; align-items: center"
           >Formulare</a
-        ><button class="secondary" id="reset">Nouveau rapport</button>
+        ><button class="secondary" id="vault-open" data-de="▣ Vorgangstresor" data-fr="▣ Coffre dossiers">Vorgangstresor</button><button class="secondary" id="theme-toggle">◐ Dunkel</button><button class="secondary" id="reset">Nouveau rapport</button>
       </div>
     </header>
     <div class="workspace-intro" role="region" aria-labelledby="intro-title">
@@ -91,7 +91,7 @@
         </div>
       </section>
       <div class="composer">
-        <section class="panel case-overview" data-view="overview"><div class="panel-top"><span class="step">01</span><div class="panel-title"><h2 data-de="Vorgangsübersicht" data-fr="Vue générale du dossier"></h2><p data-de="Arbeitsdaten werden nur in dieser Sitzung gehalten." data-fr="Les données sont conservées uniquement pendant cette session."></p></div></div><div id="case-metrics" class="metric-grid"></div><div id="case-meta" class="entity-fields"></div></section><section class="panel context" data-view="overview">
+        <section class="panel case-overview" data-view="overview"><div class="panel-top"><span class="step">01</span><div class="panel-title"><h2 data-de="Vorgangsübersicht" data-fr="Vue générale du dossier"></h2><p data-de="Arbeitsdaten bleiben lokal. Speichere sie bei Bedarf verschlüsselt im Tresor." data-fr="Les données sont conservées uniquement pendant cette session."></p></div></div><div id="case-metrics" class="metric-grid"></div><div id="case-meta" class="entity-fields"></div></section><section class="panel context" data-view="overview">
           <div class="panel-top">
             <span class="step">02</span>
             <div class="panel-title">
@@ -138,7 +138,7 @@
           </div>
           <div id="people"></div>
         </section>
-        <section class="panel entity-panel" data-view="vehicles"><div class="panel-top"><div class="panel-title"><h2 data-de="Fahrzeugverwaltung" data-fr="Gestion des véhicules"></h2><p data-de="Fahrzeuge einmal erfassen und in Abschnitten referenzieren." data-fr="Saisissez les véhicules et réutilisez-les dans le rapport."></p></div><button id="vehicles-add" data-de="+ Fahrzeug" data-fr="+ Véhicule"></button></div><div id="vehicles-list"></div></section><section class="panel entity-panel" data-view="objects"><div class="panel-top"><div class="panel-title"><h2 data-de="Gegenstände und Asservate" data-fr="Objets et scellés"></h2><p data-de="Beschreibung, Referenz und Verbleib dokumentieren." data-fr="Documentez la description, la référence et la destination."></p></div><button id="objects-add" data-de="+ Gegenstand" data-fr="+ Objet"></button></div><div id="objects-list"></div></section><section class="panel entity-panel" data-view="events"><div class="panel-top"><div class="panel-title"><h2 data-de="Einsatzchronologie" data-fr="Chronologie de l’intervention"></h2><p data-de="Zeitliche Ereignisse erfassen und gezielt übernehmen." data-fr="Saisissez les événements et insérez-les dans le rapport."></p></div><button id="events-add" data-de="+ Ereignis" data-fr="+ Événement"></button></div><button class="secondary small" id="events-sort" data-de="Zeitlich sortieren" data-fr="Trier par heure"></button><div id="events-list" class="timeline"></div></section><section class="panel report" data-view="report">
+        <section class="panel entity-panel" data-view="vehicles"><div class="panel-top"><div class="panel-title"><h2 data-de="Fahrzeugverwaltung" data-fr="Gestion des véhicules"></h2><p data-de="Fahrzeuge einmal erfassen und in Abschnitten referenzieren." data-fr="Saisissez les véhicules et réutilisez-les dans le rapport."></p></div><button id="vehicles-add" data-de="+ Fahrzeug" data-fr="+ Véhicule"></button></div><div id="vehicles-list"></div></section><section class="panel entity-panel" data-view="objects"><div class="panel-top"><div class="panel-title"><h2 data-de="Gegenstände und Asservate" data-fr="Objets et scellés"></h2><p data-de="Beschreibung, Referenz und Verbleib dokumentieren." data-fr="Documentez la description, la référence et la destination."></p></div><button id="objects-add" data-de="+ Gegenstand" data-fr="+ Objet"></button></div><div id="objects-list"></div><section class="attachments"><div class="panel-top"><div><h2 data-de="Dateianhänge" data-fr="Pièces jointes"></h2><p data-de="Dateien bleiben im Arbeitsspeicher oder im verschlüsselten Vorgangstresor. SHA-256 dokumentiert den Dateiinhalt." data-fr="Les fichiers restent en mémoire ou dans le coffre chiffré. SHA-256 documente le contenu."></p></div><button id="attachment-pick" data-de="+ Dateien" data-fr="+ Fichiers"></button></div><input type="file" id="attachment-input" accept=".pdf,.docx,.txt,.jpg,.jpeg,.png,.webp" multiple hidden><p id="attachment-total" class="muted"></p><p id="attachment-message" role="status"></p><div id="attachment-list"></div></section></section><section class="panel entity-panel" data-view="events"><div class="panel-top"><div class="panel-title"><h2 data-de="Einsatzchronologie" data-fr="Chronologie de l’intervention"></h2><p data-de="Zeitliche Ereignisse erfassen und gezielt übernehmen." data-fr="Saisissez les événements et insérez-les dans le rapport."></p></div><button id="events-add" data-de="+ Ereignis" data-fr="+ Événement"></button></div><button class="secondary small" id="events-sort" data-de="Zeitlich sortieren" data-fr="Trier par heure"></button><div id="events-list" class="timeline"></div></section><section class="panel report" data-view="report">
           <div class="panel-top">
             <span class="step">04</span>
             <div class="panel-title">
@@ -173,12 +173,12 @@
           <div class="export-row">
             <button class="secondary" id="download">Exporter TXT</button
             ><button class="secondary" id="download-word">Word (RTF)</button>
-          </div>
+          </div><div class="export-row"><button class="secondary" id="download-docx" data-de="Word (DOCX)" data-fr="Word (DOCX)" disabled></button><button class="secondary" id="print-report" data-de="Drucken / PDF" data-fr="Imprimer / PDF" disabled></button></div>
         </div>
         <p id="status" class="status" role="status"></p>
       </section>
     </main>
-    <dialog id="editor" aria-labelledby="editor-title">
+    <dialog id="vault-dialog" class="vault-dialog" aria-labelledby="vault-title"><div class="dialog-head"><div><div class="eyebrow" data-de="VERSCHLÜSSELT · NUR LOKAL" data-fr="CHIFFRÉ · LOCAL"></div><h2 id="vault-title" data-de="Vorgangstresor" data-fr="Coffre de dossiers"></h2></div><button id="vault-close" class="secondary" aria-label="Schließen / Fermer">×</button></div><p data-de="Speichere mehrere Vorgänge bewusst verschlüsselt. Ohne Passwort kann der Tresor nicht wiederhergestellt werden." data-fr="Enregistrez plusieurs dossiers de façon chiffrée. Sans mot de passe, le coffre ne peut pas être récupéré."></p><div id="vault-locked"><label><span data-de="Tresorpasswort (mindestens 12 Zeichen)" data-fr="Mot de passe du coffre (12 caractères minimum)"></span><input id="vault-pass" type="password" autocomplete="off" spellcheck="false"></label><div class="actions"><button id="vault-action" data-de="Entsperren / erstellen" data-fr="Déverrouiller / créer"></button><button id="vault-import" class="secondary" data-de="Sicherung wiederherstellen" data-fr="Restaurer sauvegarde"></button><input type="file" id="vault-file" accept=".prvault" hidden></div></div><div id="vault-unlocked" hidden><div class="vault-toolbar"><button id="vault-save" data-de="Aktiven Vorgang speichern" data-fr="Enregistrer le dossier actif"></button><button class="secondary" id="vault-new-copy" data-de="Als neuen Vorgang speichern" data-fr="Enregistrer comme nouveau"></button><button class="secondary" id="vault-backup" data-de="Verschlüsselte Sicherung" data-fr="Sauvegarde chiffrée"></button><button class="secondary" id="vault-lock" data-de="Sperren" data-fr="Verrouiller"></button></div><label><span data-de="Vorgänge suchen" data-fr="Rechercher les dossiers"></span><input id="vault-search" autocomplete="off" spellcheck="false"></label><div id="vault-list"></div></div><p id="vault-status" role="status" class="status"></p></dialog><dialog id="editor" aria-labelledby="editor-title">
       <form id="template-form" autocomplete="off">
         <div class="dialog-head">
           <div>
@@ -312,6 +312,7 @@
         Copier et exporter transmet le texte uniquement au presse-papiers ou au fichier local. Les fonctions
         du système, extensions et synchronisations du navigateur échappent au contrôle de l’application.
       </p>
+      <p data-de="Der optionale Vorgangstresor speichert Vorgänge und Anhänge passwortgeschützt auf diesem Gerät. Der verschlüsselte Entwurf enthält keine Anhänge. Exporte und Druckdateien sind nicht automatisch verschlüsselt." data-fr="Le coffre facultatif protège les dossiers et pièces jointes par mot de passe sur cet appareil. Le brouillon chiffré ne contient pas les pièces jointes. Les exports et impressions ne sont pas automatiquement chiffrés."></p>
       <p>
         Option : le brouillon, activé explicitement, est enregistré chiffré dans ce navigateur pendant 24
         heures au plus ; il est supprimé en désactivant l’option ou avec « Nouveau rapport ». Ce chiffrement
@@ -320,16 +321,19 @@
       <div class="actions"><button class="secondary" id="close-privacy-bottom">Fermer</button></div>
     </dialog>
     <footer>
-      <span class="privacy-dot"></span> Traitement dans le navigateur · Les données du rapport restent en mémoire pendant la session. Seuls les modèles personnalisés sont enregistrés localement.
+      <span class="privacy-dot"></span> Traitement dans le navigateur · Les données restent locales. Le coffre et le brouillon sont facultatifs et chiffrés.
     </footer>
     <script src="version.js"></script>
-    <script src="features.js?v=11" defer></script>
-    <script src="data.js?v=11" defer></script>
-    <script src="export.js?v=11" defer></script>
-    <script src="app.js?v=11" defer></script>
-    <script src="studio.js?v=11" defer></script>
-    <script src="draft.js?v=11" defer></script>
-    <script src="proof-ui.js?v=11" defer></script>
+    <script src="features.js?v=12" defer></script>
+    <script src="data.js?v=12" defer></script>
+    <script src="export.js?v=12" defer></script>
+    <script src="app.js?v=12" defer></script>
+    <script src="studio.js?v=12" defer></script>
+    <script src="vendor/jszip.min.js?v=12" defer></script>
+    <script src="vault.js?v=12" defer></script>
+    <script src="pro.js?v=12" defer></script>
+    <script src="draft.js?v=12" defer></script>
+    <script src="proof-ui.js?v=12" defer></script>
   </body>
 </html>
 

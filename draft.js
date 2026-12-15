@@ -41,7 +41,7 @@
     }
     return k;
   }
-  const b64 = (u8) => btoa(String.fromCharCode(...u8));
+  const b64 = (u8) => {let s="";for(let i=0;i<u8.length;i+=8192)s+=String.fromCharCode(...u8.subarray(i,i+8192));return btoa(s)};
   const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
   async function write(state) {
@@ -60,7 +60,7 @@
       if (!k) return null;
       const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(iv) }, k, unb64(data)),
         { at, state } = JSON.parse(new TextDecoder().decode(plain));
-      return Date.now() - at <= MAX_AGE ? state : null;
+      if(Date.now()-at>MAX_AGE){await wipe();return null}return state;
     } catch {
       return null;
     }
@@ -80,6 +80,8 @@
   async function save() {
     if (!enabled || suppressed || restoring) return;
     const state = window.PRApp.getState();
+    // Attachments are saved only in the explicit password-protected vault.
+    delete state.pro;
     try {
       if (isEmpty(state)) await wipe();
       else await write(state);

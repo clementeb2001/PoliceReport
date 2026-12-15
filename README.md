@@ -37,3 +37,9 @@ Off by default. When switched on (checkbox in the header), the report in progres
 
 ## Studio 4.0
 Case-centered workspace with person roles, vehicle and object registers, timeline, explicit references in reports, guided navigation, keyboard shortcuts and focus layout. The existing forms mode, session-only template imports and optional encrypted local draft remain available. Case data is held in memory by default; the existing explicit encrypted draft option also includes the new registers. No network data transmission.
+
+## Studio 5.0
+- Password-protected multi-case vault in IndexedDB. AES-256-GCM with unique IV, PBKDF2-SHA-256 (600,000 rounds, random salt). No case names or index fields stored in cleartext; password never persisted. Explicit save only; backup is the encrypted envelope. Store the password separately and keep a backup. The existing optional 24h browser draft excludes attachments.
+- Local attachments up to 12 MB total per case, 20 files, SHA-256 digests and manual reference/transfer notes. Attachments are not an official chain-of-custody/audit log. Never open an untrusted file; files are not executed or embedded.
+- Native DOCX export, browser-local print/Save as PDF, dark appearance, improved validation. Print destinations and browser/OS settings are outside the app’s control; select local PDF rather than a cloud printer.
+- Limitations: offline use requires an initial successful cache installation; the browser can remove local storage. The vault is not an agency-approved records management or evidence system and cannot protect against a compromised browser profile/device. Fictional data only until independently authorized and assessed.

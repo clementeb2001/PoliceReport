@@ -11,7 +11,8 @@ let lang = 'de',
   rawReport = '',
   reviewedText = null,
   reviewedSource = null;
-translations['Assistant de rédaction · Version 4.0']='Protokollassistent · Version 4.0';
+translations['Assistant de rédaction · Version 5.0']='Protokollassistent · Version 5.0';
+translations['Traitement dans le navigateur · Les données restent locales. Le coffre et le brouillon sont facultatifs et chiffrés.']='Verarbeitung im Browser · Daten bleiben lokal. Tresor und Entwurf sind optional und verschlüsselt.';
 const tr = (t) => (lang === 'de' ? translations[t] || t : t);
 const countText = (n, deOne, deMany, frOne, frMany) =>
   n + ' ' + (lang === 'de' ? (n === 1 ? deOne : deMany) : n === 1 ? frOne : frMany);
@@ -208,6 +209,7 @@ function applyLanguage() {
   renderSections();
   window.updateProofReady?.();
   window.studioRefresh?.();
+  window.proRefresh?.();
 }
 function contextValue(f) {
   const ext=window.studioContextValue?.(f);if(ext)return ext;
@@ -542,13 +544,14 @@ function renderPreview() {
     $('download').disabled =
     $('download-word').disabled =
       !sections.length || missing > 0 || !finalText.trim();
+  window.proExportState?.(!$("download").disabled);
   renderAudit();
   window.studioCounts?.();
   window.draftChanged?.();
   return finalText;
 }
 function renderAudit() {
-  const issues = PRFeatures.audit(sections, people, sectionValue, fields, lang),
+  const issues = PRFeatures.audit(sections, people, sectionValue, fields, lang).concat(window.proAudit?.()||[]),
     box = $('audit-box'),
     list = $('audit-list');
   $('audit-summary').textContent =
@@ -691,6 +694,7 @@ function clearReport() {
   people = [];
   sections = [];
   window.studioClear?.();
+  window.proClear?.();
   reviewedText = null;
   reviewedSource = null;
   rawReport = '';
@@ -711,6 +715,8 @@ window.PRApp = {
     },
     people: people.map((p) => ({ id:p.id,name:p.name,role:p.role||'',birth:p.birth||'',address:p.address||'',contact:p.contact||'' })),
     studio:window.studioGetData?.(),
+    pro:window.proGetData?.(),
+    review: reviewedText!==null?{text:reviewedText,source:reviewedSource}:null,
     sections: sections.map((s) => ({
       id: s.id,
       title: s.title,
@@ -755,7 +761,10 @@ window.PRApp = {
     $('context-time').value = str(c.time) ? c.time : '';
     $('context-place').value = str(c.place) ? c.place : '';
     window.studioSetData?.(d.studio);
+    window.proSetData?.(d.pro);
+    reviewedText=null;reviewedSource=null;
     applyLanguage();
+    if(d.review&&str(d.review.text)&&str(d.review.source)&&d.review.source===rawReport){reviewedText=d.review.text;reviewedSource=rawReport;renderPreview()}
     return true;
   }
 };
@@ -771,7 +780,7 @@ window.addEventListener('pagehide', () => {
   if ($('editor').open) $('editor').close();
 });
 window.addEventListener('beforeunload', (e) => {
-  if ((sections.length || people.length || window.studioHasData?.()) && !window.draftActive?.()) {
+  if ((sections.length || people.length || (window.studioHasData?.()||window.proHasData?.())) && !window.draftActive?.()) {
     e.preventDefault();
     e.returnValue = '';
   }
@@ -785,7 +794,7 @@ window.addEventListener('pageshow', (e) => {
 $('reset').onclick = () => {
   if (
     (!sections.length &&
-      !people.length && !window.studioHasData?.() &&
+      !people.length && !(window.studioHasData?.()||window.proHasData?.()) &&
       !$('context-date').value &&
       !$('context-time').value &&
       !$('context-place').value) ||
