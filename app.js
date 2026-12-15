@@ -212,7 +212,7 @@ function applyLanguage() {
   window.proRefresh?.();
 }
 function contextValue(f) {
-  const ext=window.studioContextValue?.(f);if(ext)return ext;
+  const ext=window.studioContextValue?.(f);if(typeof ext==='string'&&ext)return ext;
   const k = f.toLowerCase();
   return ['date', 'datum'].includes(k)
     ? $('context-date').value.trim()

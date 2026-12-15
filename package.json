@@ -3,7 +3,7 @@
   "private": true,
   "description": "Static offline report workspace. No runtime dependencies; dev dependencies are for tests only.",
   "scripts": {
-    "test": "node --test tests/*.test.js",
+    "test": "node --test tests/*.test.js studio5.test.cjs",
     "test:unit": "node --test tests/features.test.js",
     "test:e2e": "node --test tests/e2e.test.js"
   },
