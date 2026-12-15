@@ -541,6 +541,7 @@ function renderPreview() {
   }
   const finalText = reviewedText ?? rawReport;
   if (window.PRChecks && rawReport.includes(PRChecks.removedPersonToken)) missing++;
+  if (window.PRWriter) missing += window.PRWriter.unfilledFields();
   $('preview').textContent = finalText || tr('Votre texte apparaîtra ici.');
   $('checks').textContent = missing
     ? countText(missing, 'fehlendes Feld', 'fehlende Felder', 'champ manquant', 'champs manquants')

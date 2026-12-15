@@ -7,6 +7,7 @@
   const ta = $('w-text'),
     pop = $('w-pop');
   const WRITER_TITLE = 'Stammprotokoll (Text)';
+  const T = (de, fr) => lang === 'de' ? de : fr;
   const fieldName = () => (lang === 'de' ? 'Text' : 'Texte');
   const say = (m) => ($('w-status').textContent = m || '');
   const ctx = () => {
@@ -57,7 +58,12 @@
     drawPreview();
   }
   const drawPreview = () => {
-    $('w-preview').textContent = PRChecks.expandTokens(ta.value, people, ctx()) || '—';
+    const expanded = PRChecks.expandTokens(ta.value, people, ctx());
+    $('w-preview').textContent = expanded || '—';
+    const words = expanded.trim() ? expanded.trim().split(/\s+/).length : 0;
+    const pending = (expanded.match(/\{\{[^{}]+\}\}/g) || []).length;
+    $('w-count').textContent = words + T(' Wörter', ' mots') +
+      (pending ? ' · ' + pending + T(' offene Felder', ' champs ouverts') : '');
   };
 
   // ---------- token list ----------
@@ -106,18 +112,70 @@
   // template text with known data filled in; person-like fields become SUB1
   function templateText(t) {
     const options = new Proxy({}, { get: () => true });
-    let body = PRFeatures.activeBody({ body: t.body, options, grammar: PRChecks.autoGrammar([people[0]]) || 'm' });
+    const selected = people.findIndex((person) => person.id === $('w-template-person').value);
+    const person = people[selected];
+    const token = 'SUB' + (selected + 1);
+    let body = PRFeatures.activeBody({ body: t.body, options, grammar: PRChecks.autoGrammar([person]) || 'm' });
     const keyOf = (f) => f.toLowerCase().trim();
     body = body.replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (m, f) => {
       const k = keyOf(f);
-      if (['datum', 'date'].includes(k)) return '@D';
-      if (['uhrzeit', 'heure', 'zeit'].includes(k)) return '@T';
-      if (['ort', 'lieu', 'tatort'].includes(k)) return '@O';
-      if (/^(person|personne|name|nom)$/.test(k) && people.length) return 'SUB1';
+      if (['datum', 'date'].includes(k)) return ctx().date ? '@D' : m;
+      if (['uhrzeit', 'heure', 'zeit'].includes(k)) return ctx().time ? '@T' : m;
+      if (['ort', 'lieu', 'tatort'].includes(k)) return ctx().place ? '@O' : m;
+      if (person && /^(person|personne|name|nom)$/.test(k)) return token;
+      const part = {
+        nachname: ['Name', person?.name],
+        vorname: ['Vorname', person?.name],
+        prénom: ['Vorname', person?.name],
+        geburtsdatum: ['geb', person?.birth],
+        anschrift: ['adr', person?.address],
+        adresse: ['adr', person?.address],
+        telefon: ['tel', person?.contact],
+        téléphone: ['tel', person?.contact]
+      };
+      if (Object.hasOwn(part, k) && part[k][1]) return token + '.' + part[k][0];
       return m;
     });
     return body;
   }
+
+  const templateSearch = $('w-template-search');
+  const templatePerson = $('w-template-person');
+  function renderPersonChoice() {
+    const previous = templatePerson.value;
+    templatePerson.replaceChildren(...people.map((person, index) =>
+      new Option('SUB' + (index + 1) + ' · ' + (person.name || T('Ohne Namen', 'Sans nom')), person.id)));
+    templatePerson.append(new Option(T('Person später einsetzen', 'Choisir plus tard'), ''));
+    if (previous && people.some((person) => person.id === previous)) templatePerson.value = previous;
+    else if (!people.length) templatePerson.value = '';
+  }
+  function renderTemplateList() {
+    const list = $('w-template-list');
+    const query = templateSearch.value.trim().toLocaleLowerCase();
+    const matches = templates.filter((template) => template.title.toLocaleLowerCase().includes(query));
+    list.replaceChildren();
+    for (const template of matches) {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'writer-template';
+      const title = document.createElement('strong');
+      title.textContent = template.title;
+      const action = document.createElement('span');
+      action.textContent = T('Einfügen', 'Insérer');
+      row.append(title, action);
+      row.onclick = () => {
+        closePop();
+        insert(templateText(template), ta.selectionStart, ta.selectionEnd, true);
+        say(T('Vorlage eingefügt: ', 'Modèle inséré : ') + template.title);
+      };
+      list.append(row);
+    }
+    if (!matches.length) list.append(T('Keine passenden Vorlagen.', 'Aucun modèle correspondant.'));
+  }
+  templateSearch.addEventListener('input', renderTemplateList);
+  $('editor').addEventListener('close', renderTemplateList);
+  $('w-new-template').onclick = () => $('new-template').click();
+  $('w-finish').onclick = () => window.studioOpenReport?.();
 
   // ---------- suggestion popup ----------
   let pop_ = null; // { kind, start, items, sel }
@@ -276,6 +334,7 @@
     if (!valid(t)) return say('Vorlage zu lang oder leer (Titel max. 100 Zeichen).');
     templates = [...templates, t];
     renderTemplates();
+    renderTemplateList();
     $('w-tpl-title').value = '';
     say(lang === 'de' ? 'Vorlage nur für diese Sitzung verfügbar.' : 'Modèle disponible uniquement pour cette session.');
   };
@@ -285,6 +344,9 @@
       if (busy) return;
       load();
       renderTokens();
+      renderPersonChoice();
+      renderTemplateList();
+      ta.placeholder = T('Hier kannst du direkt schreiben …', 'Rédigez directement ici…');
       ta.focus();
     },
     reset() {
@@ -292,6 +354,11 @@
       drawPreview();
       closePop();
       say('');
+    },
+    unfilledFields() {
+      const section = findSection();
+      const text = section?.values[fieldKey(section)] || '';
+      return new Set(text.match(/\{\{[^{}]+\}\}/g) || []).size;
     },
     refresh: load,
     abstractText,

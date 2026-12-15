@@ -676,6 +676,12 @@ test('writer: free text with SUB tokens, @ and / pickers, Tab fields, save as te
     return t.value.slice(t.selectionStart, t.selectionEnd);
   });
   assert.match(sel1, /^\{\{.+\}\}$/);
+  await page.press('#w-text', 'End');
+  await page.fill('#w-template-search', 'Identitätsüberprüfung');
+  await page.locator('#w-template-person').selectOption({ label: 'SUB2 · Anna Beispiel' });
+  await page.locator('#w-template-list button').first().click();
+  assert.match(await page.inputValue('#w-text'), /SUB2/);
+  assert.match(await page.textContent('#w-preview'), /Anna Beispiel/);
   // the text is a normal report passage
   await nav(page, 'Bericht');
   assert.match(await page.textContent('#preview'), /Max Muster traf Anna Beispiel in Bern\./);
@@ -683,6 +689,7 @@ test('writer: free text with SUB tokens, @ and / pickers, Tab fields, save as te
   await nav(page, 'Schreiben');
   await page.fill('#w-text', 'Max Muster wurde in Bern angetroffen. Fiktiver vertraulicher Vermerk.');
   await page.locator('#w-text').selectText();
+  await page.locator('.writer-tools summary').click();
   await page.fill('#w-tpl-title', 'Antreffen Test');
   await page.click('#w-save-tpl');
   const stored = await page.evaluate(() =>

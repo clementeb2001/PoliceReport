@@ -31,6 +31,7 @@ window.studioGetData=()=>({meta:{...meta},records:Object.fromEntries(Object.entr
 window.studioSetData=data=>{meta={number:'',title:'',type:'',notes:'',status:''};records={vehicles:[],objects:[],events:[]};if(!data||typeof data!=='object')return;for(const k of Object.keys(meta))if(typeof data.meta?.[k]==='string')meta[k]=data.meta[k];for(const k of Object.keys(records))if(Array.isArray(data.records?.[k]))records[k]=data.records[k].slice(0,200).filter(r=>r&&typeof r.id==='string').map(r=>Object.fromEntries([['id',r.id],...definitions[k].map(d=>[d[0],typeof r[d[0]]==='string'?r[d[0]]:''])]));};
 window.studioPeopleDetails=peopleDetails;
 window.studioOpenReport=()=>navigate('report');
+$('open-writing').onclick=()=>navigate('write');
 window.studioRefresh=()=>{document.querySelectorAll('[data-de]').forEach(n=>n.textContent=L(n.dataset.de,n.dataset.fr));renderNav();renderOverview();Object.keys(records).forEach(renderRecords);$('layout-toggle').textContent=layout==='focus'?L('Standardansicht','Vue standard'):L('Fokusansicht','Vue concentrée');navigate(step)};
 window.studioCounts=()=>renderNav();
 window.proAudit=()=>{const out=[];for(const [key,prop,label] of [['vehicles','plate',L('Kennzeichen','Immatriculation')],['objects','reference',L('Asservat-Referenz','Référence scellé')]]){const seen=new Set();for(const r of records[key]){const v=String(r[prop]||'').trim().toLocaleLowerCase();if(v&&seen.has(v))out.push(L('Doppelter Eintrag: ','Entrée en double : ')+label);if(v)seen.add(v)}}for(const r of records.events){if(r.date&&PRFeatures.parseDate(r.date)===null)out.push(L('Zeitstrahl: ungültiges Datum.','Chronologie : date invalide.'));if(r.time&&PRFeatures.parseTime(r.time)===null)out.push(L('Zeitstrahl: ungültige Uhrzeit.','Chronologie : heure invalide.'))}return out};
@@ -41,7 +42,7 @@ $('events-sort').onclick=()=>renderRecords('events');
 $('guide-toggle').onclick=()=>{guiding=!guiding;renderNav();if(guiding)navigate('overview')};
 $('guide-back').onclick=()=>navigate(order[Math.max(0,order.indexOf(step)-1)]);$('guide-next').onclick=()=>navigate(order[Math.min(order.length-1,order.indexOf(step)+1)]);
 $('layout-toggle').onclick=()=>{layout=layout==='balanced'?'focus':'balanced';document.body.classList.toggle('focus-layout',layout==='focus');try{localStorage.setItem('policereport.layout',layout)}catch{}$('layout-toggle').textContent=layout==='focus'?L('Standardansicht','Vue standard'):L('Fokusansicht','Vue concentrée')};
-document.addEventListener('keydown',e=>{if(!e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.repeat||document.querySelector('dialog[open]'))return;if(/^[1-9]$/.test(e.key)){e.preventDefault();navigate(order[Number(e.key)-1])}else if(e.key.toLowerCase()==='f'){e.preventDefault();if(layout==='focus')$('layout-toggle').click();$('search').focus()}});
+document.addEventListener('keydown',e=>{if(!e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.repeat||document.querySelector('dialog[open]'))return;if(/^[1-9]$/.test(e.key)){e.preventDefault();navigate(order[Number(e.key)-1])}else if(e.key.toLowerCase()==='f'){e.preventDefault();if(step==='write'){$('w-template-search').focus();return}if(layout==='focus')$('layout-toggle').click();$('search').focus()}});
 window.studioRefresh();
 if(location.hash==='#formulare')navigate('forms');
 })();

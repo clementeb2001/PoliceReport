@@ -10,16 +10,16 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'; media-src 'none'; font-src 'self'"
     />
-    <link rel="icon" type="image/svg+xml" href="icon.svg?v=24" />
+    <link rel="icon" type="image/svg+xml" href="icon.svg?v=25" />
     <link rel="manifest" href="manifest.webmanifest" />
-    <link rel="stylesheet" href="style.css?v=24" />
-    <link rel="stylesheet" href="forms.css?v=24" />
+    <link rel="stylesheet" href="style.css?v=25" />
+    <link rel="stylesheet" href="forms.css?v=25" />
     <title>PoliceReport Studio · Assistant de rédaction</title>
   </head>
   <body class="studio-shell" spellcheck="false" autocorrect="off" autocapitalize="off" translate="no">
     <header class="topbar">
       <div class="brand">
-        <span class="mark"><img src="icon.svg?v=24" alt="" /></span>
+        <span class="mark"><img src="icon.svg?v=25" alt="" /></span>
         <div>
           <h1>PoliceReport <span class="studio-word">Studio</span><span class="version"> 5.0</span></h1>
           <p>Assistant de rédaction · Version 5.0</p>
@@ -43,7 +43,7 @@
         <strong>Prototype de démonstration.</strong> Données fictives uniquement. Les modèles ne sont pas validés pour un usage professionnel.
       </aside>
     </div>
-    <aside class="studio-bar" aria-label="Arbeitsplatz / Espace de travail"><div class="sidebar-heading" data-de="VORGANGSBEARBEITUNG" data-fr="GESTION DU DOSSIER"></div><nav id="studio-nav" aria-label="Arbeitsbereiche"></nav><div class="sidebar-heading sidebar-tools-heading" data-de="WERKZEUGE" data-fr="OUTILS"></div><div class="studio-tools"><button class="secondary" id="guide-toggle">Geführter Assistent</button><button class="secondary" id="layout-toggle">Fokusansicht</button></div><div class="sidebar-bottom"><span class="sidebar-status-dot" aria-hidden="true"></span><span data-de="Lokaler Arbeitsplatz" data-fr="Poste de travail local"></span></div></aside><div class="stage-bar" role="region" aria-labelledby="workspace-stage"><div><span class="eyebrow" data-de="VORGANG · LOKAL" data-fr="DOSSIER · LOCAL"></span><h2 id="workspace-stage"></h2></div><div class="stage-actions"><span class="muted" data-de="Alt + 1–9: Arbeitsbereiche · Alt + F: Suche" data-fr="Alt + 1–9 : espaces · Alt + F : recherche"></span><button class="secondary" id="guide-back" hidden>←</button><button id="guide-next" hidden>→</button></div></div><main class="workspace">
+    <aside class="studio-bar" aria-label="Arbeitsplatz / Espace de travail"><div class="sidebar-heading" data-de="VORGANGSBEARBEITUNG" data-fr="GESTION DU DOSSIER"></div><nav id="studio-nav" aria-label="Arbeitsbereiche"></nav><div class="sidebar-heading sidebar-tools-heading" data-de="WERKZEUGE" data-fr="OUTILS"></div><div class="studio-tools"><button class="secondary" id="guide-toggle">Geführter Assistent</button><button class="secondary" id="layout-toggle">Fokusansicht</button></div><div class="sidebar-bottom"><span class="sidebar-status-dot" aria-hidden="true"></span><span data-de="Lokaler Arbeitsplatz" data-fr="Poste de travail local"></span></div></aside><div class="stage-bar" role="region" aria-labelledby="workspace-stage"><div><span class="eyebrow" data-de="VORGANG · LOKAL" data-fr="DOSSIER · LOCAL"></span><h2 id="workspace-stage"></h2></div><div class="stage-actions"><button id="open-writing" data-view="overview" data-de="Protokoll schreiben" data-fr="Rédiger le rapport">Protokoll schreiben</button><span class="muted" data-de="Alt + 1–9: Arbeitsbereiche · Alt + F: Suche" data-fr="Alt + 1–9 : espaces · Alt + F : recherche"></span><button class="secondary" id="guide-back" hidden>←</button><button id="guide-next" hidden>→</button></div></div><main class="workspace">
       <section class="panel library">
         <div class="panel-top">
           <span class="step">01</span>
@@ -173,47 +173,50 @@
         <p id="status" class="status" role="status"></p>
       </section>
         <div class="forms-view writer-view" data-view="write">
-          <section class="panel" aria-labelledby="w-title">
-            <div class="panel-top">
-              <div class="panel-title">
-                <h2 id="w-title">Protokoll schreiben</h2>
-                <p>Frei schreiben. «@» fügt Personen und Daten ein, «/» Vorlagen, Tab springt zum nächsten Feld.</p>
-              </div>
+          <section class="panel writer-editor" aria-labelledby="w-title">
+            <div class="writer-toolbar">
+              <h2 id="w-title" data-de="Protokolltext" data-fr="Texte du rapport">Protokolltext</h2>
+              <button id="w-tpl" class="secondary" data-de="Vorlage einfügen" data-fr="Insérer un modèle">Vorlage einfügen</button>
+              <button id="w-next" class="secondary" data-de="Nächstes Feld" data-fr="Champ suivant">Nächstes Feld</button>
+              <button id="w-finish" data-de="Bericht prüfen" data-fr="Vérifier le rapport">Bericht prüfen</button>
             </div>
             <div class="writer-box">
               <textarea id="w-text" rows="22" aria-label="Protokolltext" spellcheck="false" autocomplete="off"></textarea>
               <ul id="w-pop" class="w-pop" role="listbox" aria-label="Vorschläge" hidden></ul>
             </div>
-            <div class="preview-actions">
-              <button id="w-tpl" class="secondary">Vorlage einfügen (Strg+J)</button>
-              <button id="w-next" class="secondary">Nächstes Feld (Tab)</button>
-              <button id="w-expand" class="secondary">Kürzel im Text ersetzen</button>
+            <div class="writer-footer">
+              <span id="w-count"></span>
+              <span><kbd>@</kbd> <span data-de="Daten" data-fr="Données"></span> · <kbd>/</kbd> <span data-de="Vorlagen" data-fr="Modèles"></span> · <kbd>Tab</kbd> <span data-de="Offene Felder" data-fr="Champs ouverts"></span></span>
             </div>
-            <div class="lib-actions">
-              <input id="w-tpl-title" placeholder="Titel der neuen Vorlage" aria-label="Titel der neuen Vorlage" autocomplete="off" />
-              <button id="w-save-tpl" class="small">Auswahl als Sitzungsvorlage speichern</button>
-            </div>
+            <details class="writer-tools">
+              <summary data-de="Textbaustein aus Auswahl erstellen" data-fr="Créer un modèle à partir de la sélection"></summary>
+              <div class="lib-actions">
+                <input id="w-tpl-title" placeholder="Titel der neuen Vorlage" aria-label="Titel der neuen Vorlage" autocomplete="off" />
+                <button id="w-save-tpl" class="small" data-de="Als Sitzungsvorlage speichern" data-fr="Enregistrer pour la session"></button>
+              </div>
+              <button id="w-expand" class="secondary small" data-de="Kürzel durch aktuelle Angaben ersetzen" data-fr="Remplacer les raccourcis par les données actuelles"></button>
+            </details>
             <p id="w-status" class="status" role="status"></p>
           </section>
-          <section class="panel" aria-labelledby="w-side-title">
-            <div class="panel-top">
-              <div class="panel-title">
-                <h2 id="w-side-title">Kürzel</h2>
-                <p>Klick fügt ein. Im Text werden sie beim Ausgeben ersetzt.</p>
-              </div>
+          <aside class="panel writer-inspector" aria-labelledby="w-side-title">
+            <div class="writer-toolbar">
+              <h2 id="w-side-title" data-de="Einfügen" data-fr="Insérer">Einfügen</h2>
+              <button id="w-new-template" class="secondary small" data-de="+ Eigene Vorlage" data-fr="+ Nouveau modèle"></button>
             </div>
-            <div id="w-tokens" class="token-list"></div>
-            <h3 class="group-title">Tastatur</h3>
-            <ul class="muted help-list">
-              <li><kbd>@</kbd> Personen (SUB1 …) und Daten (@D @T @O @AZ @N)</li>
-              <li><kbd>/</kbd> am Zeilenanfang: Vorlage suchen und einfügen</li>
-              <li><kbd>Strg</kbd>+<kbd>J</kbd> Vorlagenliste</li>
-              <li><kbd>Tab</kbd> / <kbd>Umschalt</kbd>+<kbd>Tab</kbd> nächstes / voriges Feld {{…}}</li>
-              <li>SUB1.Name, SUB1.Vorname, SUB1.geb, SUB1.adr, SUB1.tel</li>
-            </ul>
-            <h3 class="group-title">Vorschau mit ersetzten Kürzeln</h3>
-            <pre id="w-preview" class="akte-out"></pre>
-          </section>
+            <label for="w-template-search" data-de="Vorlagen suchen" data-fr="Rechercher un modèle"></label>
+            <input id="w-template-search" type="search" autocomplete="off" spellcheck="false" />
+            <label for="w-template-person" data-de="Person für die Vorlage" data-fr="Personne pour le modèle"></label>
+            <select id="w-template-person"></select>
+            <div id="w-template-list"></div>
+            <details class="writer-data">
+              <summary data-de="Personen und Vorgangsdaten" data-fr="Personnes et données du dossier"></summary>
+              <div id="w-tokens" class="token-list"></div>
+            </details>
+            <details open class="writer-preview">
+              <summary data-de="Live-Vorschau" data-fr="Aperçu en direct"></summary>
+              <pre id="w-preview" class="akte-out" tabindex="0" role="region" aria-label="Live-Vorschau / Aperçu en direct"></pre>
+            </details>
+          </aside>
         </div>
         <div class="forms-view" data-view="forms">
           <section class="panel" aria-labelledby="lib-title">
@@ -519,25 +522,25 @@
       <span class="privacy-dot"></span> Traitement dans le navigateur · Les données restent locales. Le coffre et le brouillon sont facultatifs et chiffrés.
     </footer>
     <script src="version.js"></script>
-    <script src="features.js?v=24" defer></script>
-    <script src="data.js?v=24" defer></script>
-    <script src="export.js?v=24" defer></script>
-    <script src="app.js?v=24" defer></script>
-    <script src="studio.js?v=24" defer></script>
-    <script src="vendor/jszip.min.js?v=24" defer></script>
-    <script src="vendor/docx-preview.min.js?v=24" defer></script>
-    <script src="docx-forms.js?v=24" defer></script>
-    <script src="forms-data.js?v=24" defer></script>
-    <script src="vault.js?v=24" defer></script>
-    <script src="pro.js?v=24" defer></script>
-    <script src="draft.js?v=24" defer></script>
-    <script src="proof-ui.js?v=24" defer></script>
-    <script src="forms.js?v=24" defer></script>
-    <script src="akte.js?v=24" defer></script>
-    <script src="checks.js?v=24" defer></script>
-    <script src="delikt.js?v=24" defer></script>
-    <script src="writer.js?v=24" defer></script>
-    <script src="extras.js?v=24" defer></script>
+    <script src="features.js?v=25" defer></script>
+    <script src="data.js?v=25" defer></script>
+    <script src="export.js?v=25" defer></script>
+    <script src="app.js?v=25" defer></script>
+    <script src="studio.js?v=25" defer></script>
+    <script src="vendor/jszip.min.js?v=25" defer></script>
+    <script src="vendor/docx-preview.min.js?v=25" defer></script>
+    <script src="docx-forms.js?v=25" defer></script>
+    <script src="forms-data.js?v=25" defer></script>
+    <script src="vault.js?v=25" defer></script>
+    <script src="pro.js?v=25" defer></script>
+    <script src="draft.js?v=25" defer></script>
+    <script src="proof-ui.js?v=25" defer></script>
+    <script src="forms.js?v=25" defer></script>
+    <script src="akte.js?v=25" defer></script>
+    <script src="checks.js?v=25" defer></script>
+    <script src="delikt.js?v=25" defer></script>
+    <script src="writer.js?v=25" defer></script>
+    <script src="extras.js?v=25" defer></script>
   </body>
 </html>
 
