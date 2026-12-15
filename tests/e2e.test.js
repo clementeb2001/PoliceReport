@@ -695,10 +695,12 @@ test('writer: free text with SUB tokens, @ and / pickers, Tab fields, save as te
   await page.fill('#body', 'Fiktiver Platzhalter {{Ort}}.');
   await page.click('#template-form button[type=submit]');
   await page.fill('#w-template-search', 'Eigener Testbaustein');
+  await page.locator('#w-template-list .tpl-menu summary').first().click();
   await page.getByRole('button', { name: 'Bearbeiten · Eigener Testbaustein' }).click();
   await page.fill('#title', 'Geänderter Testbaustein');
   await page.click('#template-form button[type=submit]');
   await page.fill('#w-template-search', 'Geänderter Testbaustein');
+  await page.locator('#w-template-list .tpl-menu summary').first().click();
   await page.getByRole('button', { name: 'Löschen · Geänderter Testbaustein' }).click();
   assert.match(await page.textContent('#w-template-list'), /Keine passenden Vorlagen/);
   // the text is a normal report passage
@@ -760,6 +762,27 @@ test('writer: vehicles and objects can be inserted with @', async () => {
   await page.keyboard.type('Das Fahrzeug @ZH');
   await page.keyboard.press('Enter');
   assert.match(await page.inputValue('#w-text'), /ZH 123456/);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('categories: add, rename, filter and delete', async () => {
+  const { ctx, page, errors } = await open();
+  await page.click('.chip-row button:last-child');
+  await page.getByLabel('Neue Kategorie', { exact: true }).fill('Meine Kat');
+  await page.keyboard.press('Enter');
+  await page.locator('#cat-dialog .cat-row input').nth(0).fill('Allgemein 2');
+  await page.locator('#cat-dialog .cat-row input').nth(0).press('Tab');
+  assert.ok((await page.locator('#cat-dialog .cat-row input').count()) >= 8);
+  await page.locator('#cat-dialog').getByRole('button', { name: 'Schliessen' }).click();
+  assert.ok(await page.locator('#category-chips button', { hasText: 'Meine Kat' }).count());
+  assert.ok(await page.locator('#category-chips button', { hasText: 'Allgemein 2' }).count());
+  const stored = await page.evaluate(() => localStorage.getItem('policereport.categories.v1'));
+  assert.match(stored, /Meine Kat/);
+  await page.click('.chip-row button:last-child');
+  await page.getByRole('button', { name: /Kategorie löschen Meine Kat/ }).click();
+  await page.locator('#cat-dialog').getByRole('button', { name: 'Schliessen' }).click();
+  assert.equal(await page.locator('#category-chips button', { hasText: 'Meine Kat' }).count(), 0);
   assert.deepEqual(errors, []);
   await ctx.close();
 });

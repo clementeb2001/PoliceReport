@@ -44,6 +44,117 @@ function safeCategory(t) {
 }
 const staleTransportFr =
   'Le {{date}} à {{heure}}, {{personne}} a été transportée de {{départ}} à {{destination}}. Modalités : {{modalités}}.';
+// ---------- user categories (names only; stored locally with the templates) ----------
+const CAT_KEY = 'policereport.categories.v1';
+const originalGroups = { ...groups };
+function loadCategories() {
+  try {
+    const c = JSON.parse(localStorage.getItem(CAT_KEY));
+    if (!c || typeof c !== 'object') return;
+    for (const [k, n] of Object.entries(c.renamed || {}))
+      if (Object.hasOwn(originalGroups, k) && typeof n === 'string' && n.trim()) groups[k] = n.trim().slice(0, 40);
+    for (const x of c.custom || [])
+      if (x && /^c-[a-z0-9]{4,12}$/.test(x.id) && typeof x.name === 'string' && x.name.trim())
+        groups[x.id] = x.name.trim().slice(0, 40);
+  } catch {}
+}
+function saveCategories() {
+  const renamed = {},
+    custom = [];
+  for (const [k, n] of Object.entries(groups)) {
+    if (Object.hasOwn(originalGroups, k)) {
+      if (n !== originalGroups[k]) renamed[k] = n;
+    } else custom.push({ id: k, name: n });
+  }
+  try {
+    localStorage.setItem(CAT_KEY, JSON.stringify({ renamed, custom }));
+  } catch {}
+}
+loadCategories();
+function openCategoryDialog() {
+  let dlg = $('cat-dialog');
+  if (!dlg) {
+    dlg = document.createElement('dialog');
+    dlg.id = 'cat-dialog';
+    dlg.setAttribute('aria-labelledby', 'cat-title');
+    document.body.append(dlg);
+  }
+  const T = (de, fr) => (lang === 'de' ? de : fr);
+  const refresh = () => {
+    fillCategories();
+    renderTemplates();
+    window.PRWriter?.shown?.();
+    saveCategories();
+  };
+  const draw = () => {
+    dlg.replaceChildren();
+    const h = el('h2', T('Kategorien', 'Catégories'));
+    h.id = 'cat-title';
+    dlg.append(h);
+    const list = el('div', undefined, 'cat-list');
+    for (const [k, name] of Object.entries(groups)) {
+      const row = el('div', undefined, 'cat-row'),
+        input = el('input');
+      input.value = name;
+      input.maxLength = 40;
+      input.setAttribute('aria-label', T('Name der Kategorie', 'Nom de la catégorie') + ' ' + name);
+      input.onchange = () => {
+        const v = input.value.trim();
+        if (!v) {
+          input.value = groups[k];
+          return;
+        }
+        groups[k] = v.slice(0, 40);
+        refresh();
+      };
+      row.append(input);
+      if (!Object.hasOwn(originalGroups, k)) {
+        row.append(
+          button(T('Löschen', 'Supprimer'), () => {
+            delete groups[k];
+            if ($('category-filter').value === k) $('category-filter').value = '';
+            refresh();
+            draw();
+          }, 'danger small', T('Kategorie löschen', 'Supprimer la catégorie') + ' ' + name)
+        );
+      } else if (name !== originalGroups[k]) {
+        row.append(
+          button(T('Zurücksetzen', 'Rétablir'), () => {
+            groups[k] = originalGroups[k];
+            refresh();
+            draw();
+          }, 'secondary small', T('Name zurücksetzen', 'Rétablir le nom') + ' ' + name)
+        );
+      }
+      list.append(row);
+    }
+    dlg.append(list);
+    const add = el('div', undefined, 'cat-row'),
+      inp = el('input');
+    inp.placeholder = T('Neue Kategorie', 'Nouvelle catégorie');
+    inp.maxLength = 40;
+    inp.setAttribute('aria-label', T('Neue Kategorie', 'Nouvelle catégorie'));
+    const doAdd = () => {
+      const v = inp.value.trim();
+      if (!v) return;
+      groups['c-' + Math.random().toString(36).slice(2, 8)] = v.slice(0, 40);
+      refresh();
+      draw();
+      dlg.querySelector('.cat-row:last-child input')?.focus();
+    };
+    inp.onkeydown = (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        doAdd();
+      }
+    };
+    add.append(inp, button(T('Hinzufügen', 'Ajouter'), doAdd, 'small'));
+    const close = button(T('Schliessen', 'Fermer'), () => dlg.close(), 'secondary');
+    dlg.append(add, el('p', T('Gelöschte Kategorien: die Vorlagen wandern nach «Eigene Vorlagen».', 'Catégorie supprimée : les modèles passent dans « Personnalisé ».'), 'muted'), close);
+  };
+  draw();
+  dlg.showModal();
+}
 function loadTemplates() {
   const sessionOnly = templates.filter((t) => t.session); // imported "for this session only": memory only, never stored
   const defaults = [...(lang === 'de' ? deDefaults : frDefaults), ...PRFeatures.smart[lang]];
@@ -337,6 +448,8 @@ function renderTemplates() {
     chip.setAttribute('aria-pressed', String(o.value === cat));
     chips.append(chip);
   }
+  const edit = button(lang === 'de' ? '✎ Kategorien' : '✎ Catégories', openCategoryDialog, 'filter');
+  chips.append(edit);
   visible.sort((a, b) => Number(favourites.has(b.id)) - Number(favourites.has(a.id)));
   visible.forEach((t) => {
     const c = el('article', undefined, 'template-item'),
