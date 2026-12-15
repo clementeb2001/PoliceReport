@@ -53,7 +53,6 @@ const translations={
 'Rechercher':'Suchen','Rechercher un modèle…':'Textbaustein suchen…'
 };
 let lang='de', cacheState='Mode local';
-try{if(localStorage.getItem('policereport.language')==='fr')lang='fr'}catch{}
 const tr=t=>lang==='de'?(translations[t]||t):t;
 const keyFor=l=>l==='fr'?'policereport.templates.v1':'policereport.templates.de.v1';
 let people=[],sections=[],editing=null,templates=[];
@@ -72,7 +71,7 @@ function applyLanguage(){document.documentElement.lang=lang;document.title='Poli
  $('offline').textContent=tr(cacheState);switcher.textContent=lang==='de'?'FR · Français':'DE · Deutsch';switcher.setAttribute('aria-label',lang==='de'?'Auf Französisch wechseln':'Passer en allemand');
  $('status').textContent='';renderPeople();renderTemplates();renderSections();
 }
-switcher.onclick=()=>{lang=lang==='de'?'fr':'de';try{localStorage.setItem('policereport.language',lang)}catch{}loadTemplates();applyLanguage();if(sections.length)$('status').textContent=lang==='de'?'Vorhandene Abschnitte bleiben in ihrer ursprünglichen Sprache.':'Les passages existants conservent leur langue d’origine.'};
+switcher.onclick=()=>{lang=lang==='de'?'fr':'de';loadTemplates();applyLanguage();if(sections.length)$('status').textContent=lang==='de'?'Vorhandene Abschnitte bleiben in ihrer ursprünglichen Sprache.':'Les passages existants conservent leur langue d’origine.'};
 const uid=()=>crypto.randomUUID();
 function el(tag,text,cls){let n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
 function button(text,fn,cls='secondary'){let b=el('button',text,cls);b.type='button';b.onclick=fn;return b}
