@@ -60,8 +60,10 @@ const add = (page, label = 'Hinzufügen') =>
 
 test('basic report flow: person, context, export', { timeout: 60000 }, async () => {
   const { ctx, page, errors } = await open({ acceptDownloads: true });
+  await page.getByRole('button', { name: 'Personen · 0', exact: true }).click();
   await page.click('#add-person');
-  await page.fill('#people input', 'Max Muster');
+  await page.locator('#people input').first().fill('Max Muster');
+  await page.getByRole('button', { name: 'Übersicht', exact: true }).click();
   await page.fill('#context-date', '15.12.2025');
   await page.fill('#context-time', '10:30');
   await page.fill('#context-place', 'Bern');
@@ -132,6 +134,7 @@ test(
     assert.equal(await page.inputValue('#context-place'), '');
     await page.check('#draft-toggle');
     await add(page).first().click();
+    await page.getByRole('button', { name: 'Übersicht', exact: true }).click();
     await page.fill('#context-place', 'Zürich');
     await page.waitForTimeout(1500);
     const stored = await page.evaluate(() => localStorage.getItem('policereport.draft.v1'));
@@ -151,6 +154,7 @@ test(
 test('audit flags future dates', async () => {
   const { ctx, page } = await open();
   await add(page).first().click();
+  await page.getByRole('button', { name: 'Übersicht', exact: true }).click();
   await page.fill('#context-date', '01.01.2100');
   await page.click('#apply-context');
   await page.click('#audit-summary');
@@ -168,6 +172,7 @@ test(
       null,
       { timeout: 60000 }
     );
+    await page.getByRole('button', { name: 'Bericht · 0', exact: true }).click();
     await page.click('#add-free');
     await page.fill('#sections textarea', 'Das ist ein Saztz.');
     await page.click('#add-free');
@@ -447,6 +452,38 @@ test(
     await ctx.close();
   }
 );
+
+test('Studio 5: encrypted vault, attachment, DOCX and offline reload', { timeout: 120000 }, async () => {
+  const { ctx, page, errors } = await open({ acceptDownloads: true });
+  await page.waitForFunction(() => window.policeReportReleaseReady?.(), null, { timeout: 90000 });
+  await ctx.setOffline(true);
+  await page.reload();
+  await page.getByLabel('Vorgangstitel', { exact: true }).fill('FIKTIVER VORGANG');
+  await page.getByRole('button', { name: 'Bericht · 0', exact: true }).click();
+  await page.click('#add-free');
+  await page.getByLabel('Freitext', { exact: true }).fill('Fiktiver Bericht.');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#download-docx')]);
+  assert.match(await docxText(fs.readFileSync(await dl.path())), /Fiktiver Bericht/);
+  await page.getByRole('button', { name: 'Gegenstände · 0', exact: true }).click();
+  await page.setInputFiles('#attachment-input', asFile('fictional.txt', Buffer.from('Fiktiver Anhang')));
+  await page.waitForFunction(() => /fictional.txt/.test(document.getElementById('attachment-list').innerText));
+  await page.click('#vault-open'); await page.fill('#vault-pass', 'Fiktiv-Test-123456789!');
+  await page.click('#vault-action'); await page.waitForSelector('#vault-save');
+  await page.click('#vault-save'); await page.waitForFunction(() => /verschlüsselt gespeichert/.test(document.getElementById('vault-status').innerText));
+  const boxed = await page.evaluate(() => PRVault.read());
+  assert.doesNotMatch(JSON.stringify(boxed), /FIKTIVER VORGANG|Fiktiver Bericht|fictional.txt/);
+  await page.click('#vault-lock');
+  await page.fill('#vault-pass', 'wrong-fictional-password');
+  await page.click('#vault-action');
+  await page.waitForFunction(() => /fehlgeschlagen/.test(document.getElementById('vault-status').innerText));
+  await page.fill('#vault-pass', 'Fiktiv-Test-123456789!');
+  await page.click('#vault-action');
+  await page.waitForSelector('#vault-list article');
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  assert.match(await page.textContent('#preview'), /Fiktiver Bericht/);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
 
 // keep last: it stops the test server
 test('forms: the page works offline once cached', { timeout: 120000 }, async () => {
