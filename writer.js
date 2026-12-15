@@ -106,7 +106,7 @@
   // template text with known data filled in; person-like fields become SUB1
   function templateText(t) {
     const options = new Proxy({}, { get: () => true });
-    let body = PRFeatures.activeBody({ body: t.body, options, grammar: 'm' });
+    let body = PRFeatures.activeBody({ body: t.body, options, grammar: PRChecks.autoGrammar([people[0]]) || 'm' });
     const keyOf = (f) => f.toLowerCase().trim();
     body = body.replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (m, f) => {
       const k = keyOf(f);

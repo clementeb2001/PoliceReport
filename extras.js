@@ -31,6 +31,17 @@
     return [...new Set(out)];
   };
 
+  // ---------- grammatical form from the persons' gender ----------
+  window.PRAutoGrammar = (s) => {
+    const ids = new Set([
+      ...Object.values(s.persons || {}),
+      ...Object.values(s.entities || {})
+        .filter((r) => r && r.kind === 'people')
+        .map((r) => r.id)
+    ]);
+    return PRChecks.autoGrammar([...ids].map((id) => people.find((p) => p.id === id)));
+  };
+
   // ---------- text size (interface preference only) ----------
   const SIZE_KEY = 'policereport.zoom';
   const steps = [0.9, 1, 1.1, 1.25, 1.4];

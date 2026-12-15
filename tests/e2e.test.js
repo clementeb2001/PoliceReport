@@ -697,6 +697,22 @@ test('writer: free text with SUB tokens, @ and / pickers, Tab fields, save as te
   await ctx.close();
 });
 
+test('gender: the grammatical form is chosen from the linked person', { timeout: 60000 }, async () => {
+  const { ctx, page, errors } = await open();
+  await nav(page, 'Personen');
+  await page.click('#add-person');
+  await page.locator('#people .person-item').last().locator('input').first().fill('Anna Beispiel');
+  await page.getByLabel('Geschlecht (für Formen im Text)').selectOption('f');
+  await nav(page, 'Bericht');
+  await page.fill('#search', 'grammatische Form');
+  await add(page).first().click();
+  await page.locator('#sections select[data-person]').first().selectOption({ index: 1 });
+  assert.match(await page.textContent('#preview'), /Die Betroffene Anna Beispiel/);
+  assert.doesNotMatch(await page.textContent('#preview'), /Grammatische Form/);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 // keep last: it stops the test server
 test('forms: the page works offline once cached', { timeout: 120000 }, async () => {
   const { ctx, page } = await openForms();
