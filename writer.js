@@ -91,7 +91,7 @@
       ['Aktenzeichen', '@AZ'],
       ['Amtierende(r)', '@N']
     ])
-      add(l + ' · ' + t, t);
+      add(l + ' · ' + t, PRChecks.expandTokens(t, people, ctx()));
     if (!people.length) {
       const p = document.createElement('p');
       p.className = 'muted';
@@ -138,7 +138,7 @@
       if (Object.hasOwn(part, k) && part[k][1]) return token + '.' + part[k][0];
       return m;
     });
-    return body;
+    return PRChecks.expandTokens(body, people, ctx());
   }
 
   const templateSearch = $('w-template-search');
@@ -200,7 +200,11 @@
   templateSearch.addEventListener('input', renderTemplateList);
   $('editor').addEventListener('close', renderTemplateList);
   $('w-new-template').onclick = () => openEditor(null);
-  $('w-finish').onclick = () => window.studioOpenReport?.();
+  $('w-finish').onclick = () => {
+    expandBeforeCaret(true);
+    sync();
+    window.studioOpenReport?.();
+  };
 
   // ---------- suggestion popup ----------
   let pop_ = null; // { kind, start, items, sel }
@@ -216,7 +220,7 @@
       }
     });
     for (const [l, t] of [['Datum', '@D'], ['Uhrzeit', '@T'], ['Ort', '@O'], ['Aktenzeichen', '@AZ'], ['Amtierende(r)', '@N']])
-      items.push({ label: t + ' · ' + l, text: t });
+      items.push({ label: t + ' · ' + l, text: PRChecks.expandTokens(t, people, ctx()) });
     return items;
   };
   const templateItems = () =>
@@ -266,7 +270,29 @@
     if (pop_ && pop_.kind === 'ctrl') return;
     closePop();
   }
-  ta.addEventListener('input', () => {
+  // Wait for a delimiter so SUB1 can still become SUB10 or SUB1.Name.
+  const shortcutPattern = /(^|[\s(\[“«])(@?SUB\d{1,2}(?:\.(?:Name|Vorname|geb|adr|tel|Anrede|er))?|@P\d{1,2}(?:\.(?:Name|Vorname|geb|adr|tel|Anrede|er))?|@(?:AZ|D|T|O|N))(?=$|[\s,;:!?\])”»]|\.(?=\s|$))/gi;
+  function expandEditorShortcuts(text) {
+    return text.replace(shortcutPattern, (match, prefix, shortcut) => {
+      const normalized = /^@SUB/i.test(shortcut) ? shortcut.slice(1) :
+        /^@(AZ|D|T|O|N)$/i.test(shortcut) ? shortcut.toUpperCase() : shortcut;
+      const value = PRChecks.expandTokens(normalized, people, ctx());
+      return value === normalized ? match : prefix + value;
+    });
+  }
+  function expandBeforeCaret(force = false) {
+    if (ta.selectionStart !== ta.selectionEnd) return;
+    const caret = ta.selectionStart;
+    const before = ta.value.slice(0, caret);
+    if (!force && !/[\s,;:!?\])”»]$/.test(before)) return;
+    const expanded = expandEditorShortcuts(before);
+    if (expanded !== before) ta.setRangeText(expanded, 0, caret, 'end');
+  }
+  ta.addEventListener('input', (event) => {
+    if (event.isComposing) return;
+    if (event.inputType !== 'historyUndo' && event.inputType !== 'historyRedo') {
+      expandBeforeCaret(event.inputType === 'insertFromPaste');
+    }
     sync();
     detectTrigger();
   });
@@ -293,6 +319,8 @@
       }
     }
     if (e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      expandBeforeCaret(true);
+      sync();
       if (jump(e.shiftKey ? -1 : 1)) e.preventDefault();
     }
   });
@@ -324,7 +352,7 @@
     openPop('/', ta.selectionStart, '');
   };
   $('w-expand').onclick = () => {
-    const out = PRChecks.expandTokens(ta.value, people, ctx());
+    const out = expandEditorShortcuts(ta.value);
     if (out === ta.value) return say('Keine Kürzel zum Ersetzen.');
     if (!confirm('Kürzel (SUB1, @D …) im Text durch die aktuellen Angaben ersetzen? Danach folgen sie Änderungen nicht mehr.')) return;
     ta.value = out;

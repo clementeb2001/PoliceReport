@@ -657,12 +657,13 @@ test('writer: free text with SUB tokens, @ and / pickers, Tab fields, save as te
   await nav(page, 'Schreiben');
   await page.click('#w-text');
   await page.keyboard.type('SUB1 traf SUB2 in @O. ');
+  assert.equal(await page.inputValue('#w-text'), 'Max Muster traf Anna Beispiel in Bern. ');
   assert.equal(await page.textContent('#w-preview'), 'Max Muster traf Anna Beispiel in Bern. ');
   // "@" opens the token list, Enter inserts the highlighted entry
   await page.keyboard.type('@sub');
   await page.waitForSelector('#w-pop:not([hidden])');
   await page.keyboard.press('Enter');
-  assert.match(await page.inputValue('#w-text'), /in @O\. Max Muster$/);
+  assert.match(await page.inputValue('#w-text'), /in Bern\. Max Muster$/);
   // templates: Ctrl+J, filter, Enter; known data is filled in, other fields stay as {{…}}
   await page.keyboard.type(' ');
   await page.keyboard.press('Control+j');
@@ -680,7 +681,7 @@ test('writer: free text with SUB tokens, @ and / pickers, Tab fields, save as te
   await page.fill('#w-template-search', 'Identitätsüberprüfung');
   await page.locator('#w-template-person').selectOption({ label: 'SUB2 · Anna Beispiel' });
   await page.locator('#w-template-list button').first().click();
-  assert.match(await page.inputValue('#w-text'), /SUB2/);
+  assert.match(await page.inputValue('#w-text'), /Anna Beispiel/);
   assert.match(await page.textContent('#w-preview'), /Anna Beispiel/);
   // A personal template can be created, edited and deleted from the writing workspace.
   await page.click('#w-new-template');
