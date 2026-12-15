@@ -455,7 +455,7 @@ test(
 
 test('Studio 5: encrypted vault, attachment, DOCX and offline reload', { timeout: 120000 }, async () => {
   const { ctx, page, errors } = await open({ acceptDownloads: true });
-  await page.waitForFunction(() => window.policeReportReleaseReady?.(), null, { timeout: 90000 });
+  await page.waitForFunction(async () => navigator.serviceWorker.controller?.state === 'activated' && await window.policeReportReleaseReady?.(), null, { timeout: 90000 });
   await ctx.setOffline(true);
   await page.reload();
   await page.getByLabel('Vorgangstitel', { exact: true }).fill('FIKTIVER VORGANG');
