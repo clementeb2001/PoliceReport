@@ -166,7 +166,7 @@ body.workspace-next.dark-theme {
   }
   .workspace-next[data-workspace-view="overview"] .workspace .composer { grid-column: 1; grid-row: 1; }
   .workspace-next[data-workspace-view="overview"] .workspace .library { grid-column: 2; grid-row: 1; }
-  .workspace-next[data-workspace-view="overview"] .workspace .preview { display: none; }
+  .workspace-next[data-workspace-view="overview"]:not(.has-report) .workspace .preview { display: none; }
   body.workspace-next[data-workspace-view="overview"].focus-layout .workspace { grid-template-columns: minmax(0,1fr); }
   .workspace-next[data-workspace-view="overview"].focus-layout .workspace .library { display: none; }
 }
@@ -178,7 +178,7 @@ body.workspace-next.dark-theme {
 @media screen and (max-width: 760px) {
   .workspace-next .studio-bar nav { grid-template-columns: repeat(3,minmax(0,1fr)); }
   .workspace-next .workspace { padding-inline: 8px; gap: 8px; }
-  .workspace-next[data-workspace-view="overview"] .workspace .preview { display: none; }
+  .workspace-next[data-workspace-view="overview"]:not(.has-report) .workspace .preview { display: none; }
   .workspace-next .home-actions { grid-template-columns: 1fr; }
   .workspace-next .home-action { min-height: 0; padding: 11px; }
 }
@@ -186,4 +186,14 @@ body.workspace-next.dark-theme {
   body.workspace-next .workspace { padding: 0; }
   body.workspace-next:not(.forms-active) .workspace .preview,
   body.workspace-next:not(.forms-active) .workspace .preview .paper { border: 0; }
+}
+
+@media screen and (min-width:1180px) {
+  body.workspace-next[data-workspace-view="overview"].has-report:not(.focus-layout) .workspace {
+    grid-template-rows: minmax(0,1fr) minmax(0,1fr);
+  }
+  .workspace-next[data-workspace-view="overview"].has-report:not(.focus-layout) .workspace .composer { grid-row: 1 / 3; }
+  .workspace-next[data-workspace-view="overview"].has-report .workspace .preview { grid-column: 2; grid-row: 2; }
+  .workspace-next[data-workspace-view="overview"].has-report.focus-layout .workspace .preview { grid-column: 1; }
+  .workspace-next[data-workspace-view="overview"].has-report .preview .paper { min-height: 100px; }
 }
