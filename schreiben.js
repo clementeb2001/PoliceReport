@@ -866,7 +866,7 @@
     say(T("Neues Protokoll.","Nouveau rapport."));
     ta.focus();
   };
-  const captions={"Schreibassistent":"Assistant de rédaction","Schliessen":"Fermer","Kopfdaten anzeigen":"Afficher l’en-tête","Sprache des Protokolls":"Langue du rapport","Neues Protokoll":"Nouveau rapport","Ansicht":"Affichage","Bausteine":"Modèles","Falldaten":"Données","Fokus":"Concentration","Sprachprüfung":"Correction","Kopfdaten":"En-tête","Aktenzeichen":"Référence","Aktenzeichen Jahr":"Année du dossier","Aktenzeichen Nummer (6 Ziffern)":"Numéro du dossier (6 chiffres)","Datum":"Date","Uhrzeit":"Heure","Ort":"Lieu","Amtierende(r)":"Agent(e)","Jetzt":"Maintenant","Heutiges Datum und aktuelle Uhrzeit einsetzen":"Insérer la date et l’heure actuelles","+ Neu":"+ Nouveau","Bausteine suchen":"Rechercher un modèle","Bausteine suchen …":"Rechercher un modèle …","Kategorien":"Catégories","Für Person":"Pour","Sichern & Laden":"Sauvegarde et import","Vorlagen als Datei sichern oder wieder einlesen. Keine Falldaten in Vorlagen speichern.":"Exporter ou importer des modèles. Ne pas y enregistrer de données de dossier.","Vorlagen sichern":"Exporter","Vorlagen laden":"Importer","Protokolltext":"Texte du rapport","Nächstes offenes Feld":"Champ suivant","Vorschläge":"Suggestions","Drucken":"Imprimer","Word-Datei":"Fichier Word","Kopieren":"Copier","Personen":"Personnes","+ Person":"+ Personne","Fahrzeuge & Gegenstände":"Véhicules et objets","+ Fahrzeug":"+ Véhicule","+ Gegenstand":"+ Objet","Mit":"Utiliser","im Text einfügen. Nur mit aktivierter Entwurfssicherung bleiben Falldaten verschlüsselt erhalten.":"pour insérer des données. Seule la sauvegarde activée conserve un brouillon chiffré.","Protokolle schreiben · persönliches Hilfsmittel, nicht für den dienstlichen Einsatz ·":"Rédaction · outil personnel, hors usage professionnel ·","TT.MM.JJJJ":"JJ.MM.AAAA"};
+  const captions={"Schrift verkleinern":"Réduire le texte","Schrift vergrößern":"Agrandir le texte","Text suchen":"Rechercher","Zurück":"Précédent","Weiter":"Suivant","Rückgängig":"Annuler","Alle anzeigen":"Tout afficher","Nächstes Feld":"Champ suivant","Schreibassistent":"Assistant de rédaction","Schliessen":"Fermer","Kopfdaten anzeigen":"Afficher l’en-tête","Sprache des Protokolls":"Langue du rapport","Neues Protokoll":"Nouveau rapport","Ansicht":"Affichage","Bausteine":"Modèles","Falldaten":"Données","Fokus":"Concentration","Sprachprüfung":"Correction","Kopfdaten":"En-tête","Aktenzeichen":"Référence","Aktenzeichen Jahr":"Année du dossier","Aktenzeichen Nummer (6 Ziffern)":"Numéro du dossier (6 chiffres)","Datum":"Date","Uhrzeit":"Heure","Ort":"Lieu","Amtierende(r)":"Agent(e)","Jetzt":"Maintenant","Heutiges Datum und aktuelle Uhrzeit einsetzen":"Insérer la date et l’heure actuelles","+ Neu":"+ Nouveau","Bausteine suchen":"Rechercher un modèle","Bausteine suchen …":"Rechercher un modèle …","Kategorien":"Catégories","Für Person":"Pour","Sichern & Laden":"Sauvegarde et import","Vorlagen als Datei sichern oder wieder einlesen. Keine Falldaten in Vorlagen speichern.":"Exporter ou importer des modèles. Ne pas y enregistrer de données de dossier.","Vorlagen sichern":"Exporter","Vorlagen laden":"Importer","Protokolltext":"Texte du rapport","Nächstes offenes Feld":"Champ suivant","Vorschläge":"Suggestions","Drucken":"Imprimer","Word-Datei":"Fichier Word","Kopieren":"Copier","Personen":"Personnes","+ Person":"+ Personne","Fahrzeuge & Gegenstände":"Véhicules et objets","+ Fahrzeug":"+ Véhicule","+ Gegenstand":"+ Objet","Mit":"Utiliser","im Text einfügen. Nur mit aktivierter Entwurfssicherung bleiben Falldaten verschlüsselt erhalten.":"pour insérer des données. Seule la sauvegarde activée conserve un brouillon chiffré.","Protokolle schreiben · persönliches Hilfsmittel, nicht für den dienstlichen Einsatz ·":"Rédaction · outil personnel, hors usage professionnel ·","TT.MM.JJJJ":"JJ.MM.AAAA"};
   const translateUI=[];
   for(const node of document.querySelectorAll('body *:not(script)')){
     for(const child of node.childNodes){
@@ -890,7 +890,7 @@
     document.documentElement.lang=l;
     document.title=T('PoliceReport · Protokoll schreiben','PoliceReport · Rédiger un rapport');
     translateUI.forEach(fn=>fn());
-    ta.placeholder=T(hint,'Commencez à écrire.\n@ pour les données du dossier.\n/ en début de ligne pour les modèles.\nTab pour le champ suivant.');
+    ta.placeholder=T(hint,'Commencez à écrire …\n\n@ pour les données  ·  / pour les modèles  ·  Tab pour les champs');
     $('draft').textContent=activeKey?T('Entwurf aktiv','Sauvegarde active'):T('Entwurf','Brouillon');
     updateReady();refreshInfo();renderPeople();renderRecords();renderPersonChoice();closePop();
     loadTemplates();
@@ -924,6 +924,7 @@
   }
   function expand(text) { return text.replace(tokenRx,resolveToken); }
   function expandTyped(e) {
+    if(applying)return;
     if (e.isComposing || ta.selectionStart!==ta.selectionEnd || e.inputType?.startsWith('delete')) return;
     const end=ta.selectionStart, left=ta.value.slice(0,end);
     if (!e.inputType || e.data?.length>1 || e.inputType==='insertFromPaste') {
@@ -998,12 +999,140 @@
       if(date.getUTCDate()!==+m[1]||date.getUTCMonth()+1!==+m[3])hits.push({start:m.index,end:m.index+m[0].length,original:m[0],message:T('Ungültiges Datum. Quelle prüfen.','Date invalide. Vérifiez la source.'),kind:'facts',suggestions:[]});
     }
     rule(/[^.!?\n]+(?=[.!?\n]|$)/gu,T('Langer Satz. Lassen sich die einzelnen Vorgänge trennen?','Phrase longue. Pouvez-vous séparer les événements ?'),'length');
+
+    const seenLines=new Set();
+    for(const m of source.matchAll(/[^\n]+/g)){
+      const line=m[0].trim();
+      if(line.length<35)continue;
+      if(seenLines.has(line))hits.push({start:m.index,end:m.index+m[0].length,original:m[0],message:T('Dieser Absatz kommt bereits vor. Ist die Wiederholung beabsichtigt?','Ce paragraphe figure déjà dans le rapport. Est-ce volontaire ?'),kind:'style',suggestions:[]});
+      seenLines.add(line);
+    }
+    const concise=(rx,word)=>rule(rx,T('Kürzere Formulierung. Bitte den Sinn im Satz prüfen.','Formulation plus concise. Vérifiez le sens dans la phrase.'),'style',
+      m=>[m[0][0]===m[0][0].toUpperCase()?word[0].toUpperCase()+word.slice(1):word]);
+    if(lang==='de'){
+      concise(/\bzum gegenwärtigen Zeitpunkt\b/giu,'jetzt');
+      concise(/\bunter Zuhilfenahme von\b/giu,'mit');
+      concise(/\bim Anschluss daran\b/giu,'danach');
+      concise(/\bin der Zeit von\b/giu,'von');
+      concise(/\baus diesem Grund\b/giu,'deshalb');
+      concise(/\baufgrund der Tatsache, dass\b/giu,'weil');
+      concise(/\bzum Zwecke der\b/giu,'zur');
+      rule(/\b(?:gab an|erklärte|bestätigte|berichtete|sagte) dass\b/giu,'Vor dem Nebensatz mit „dass“ steht ein Komma.','grammar',m=>[m[0].replace(/ dass$/i,', dass')]);
+      rule(/\b(?:man konnte feststellen|es wurde festgestellt|es wurde mitgeteilt)\b/giu,'Wer hat das beobachtet oder mitgeteilt? Wenn bekannt, die Quelle nennen.');
+      rule(/\b(?:ca\.|circa|etwa|ungefähr) (?:ca\.|circa|etwa|ungefähr|rund) /giu,'Eine Näherungsangabe genügt.','style',m=>[m[0].split(' ')[0]+' ']);
+    }else{
+      concise(/\bà l’heure actuelle\b/giu,'actuellement');
+      concise(/(?<!\p{L})à l['’]heure actuelle\b/giu,'actuellement');
+      concise(/\ben raison du fait que\b/giu,'parce que');
+      concise(/\bdans le cadre de la\b/giu,'lors de la');
+      concise(/\bpar la suite\b/giu,'ensuite');
+      concise(/\bau moyen de\b/giu,'avec');
+      rule(/\b(?:il a été constaté|il nous a été signalé|il a été rapporté)(?!\p{L})/giu,'Qui a constaté ou signalé ces faits ? Précisez la source si elle est connue.');
+      rule(/\b(?:la victime|la personne|la conductrice) a été (?:entendu|interpellé|informé|transporté)(?!\p{L})/giu,'Vérifiez l’accord du participe passé au féminin.','grammar',m=>[m[0]+'e']);
+    }
+    rule(/\{\{[^{}\n]+\}\}/gu,T('Offenes Vorlagenfeld. Mit Tab zur nächsten Lücke springen.','Champ du modèle à compléter. Tab passe au champ suivant.'),'facts');
+    rule(/\b(?:[01]?\d|2[0-3])(?:h|:)[6-9]\d\b/gu,T('Minuten müssen zwischen 00 und 59 liegen.','Les minutes doivent être comprises entre 00 et 59.'),'facts');
+    rule(/(?<!\p{L})(\p{L}{3,})(?:[ \t]+\1)(?!\p{L})/giu,T('Unbeabsichtigte Wiederholung?','Répétition involontaire ?'),'grammar',m=>[m[1]]);
+
     return hits.filter(h=>h.kind!=='length'||h.original.trim().split(/\s+/).length>32);
   }
 
   const assistant=$('assistant'),results=$('results');
   let worker,serial=0,delay,filter='all',ignored=new Set(),busy=false,pending=false;
+
+  const marks=$('marks'),undoStack=[];
+  function clearFixes(){
+    undoStack.length=0;$('undo-fix').disabled=true;
+  }
+  function syncMarks(){
+    marks.style.width=ta.clientWidth+'px';
+    marks.scrollTop=ta.scrollTop;
+  }
+  new ResizeObserver(syncMarks).observe(ta);
+  ta.addEventListener('scroll',syncMarks);
+  function paint(source,hits){
+    const fragment=document.createDocumentFragment();
+    let last=0;
+    for(const h of hits){
+      if(h.start<last||h.start===h.end)continue;
+      fragment.append(source.slice(last,h.start),el('mark',{class:h.kind||'grammar',text:h.original}));
+      last=h.end;
+    }
+    fragment.append(source.slice(last)+'\n');
+    marks.replaceChildren(fragment);
+    syncMarks();
+  }
+  function quoteSpans(source){
+    const ranges=[];
+    for(const q of source.matchAll(/„[^“]*?(?:“|$)|«[^»]*?(?:»|$)|“[^”]*?(?:”|$)|"[^"]*(?:"|$)|»[^«]*(?:«|$)/gu))
+      ranges.push([q.index,q.index+q[0].length]);
+    return ranges;
+  }
+  let fontSize=17,applying=false;
+  for(const [id,diff] of [['larger',1],['smaller',-1]]){
+    $(id).onclick=()=>{
+      fontSize=Math.max(14,Math.min(26,fontSize+diff));
+      document.body.style.setProperty('--size',fontSize+'px');
+      $('smaller').disabled=fontSize===14;$('larger').disabled=fontSize===26;
+      ta.focus();syncMarks();
+    };
+  }
+  function reveal(start,end){
+    ta.focus();ta.setSelectionRange(start,end);
+    const mirror=ta.cloneNode(false);
+    mirror.removeAttribute('id');mirror.removeAttribute('autofocus');
+    const style=getComputedStyle(ta);
+    Object.assign(mirror.style,{position:'fixed',visibility:'hidden',height:'1px',minHeight:'0',width:ta.clientWidth+'px',font:style.font,padding:style.padding,lineHeight:style.lineHeight,border:'none',overflow:'hidden'});
+    mirror.value=ta.value.slice(0,start)+'|';document.body.append(mirror);
+    ta.scrollTop=mirror.scrollHeight-ta.clientHeight/2;mirror.remove();
+  }
+  const query=$('query');
+  function searchText(direction){
+    if(!query.value){$('found').textContent='';return;}
+    const rx=new RegExp(query.value.replace(/[.*+?^$()|[\]\\]/g,'\\  function closeAssistant(){'),'giu');
+    const matches=Array.from(ta.value.matchAll(rx));
+    if(!matches.length){$('found').textContent='0';return;}
+    let i=direction<0?matches.findLastIndex(m=>m.index<ta.selectionStart):matches.findIndex(m=>m.index>=(direction?ta.selectionEnd:0));
+    if(i<0)i=direction<0?matches.length-1:0;
+    const pos=matches[i].index;
+    reveal(pos,pos+matches[i][0].length);
+    $('found').textContent=(i+1)+' / '+matches.length;
+    query.focus();
+  }
+  $('find').onclick=()=>{$('findbar').hidden=false;query.focus();query.select();};
+  function endSearch(){query.value='';$('found').textContent='';$('findbar').hidden=true;}
+  $('end-find').onclick=()=>{endSearch();ta.focus();};
+  query.oninput=()=>searchText(0);
+  ta.addEventListener('input',()=>{if(!$('findbar').hidden)endSearch();});
+  query.onkeydown=e=>{
+    if(e.key==='Escape'){e.preventDefault();$('end-find').click();}
+    if(e.key==='Enter'){e.preventDefault();searchText(e.shiftKey?-1:1);}
+  };
+  $('next').onclick=()=>searchText(1);
+  $('prev').onclick=()=>searchText(-1);
+  document.addEventListener('keydown',e=>{
+    if(document.querySelector('dialog[open]'))return;
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='f'){e.preventDefault();$('find').click();}
+    if(e.key==='F7'){e.preventDefault();$('proof').click();}
+  });
+  function fix(m,value){
+    if(ta.value.slice(m.start,m.end)!==m.original)return;
+    applying=true;
+    try{
+      ta.setRangeText(value,m.start,m.end,'end');
+      ta.dispatchEvent(new Event('input',{bubbles:true}));
+      refreshInfo();schedule();queueCheck(0);
+    }finally{applying=false;}
+  }
+  $('undo-fix').onclick=()=>{
+    const m=undoStack.pop();
+    if(m){fix(m,m.restore);reveal(m.start,m.start+m.restore.length);}
+    $('undo-fix').disabled=!undoStack.length;
+  };
+  $('reset-ignore').onclick=()=>{ignored.clear();filter='all';queueCheck(0);};
+
   function closeAssistant(){
+    marks.replaceChildren();clearFixes();endSearch();$('reset-ignore').disabled=true;
     clearTimeout(delay);serial++;worker?.terminate();worker=null;busy=pending=false;
     assistant.hidden=true;results.replaceChildren();ignored.clear();
     document.body.classList.remove('reviewing');$('proof').setAttribute('aria-expanded','false');
@@ -1027,7 +1156,16 @@
   function drawHints(source,items){
     const labels={all:T('Alle','Tout'),grammar:T('Sprache','Langue'),style:T('Stil','Style'),facts:T('Daten','Données')};
     const key=h=>[h.start,h.original,h.message].join('|');
-    const hits=items.filter(h=>!ignored.has(key(h))).sort((a,b)=>a.start-b.start);
+    const quotes=quoteSpans(source);
+    const unique=new Set();
+    const names=new Set(people.filter(Boolean).flatMap(p=>p.name.toLocaleLowerCase(lang).split(/\s+/)).filter(n=>n.length>2));
+    const hits=items.filter(h=>{
+      if(!h.kind && names.has(h.original.toLocaleLowerCase(lang)) && /spell|typo|orthograph|rechtschreib|morfologik/i.test(h.rule+' '+h.category))return false;
+      const range=h.start+'-'+h.end;
+      if(unique.has(range)||ignored.has(key(h)))return false;
+      unique.add(range);return true;
+    }).sort((a,b)=>a.start-b.start);
+    $('reset-ignore').disabled=ignored.size===0;
     const group=h=>h.kind==='length'?'style':h.kind||'grammar';
     const tabs=el('div',{class:'chips'});
     for(const [id,title] of Object.entries(labels)){
@@ -1036,36 +1174,55 @@
     }
     results.replaceChildren(tabs);
     const visible=hits.filter(h=>filter==='all'||group(h)===filter);
+    paint(source,visible);
     if(!visible.length)results.append(el('span',{class:'muted',text:T('Keine weiteren Hinweise in dieser Ansicht.','Aucune autre remarque dans cette vue.')}));
     for(const m of visible){
       const show=()=>{
         if(ta.value!==source)return false;
-        ta.focus();ta.setSelectionRange(m.start,m.end);
-        const mirror=ta.cloneNode(false);
-        mirror.removeAttribute('id');mirror.removeAttribute('autofocus');
-        const style=getComputedStyle(ta);
-        Object.assign(mirror.style,{position:'fixed',visibility:'hidden',height:'1px',minHeight:'0',width:ta.clientWidth+'px',font:style.font,padding:style.padding,lineHeight:style.lineHeight,border:'none',overflow:'hidden'});
-        mirror.value=source.slice(0,m.start)+'|';document.body.append(mirror);
-        ta.scrollTop=mirror.scrollHeight-ta.clientHeight/2;mirror.remove();return true;
+        reveal(m.start,m.end);return true;
       };
       const card=el('article',{class:'hint'},el('small',{text:labels[group(m)]+' · '+T('Zeile ','Ligne ')+source.slice(0,m.start).split('\n').length}),
         el('button',{class:'excerpt',text:m.original.trim().slice(0,100)||T('Textstelle','Passage'),onclick:show}),
         el('p',{text:m.message}));
-      const quoted=/[„“”«»"]/.test(source.slice(0,m.end).split('\n').pop());
-      if(quoted && m.suggestions.length)card.append(el('small',{text:T('Wörtliche Zitate unverändert lassen.','Conservez les citations verbatim.')})); 
-      for(const replacement of rankedSuggestions(m).slice(0,3)){
+      const quoted=quotes.some(([a,b])=>m.start<b&&m.end>=a);
+      const context=el('div',{class:'example'});
+      const prev=source.slice(Math.max(0,m.start-35),m.start),next=source.slice(m.end,m.end+35);
+      if(m.original.length<100){
+        context.append(m.start>35?'…'+prev:prev,el('mark',{text:m.original}),m.end+35<source.length?next+'…':next);
+        card.append(context);
+      }
+      if(quoted && m.suggestions.length)card.append(el('small',{text:T('Zitat geschützt. Wortlaut mit der Quelle abgleichen.','Citation protégée. Vérifiez le texte original.')})); 
+      for(const replacement of quoted?[]:rankedSuggestions(m).slice(0,3)){
         card.append(el('button',{class:'suggest',text:replacement||T('Entfernen','Supprimer'),onclick:()=>{
-          if(show()){insertAt(replacement,m.start,m.end);queueCheck(0);}
+          if(show()){
+            undoStack.push({start:m.start,end:m.start+replacement.length,original:replacement,restore:m.original});
+            if(undoStack.length>40)undoStack.shift();$('undo-fix').disabled=false;fix(m,replacement);
+          }
         }}));
       }
       card.append(el('button',{class:'skip',text:T('Ignorieren','Ignorer'),onclick:()=>{ignored.add(key(m));drawHints(source,items);}}));
+      card.dataset.start=m.start;card.dataset.end=m.end;
       results.append(card);
     }
   }
+  ta.addEventListener('click',()=>{
+    if(assistant.hidden)return;
+    const pos=ta.selectionStart;
+    let selected=false;
+    for(const card of results.querySelectorAll('.hint')){
+      const active=!selected && pos>=Number(card.dataset.start)&&pos<=Number(card.dataset.end);
+      card.classList.toggle('selected',active);
+      if(active){
+        selected=true;
+        const top=card.getBoundingClientRect().top-assistant.getBoundingClientRect().top;
+        assistant.scrollTop+=top-12;
+      }
+    }
+  });
   function queueCheck(ms=700){
     if(assistant.hidden)return;
     const id=++serial;
-    clearTimeout(delay);pending=false;ignored.clear();
+    clearTimeout(delay);pending=false;marks.replaceChildren();
     const source=ta.value;
     results.textContent=source.trim()?T('Lokale Prüfung läuft …','Vérification locale …'):T('Schreibe im Textfeld. Hinweise erscheinen hier.','Écrivez dans le rapport pour obtenir des conseils.');
     if(!source.trim())return;
@@ -1084,13 +1241,14 @@
           if(pending)return queueCheck(0);
           if(id!==serial||source!==ta.value)return;
           if(data.error)return fail();
-          drawHints(source,[...data.matches,...reportHints(source)]);
+          const hints=reportHints(source);
+          drawHints(source,[...hints.filter(h=>h.kind==='facts'),...data.matches,...hints.filter(h=>h.kind!=='facts')]);
         };
         worker.postMessage({type:'check',language:lang,text:source,id});
       }catch{fail();}
     },ms);
   }
-  ta.addEventListener('input',()=>queueCheck());
+  ta.addEventListener('input',()=>{if(!applying)clearFixes();queueCheck();});
   $('toggle-head').onclick=()=>{
     const hidden=document.body.classList.toggle('compact-head');
     $('toggle-head').setAttribute('aria-pressed',String(hidden));

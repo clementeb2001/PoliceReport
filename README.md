@@ -32,3 +32,9 @@ CHROMIUM_PATH=/opt/pw-browsers/chromium npm test
 Dateien: `index.html`, `schreiben.js`, `schreiben.css`, `data.js` (Standard-Bausteine), `checks.js` (Platzhalter, Geschlechts-Anpassung), `features.js` (Varianten/Optionen), `version.js` (Release, bei jeder Änderung hochzählen), `sw.js`.
 
 Die frühere, grössere Version (Übersicht, Zeitstrahl, Word-Formulare, Bildakte, Tresor) liegt im Git-Tag `alt-v42`.
+
+## Schreibansicht v46
+
+- F7 öffnet den Assistenten. Bei geöffnetem Assistenten werden Fundstellen nach einer Schreibpause im Text markiert. Ein Klick in die Markierung zeigt den zugehörigen Hinweis. Mit den Filtern lassen sich Sprache, Stil und Daten einzeln ansehen.
+- Für erkannte Zitate werden keine direkten Ersetzungen angeboten. Die Erkennung basiert auf Anführungszeichen. Hinweise und Zitatgrenzen bleiben zu prüfen. Rückgängig gilt für die letzten übernommenen Vorschläge bis zur nächsten eigenen Eingabe oder bis zum Schließen des Assistenten.
+- Strg+F oder ⌘F durchsucht den Text. Enter springt weiter, Umschalt+Enter zurück. A− und A+ ändern nur die Anzeige.

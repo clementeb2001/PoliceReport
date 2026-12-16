@@ -267,6 +267,23 @@ test('shortcuts, stable references, focus and encrypted recovery',async()=>{
   assert.deepEqual(page.errors,[]);
   await page.context().close();
 });
+test('search, zoom and compact layout preserve the document',async()=>{
+  const page=await open();
+  const sentence='Testfall A. Testfall B.';
+  await page.fill('#text',sentence);await page.click('#find');await page.fill('#query','Testfall');
+  assert.equal(await page.innerText('#found'),'1 / 2');
+  await page.click('#next');assert.equal(await page.innerText('#found'),'2 / 2');
+  await page.click('#end-find');await page.click('#larger');
+  assert.equal(await page.locator('#text').evaluate(el=>getComputedStyle(el).fontSize),'18px');
+  await page.click('#toggle-focus');await page.click('#toggle-focus');
+  for(const width of [390,768,1280]){
+    await page.setViewportSize({width,height:820});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'overflow '+width);
+  }
+  assert.equal(await page.inputValue('#text'),sentence);
+  assert.deepEqual(page.errors,[]);
+  await page.context().close();
+});
 test('offline test: keep last', async () => {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
@@ -288,12 +305,25 @@ test('offline test: keep last', async () => {
     assert.ok(await page.locator('#results p').count(),await page.innerText('#results'));
     const de=language==='de';
     await page.fill('#text',de?'Der Zeuge haben das Fharzeug gesehen. 31.02.2026':'Les témoins a vu le véhiculle. 31.02.2026');
-    const card=page.locator('.hint').filter({hasText:de?'Fharzeug':'véhiculle'}).first();
+    const card=page.locator('.hint').filter({has:page.locator('.excerpt',{hasText:de?'Fharzeug':'véhiculle'})}).first();
     await card.waitFor({timeout:15000});
     assert.equal(await card.locator('.suggest').first().textContent(),de?'Fahrzeug':'véhicule');
     assert.match(await page.innerText('#results'),de?/Ungültiges Datum/:/Date invalide/);
     await page.getByRole('button',{name:de?'Der Zeuge hat':'Les témoins ont',exact:true}).click();
     assert.equal(await page.inputValue('#text'),de?'Der Zeuge hat das Fharzeug gesehen. 31.02.2026':'Les témoins ont vu le véhiculle. 31.02.2026');
+    await page.click('#undo-fix');
+    assert.equal(await page.inputValue('#text'),de?'Der Zeuge haben das Fharzeug gesehen. 31.02.2026':'Les témoins a vu le véhiculle. 31.02.2026');
+    await page.fill('#text',de?'„Der Zeuge haben“':'«Les témoins a»');
+    await page.waitForSelector('#results .hint');
+    assert.equal(await page.locator('#results .suggest').count(),0);
+    if(de){
+      await page.fill('#text','Absatz mit fiktiven Daten.\n'.repeat(45)+'Der Zeuge haben den Ort verlassen.');
+      await page.waitForSelector('#marks mark');
+      await page.click('#larger');
+      await page.locator('#results .excerpt').filter({hasText:'Der Zeuge haben'}).click();
+      await page.waitForFunction(()=>document.querySelector('#marks').scrollTop>0);
+      assert.ok(await page.evaluate(()=>Math.abs(document.querySelector('#text').scrollTop-document.querySelector('#marks').scrollTop)<2));
+    }
     await page.keyboard.press('Escape');
     assert.equal(await page.isVisible('#assistant'),false);
   }
