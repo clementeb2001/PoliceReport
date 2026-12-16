@@ -73,3 +73,19 @@ test('grammatical form follows the genders; Anrede and er/sie tokens', () => {
     'Frau Beispiel: sie'
   );
 });
+
+test('feminize: masculine template wording becomes feminine, fields and tokens stay untouched', () => {
+  const f = (x, l = 'de') => C.feminize(x, l);
+  assert.equal(
+    f('Der Beschuldigte {{Person}} gab an, er habe sein Handy verloren. Dem Beschuldigten wurde ihm bekannt gegeben.'),
+    'Die Beschuldigte {{Person}} gab an, sie habe ihr Handy verloren. Der Beschuldigten wurde ihr bekannt gegeben.'
+  );
+  assert.equal(f('Herr SUB1.Name, der Zeuge, sagte aus.'), 'Frau SUB1.Name, die Zeugin, sagte aus.');
+  assert.equal(f('Den mutmasslichen Täter sah der Lenker.'), 'Die mutmassliche Täterin sah die Lenkerin.');
+  assert.equal(f('Ein Beschuldigter, einem Geschädigten, des Verdächtigen'), 'Eine Beschuldigte, einer Geschädigten, der Verdächtigen');
+  // protected: data tokens and open fields
+  assert.equal(f('Am @D in @O: der Täter {{Täter}} SUB2.Vorname'), 'Am @D in @O: die Täterin {{Täter}} SUB2.Vorname');
+  // plural article forms are not touched
+  assert.equal(f('Die Täter und die Beschuldigten'), 'Die Täter und die Beschuldigten');
+  assert.equal(f('Il a été interpellé. Le prévenu.', 'fr'), 'Elle a été interpellée. La prévenue.');
+});
