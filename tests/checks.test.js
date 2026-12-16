@@ -89,3 +89,10 @@ test('feminize: masculine template wording becomes feminine, fields and tokens s
   assert.equal(f('Die Täter und die Beschuldigten'), 'Die Täter und die Beschuldigten');
   assert.equal(f('Il a été interpellé. Le prévenu.', 'fr'), 'Elle a été interpellée. La prévenue.');
 });
+
+test('feminize: interpreters, lawyers, doctors, police officers', () => {
+  const f = (x) => C.feminize(x, 'de');
+  assert.equal(f('Der Dolmetscher übersetzte. Dem Dolmetscher wurde gedankt.'), 'Die Dolmetscherin übersetzte. Der Dolmetscherin wurde gedankt.');
+  assert.equal(f('Den Rechtsanwalt und des Arztes, ein Polizist, dem Polizisten'), 'Die Rechtsanwältin und der Ärztin, eine Polizistin, der Polizistin');
+  assert.equal(f('Die Dolmetscher (Mehrzahl)'), 'Die Dolmetscher (Mehrzahl)');
+});
