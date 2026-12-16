@@ -67,7 +67,7 @@ self.addEventListener('fetch', (e) => {
     );
     return;
   }
-  if(url.href===new URL('./local-model.js?v=51',scope).href){
+  if(url.href===new URL('./local-model.js?v=52',scope).href){
     e.respondWith(caches.open(CACHE).then(c=>c.match(url.href)).then(r=>r?new Response(r.body,{headers:{
       'Content-Type':'text/javascript',
       'Content-Security-Policy':"default-src 'none'; script-src blob: 'wasm-unsafe-eval'; worker-src blob:; connect-src blob:"

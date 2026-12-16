@@ -76,3 +76,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## Automatische Wortkorrektur ab v52
+
+Ein Leerzeichen löst die Korrektur aus. Häufige Tippfehler und selbst gewählte Ersetzungen werden sofort korrigiert. Die lokale Prüfung ergänzt eindeutige Schreibvorschläge nach kurzer Berechnung. Mehrdeutiges bleibt zur Auswahl markiert. Vollständig großgeschriebene Wörter, erkannte Zitate und eingetragene Namen bleiben geschützt. Direkt danach mit Strg+Z, ⌘Z oder dem Rückgängig-Pfeil zurücknehmen. Kein KI-Download nötig.

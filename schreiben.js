@@ -299,7 +299,9 @@
     } else insertAt(it.text, from, to);
   }
   ta.addEventListener('input', (e) => {
+    const beforeExpansion=ta.value;
     expandTyped(e);
+    if(beforeExpansion!==ta.value)expandedInputs.add(e);
     popIndex = 0;
     updatePop();
     refreshInfo();
@@ -1074,20 +1076,108 @@
   function canLearn(word){
     return /^\p{L}[\p{L}\p{M}]+$/u.test(word)&&!uppercaseWords(word).length;
   }
-  function applyLearned(e){
-    if(applying||!autoWords.size||e.isComposing||!e.isTrusted||ta.selectionStart!==ta.selectionEnd||
-      !['insertText','insertLineBreak','insertParagraph'].includes(e.inputType)||e.data?.length>1)return;
-    const end=ta.selectionStart;
-    const match=ta.value.slice(0,end).match(/(?<![\p{L}\p{M}\d@/’'‐‑&-])([\p{L}\p{M}]+)([\s.,;:!?)])$/u);
-    if(!match)return;
-    const replacement=autoWords.get(lang+'|'+match[1]);
-    if(!replacement||/[\p{L}\p{M}\d]/u.test(ta.value[end]||'')||quoteSpans(ta.value).some(([a,b])=>match.index>=a&&match.index<b))return;
-    if(people.some(p=>p&&p.name.split(/\s+/).includes(match[1])))return;
-    const next=replacement+match[2];
-    ta.setRangeText(next,match.index,end,'end');
-    rememberFix(match.index,match[0],next);
-    refreshInfo();
+
+  // Apply only explicit word boundaries typed in this editor, never a pasted report.
+  const expandedInputs=new WeakSet();
+  const waiting=new Map();
+  const common={
+    de:new Map(Object.entries({
+      nciht:'nicht',nichr:'nicht',nihct:'nicht',udn:'und',dsa:'das',dei:'die',wurdee:'wurde',
+      fharzeug:'Fahrzeug',fahrzueg:'Fahrzeug',fahrzeugg:'Fahrzeug',polzei:'Polizei',poliziei:'Polizei',
+      protokol:'Protokoll',geschriben:'geschrieben',geschriebn:'geschrieben',
+      geruffen:'gerufen',iergendwie:'irgendwie',ungefair:'ungefähr',wahrscheindlich:'wahrscheinlich',
+      nähmlich:'nämlich',anschliesssend:'anschliessend'
+    })),
+    fr:new Map(Object.entries({
+      'véhiculle':'véhicule',vehicule:'véhicule',pollice:'police',temoin:'témoin',témion:'témoin',
+      temoins:'témoins',apres:'après',arrivee:'arrivée',probléme:'problème',beacoup:'beaucoup',toujour:'toujours',
+      aujourdhui:'aujourd’hui',documment:'document',personnne:'personne'
+    }))
+  };
+  function spellingChoice(hit){
+    if(!hit||!['GERMAN_SPELLER_RULE','FR_SPELLING_RULE'].includes(hit.rule))return;
+    const word=hit.original;
+    if(word.length<4||word.length>48||!canLearn(word))return;
+    const lower=word.toLowerCase();
+    // Exactly one edit, including adjacent transposition.
+    function near(value){
+      if(!canLearn(value))return false;
+      const v=value.toLowerCase();
+      if(Math.abs(v.length-lower.length)>1)return false;
+      let i=0;
+      while(i<lower.length&&lower[i]===v[i])i++;
+      if(i===lower.length&&v===lower)return true;
+      if(v.length!==lower.length)return v.slice(i+Number(v.length>lower.length))===lower.slice(i+Number(v.length<lower.length));
+      return v.slice(i+1)===lower.slice(i+1)||
+        (lower[i]===v[i+1]&&lower[i+1]===v[i]&&lower.slice(i+2)===v.slice(i+2));
+    }
+    const candidates=[...new Set(hit.suggestions)].filter(near);
+    const exact=candidates.find(v=>v.toLowerCase()===lower);
+    if(exact)return exact;
+    if(candidates.length===1)return candidates[0];
   }
+  function protectedAt(index,word){
+    if(!canLearn(word)||word.slice(1)!==word.slice(1).toLowerCase())return true;
+    const left=ta.value.slice(0,index);
+    if(/(?:\S*[@/:\\]|\{\{[^{}]*|\b(?:Herr|Frau|Monsieur|Madame|Firma|Société)\s+)$/iu.test(left)||/\S*[@/\\]\S*$/u.test(left))return true;
+    if(quoteSpans(ta.value).some(([a,b])=>index>=a&&index<b))return true;
+    const known=[...people.filter(Boolean).flatMap(p=>[p.name,p.address]),ctx().officer,ctx().place];
+    return known.some(s=>s&&s.toLowerCase().split(/\s+/).includes(word.toLowerCase()));
+  }
+  function correctAt(index,word,replacement){
+    if(!replacement||word===replacement||ta.value.slice(index,index+word.length)!==word||protectedAt(index,word))return false;
+    const cursor=ta.selectionStart,delta=replacement.length-word.length;
+    ta.setRangeText(replacement,index,index+word.length,'preserve');
+    if(cursor>=index+word.length)ta.setSelectionRange(cursor+delta,cursor+delta);
+    rememberFix(index,word,replacement);
+    undoStack.at(-1).automatic=true;
+    refreshInfo();schedule();
+    return true;
+  }
+  function onBoundary(e){
+    if(applying||expandedInputs.has(e)||e.isComposing||!e.isTrusted||ta.selectionStart!==ta.selectionEnd||
+       !['insertText','insertLineBreak','insertParagraph'].includes(e.inputType)||e.data?.length>1)return;
+    const end=ta.selectionStart;
+    if(e.data!==' '){
+      const typed=ta.value.slice(0,end).match(/(?<![\p{L}\p{M}\d@/’'‐‑&-])([\p{L}\p{M}]+)[.,;:!?\n]$/u);
+      if(typed)correctAt(typed.index,typed[1],autoWords.get(lang+'|'+typed[1]));
+      return;
+    }
+    const match=ta.value.slice(0,end).match(/(?<![\p{L}\p{M}\d@/’'‐‑&-])([\p{L}\p{M}]+)([.,;:!?]? )$/u);
+    if(!match||/[\p{L}\p{M}\d]/u.test(ta.value[end]||''))return;
+    const word=match[1], index=match.index;
+    if(protectedAt(index,word))return;
+    const known=autoWords.get(lang+'|'+word);
+    let commonFix=common[lang].get(word.toLowerCase());
+    if(commonFix&&/^\p{Lu}/u.test(word))commonFix=commonFix[0].toUpperCase()+commonFix.slice(1);
+    const live=liveHits.find(h=>h.start===index&&h.original===word);
+    const replacement=known||commonFix||spellingChoice(live);
+    if(!correctAt(index,word,replacement)&&word.length>=4&&$('ready').dataset.ok==='true'){
+      waiting.set(index,{word,end});
+      if(waiting.size>100)waiting.delete(waiting.keys().next().value);
+    }
+  }
+  function completeWaiting(matches,source){
+    if(!waiting.size||document.activeElement!==ta||ta.selectionStart!==ta.selectionEnd)return false;
+    let changed=false;
+    for(const [index,{word,end}] of [...waiting].sort((a,b)=>b[0]-a[0])){
+      if(end>source.length||source.slice(0,end)!==ta.value.slice(0,end))continue;
+      waiting.delete(index);
+      const hit=matches.find(h=>h.start===index&&h.original===word);
+      if(correctAt(index,word,spellingChoice(hit)))changed=true;
+    }
+    if(changed)waiting.clear();
+    return changed;
+  }
+  ta.addEventListener('beforeinput',e=>{
+    if(e.isComposing||ta.selectionStart!==ta.selectionEnd||ta.selectionEnd!==ta.value.length||e.inputType!=='insertText')waiting.clear();
+  });
+  ta.addEventListener('blur',()=>waiting.clear());
+  ta.addEventListener('keydown',e=>{
+    if((e.metaKey||e.ctrlKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'&&undoStack.length){
+      e.preventDefault();waiting.clear();$('undo-fix').click();
+    }
+  });
   function rememberFix(start,original,replacement){
     undoStack.push({start,end:start+replacement.length,original:replacement,restore:original});
     if(undoStack.length>40)undoStack.shift();
@@ -1236,7 +1326,15 @@
   }
   $('undo-fix').onclick=()=>{
     const m=undoStack.pop();
-    if(m){fix(m,m.restore);reveal(m.start,m.start+m.restore.length);}
+    if(m){
+      const pos=ta.selectionEnd;
+      fix(m,m.restore);
+      if(m.automatic){
+        ta.focus();
+        const restored=pos>=m.end?pos+m.restore.length-m.original.length:pos;
+        ta.setSelectionRange(restored,restored);
+      }else reveal(m.start,m.start+m.restore.length);
+    }
     $('undo-fix').disabled=!undoStack.length;$('undo-ai').hidden=!undoStack.length;
   };
   $('reset-ignore').onclick=()=>{ignored.clear();filter='all';queueCheck(0);};
@@ -1245,6 +1343,7 @@
     assistant.hidden=true;filter='all';results.replaceChildren();hideQuick();
     document.body.classList.remove('reviewing');$('proof').setAttribute('aria-expanded','false');
     if(!reset){queueCheck(0);return;}
+    waiting.clear();
     liveHits=[];liveSource='';
     marks.replaceChildren();clearFixes();endSearch();$('reset-ignore').disabled=true;
     clearTimeout(delay);serial++;worker?.terminate();worker=null;busy=pending=false;
@@ -1367,6 +1466,7 @@
         worker.onerror=fail;
         worker.onmessage=({data})=>{
           busy=false;
+          if(!data.error&&completeWaiting(data.matches,source))return queueCheck(0);
           if(pending)return queueCheck(0);
           if(id!==serial||source!==ta.value)return;
           if(data.error)return fail();
@@ -1378,7 +1478,7 @@
     },ms);
   }
   ta.addEventListener('input',e=>{
-    if(!applying){clearFixes();applyLearned(e);}
+    if(!applying){clearFixes();onBoundary(e);}
     queueCheck(e.isComposing?900:/[\s.,;:!?]$/u.test(e.data||'')?0:260);
   });
   $('toggle-head').onclick=()=>{
@@ -1442,7 +1542,7 @@
     });
   }
   function localSession(system,progress,signal){
-    const worker=new Worker('./local-model.js?v=51');
+    const worker=new Worker('./local-model.js?v=52');
     return {
       destroy(){worker.terminate();},
       prompt(text){
