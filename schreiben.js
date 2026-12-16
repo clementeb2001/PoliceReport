@@ -305,7 +305,12 @@
     refreshInfo();
   });
   ta.addEventListener('click', updatePop);
-  ta.addEventListener('blur', () => setTimeout(closePop, 120));
+  let hideSuggestions;
+  ta.addEventListener('focus',()=>clearTimeout(hideSuggestions));
+  ta.addEventListener('blur',()=>{
+    clearTimeout(hideSuggestions);
+    hideSuggestions=setTimeout(()=>{if(document.activeElement!==ta)closePop();},120);
+  });
   ta.addEventListener('keydown', (e) => {
     if(e.isComposing)return;
     if((pop.hidden||!popItems.length)&&['Enter','Tab'].includes(e.key) && ta.selectionStart===ta.selectionEnd){
@@ -1437,7 +1442,7 @@
     });
   }
   function localSession(system,progress,signal){
-    const worker=new Worker('./local-model.js?v=50');
+    const worker=new Worker('./local-model.js?v=51');
     return {
       destroy(){worker.terminate();},
       prompt(text){

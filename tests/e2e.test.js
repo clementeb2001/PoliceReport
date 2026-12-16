@@ -117,6 +117,10 @@ test('@ inserts persons, personalia and vehicles; / inserts a template', async (
   await page.keyboard.type('Beteiligt: @');
   assert.equal(await page.locator('#pop').isVisible(), true);
   await page.keyboard.type('FZG');
+  // Return to the editor before the previous blur timer expires.
+  await page.evaluate(()=>{const t=document.querySelector('#text');t.blur();t.focus();});
+  await page.waitForTimeout(170);
+  assert.equal(await page.locator('#pop').isVisible(),true);
   await page.keyboard.press('Enter');
   assert.match(await page.inputValue('#text'), /VW Golf, schwarz \(BE 123456\)/);
   await page.keyboard.type(' und @Personalien');
