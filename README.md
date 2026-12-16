@@ -17,10 +17,14 @@ Live: https://clementeb2001.github.io/PoliceReport/
 - **Kopfdaten**: Aktenzeichen `JDA JAHR/NNNNNN-1`, Datum, Uhrzeit, Ort, Amtierende(r). Pro Baustein lässt sich festlegen, welche Felder automatisch aus den Kopfdaten kommen und welche Pflichtfelder sind.
 - **Ausgabe**: Drucken, Word-Datei (.docx) oder Kopieren. Offene Felder werden vorher gemeldet.
 
+## Bausteine sichern
+
+Unter «Sichern & Laden» legst du einmal eine Sicherungsdatei fest, zum Beispiel in deinem Dokumente-Ordner. Danach schreibt die App jede Änderung an Bausteinen, Favoriten und Kategorien automatisch in diese Datei (Chrome und Edge). Nach einem Browser-Neustart fragt der Browser bei der ersten Änderung einmal nach («Jetzt sichern»). Sind keine eigenen Bausteine im Browser vorhanden (zum Beispiel nach dem Löschen der Browserdaten), bietet die App an, die Sicherung wieder zu laden. In anderen Browsern zeigt die App ungesicherte Änderungen an und sichert per Download.
+
 ## Datenschutz
 
 Einmal online laden und auf „Offline bereit · DE / FR“ warten. Die App lädt feste Programmdateien und prüft auf Updates. Sie versendet keine Falldaten. Bei Bedarf anschließend die Netzwerkverbindung trennen. Browser-Erweiterungen, Systemdienste, Zwischenablage, Ausdrucke und exportierte Dateien liegen außerhalb der App.
- 
+
 Ohne aktivierte Sicherung bleiben Falldaten im Arbeitsspeicher. Unter „Entwurf“ lässt sich ein lokaler Speicherplatz mit Passwort aktivieren (AES-GCM, PBKDF2-SHA256). Nach Änderungen auf „Entwurf gesichert“ warten. Über „Entwurf“ wiederherstellen oder löschen. „Neues Protokoll“ beendet die automatische Sicherung und lässt den gesicherten Stand bestehen. Ohne Passwort oder nach Löschen der Browserdaten ist er nicht wiederherstellbar. Vorlagen, Favoriten und Kategorien werden unverschlüsselt lokal gespeichert. Keine Falldaten in Vorlagen eintragen.
 
 ## Entwicklung
@@ -29,7 +33,24 @@ Ohne aktivierte Sicherung bleiben Falldaten im Arbeitsspeicher. Unter „Entwurf
 CHROMIUM_PATH=/opt/pw-browsers/chromium npm test
 ```
 
-Dateien: `index.html`, `schreiben.js`, `schreiben.css`, `data.js` (Standard-Bausteine), `checks.js` (Platzhalter, Geschlechts-Anpassung), `features.js` (Varianten/Optionen), `version.js` (Release, bei jeder Änderung hochzählen), `sw.js`.
+```bash
+npm run format
+```
+
+| Datei                                      | Inhalt                                                                                  |
+| ------------------------------------------ | --------------------------------------------------------------------------------------- |
+| `index.html`, `schreiben.css`              | Seite und Gestaltung                                                                    |
+| `schreiben.js`                             | Bedienung: Editor, Bausteine, Personen, Ausgabe                                         |
+| `data.js`                                  | Standard-Bausteine DE/FR                                                                |
+| `text.js`                                  | Kürzel (SUB1, @D …), weibliche Form, Varianten und optionale Teile (ohne DOM, getestet) |
+| `hinweise.js`                              | Schreibhinweise (ohne DOM, getestet)                                                    |
+| `schutz.js`                                | Schutzprüfungen für KI und Korrekturen (ohne DOM, getestet)                             |
+| `word.js`                                  | Word-Export                                                                             |
+| `sicherung.js`                             | Sicherungsdatei für Bausteine                                                           |
+| `ki.js`, `local-model.js`                  | lokale KI                                                                               |
+| `entwurf.js`                               | verschlüsselter Entwurf                                                                 |
+| `proof-worker.js`, `lt_wasm*`, `*.pack.gz` | Offline-Rechtschreibprüfung                                                             |
+| `version.js`, `sw.js`                      | Release und Offline-Betrieb (bei jeder Änderung `v` hochzählen)                         |
 
 Die frühere, grössere Version (Übersicht, Zeitstrahl, Word-Formulare, Bildakte, Tresor) liegt im Git-Tag `alt-v42`.
 

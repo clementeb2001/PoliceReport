@@ -1,8 +1,6 @@
-*.gz
-*.wasm
+node_modules
+vendor
 lt_wasm.js
-*.md
-*.svg
-*.webmanifest
-vendor/
+*.min.js
+LingoTweaker-*
 package-lock.json

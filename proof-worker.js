@@ -117,4 +117,3 @@ async function handle(data) {
     self.postMessage({ id, error: String(e?.message || e) });
   }
 }
-

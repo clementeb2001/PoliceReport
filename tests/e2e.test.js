@@ -6,14 +6,24 @@ const test = require('node:test'),
   path = require('node:path'),
   { chromium } = require('playwright');
 const root = path.join(__dirname, '..');
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+const types = {
+  '.html': 'text/html',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.json': 'application/json',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.webmanifest': 'application/manifest+json'
+};
 let server, base, browser;
 test.before(async () => {
   server = http.createServer((req, res) => {
     const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     const f = path.join(root, p === '/' ? 'index.html' : p);
     if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return res.writeHead(404).end();
-    res.writeHead(200, { 'Content-Type': types[path.extname(f)] || 'application/octet-stream' }).end(fs.readFileSync(f));
+    res
+      .writeHead(200, { 'Content-Type': types[path.extname(f)] || 'application/octet-stream' })
+      .end(fs.readFileSync(f));
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   base = 'http://127.0.0.1:' + server.address().port + '/';
@@ -24,7 +34,11 @@ test.after(async () => {
   server?.close();
 });
 async function open() {
-  const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 1400, height: 900 }, serviceWorkers: 'block' });
+  const ctx = await browser.newContext({
+    acceptDownloads: true,
+    viewport: { width: 1400, height: 900 },
+    serviceWorkers: 'block'
+  });
   const page = await ctx.newPage();
   page.on('dialog', (d) => d.accept());
   const errors = [];
@@ -57,8 +71,11 @@ test('templates are listed alphabetically, favourites first', async () => {
   const sorted = [...titles].sort((a, b) => a.localeCompare(b, 'de', { sensitivity: 'base', numeric: true }));
   assert.deepEqual(titles, sorted);
   const last = titles.at(-1);
-  await page.locator('.tpl', { hasText: last }).getByRole('button', { name: /Favorit/ }).click();
-  assert.equal((await page.locator('.tpl-add').first().textContent()), last);
+  await page
+    .locator('.tpl', { hasText: last })
+    .getByRole('button', { name: /Favorit/ })
+    .click();
+  assert.equal(await page.locator('.tpl-add').first().textContent(), last);
   await page.context().close();
 });
 
@@ -118,9 +135,13 @@ test('@ inserts persons, personalia and vehicles; / inserts a template', async (
   assert.equal(await page.locator('#pop').isVisible(), true);
   await page.keyboard.type('FZG');
   // Return to the editor before the previous blur timer expires.
-  await page.evaluate(()=>{const t=document.querySelector('#text');t.blur();t.focus();});
+  await page.evaluate(() => {
+    const t = document.querySelector('#text');
+    t.blur();
+    t.focus();
+  });
   await page.waitForTimeout(170);
-  assert.equal(await page.locator('#pop').isVisible(),true);
+  assert.equal(await page.locator('#pop').isVisible(), true);
   await page.keyboard.press('Enter');
   assert.match(await page.inputValue('#text'), /VW Golf, schwarz \(BE 123456\)/);
   await page.keyboard.type(' und @Personalien');
@@ -139,9 +160,21 @@ test('Tab jumps to the next open field', async () => {
   await page.click('#text');
   await page.keyboard.press('Control+Home');
   await page.keyboard.press('Tab');
-  assert.equal(await page.evaluate(() => { const t = document.getElementById('text'); return t.value.slice(t.selectionStart, t.selectionEnd); }), '{{Eins}}');
+  assert.equal(
+    await page.evaluate(() => {
+      const t = document.getElementById('text');
+      return t.value.slice(t.selectionStart, t.selectionEnd);
+    }),
+    '{{Eins}}'
+  );
   await page.keyboard.press('Tab');
-  assert.equal(await page.evaluate(() => { const t = document.getElementById('text'); return t.value.slice(t.selectionStart, t.selectionEnd); }), '{{Zwei}}');
+  assert.equal(
+    await page.evaluate(() => {
+      const t = document.getElementById('text');
+      return t.value.slice(t.selectionStart, t.selectionEnd);
+    }),
+    '{{Zwei}}'
+  );
   await page.context().close();
 });
 
@@ -163,7 +196,11 @@ test('categories can be added, renamed, deleted and filter the list', async () =
   await page.locator('.chip', { hasText: 'Strassenverkehr' }).click();
   assert.deepEqual(await page.locator('.tpl-add').allTextContents(), ['Unfall']);
   await page.getByRole('button', { name: '✎ Kategorien' }).click();
-  await page.locator('#cat-dialog .cat-list li', { hasText: '' }).filter({ has: page.locator('input[value="Strassenverkehr"]') }).getByRole('button', { name: 'Löschen' }).click();
+  await page
+    .locator('#cat-dialog .cat-list li', { hasText: '' })
+    .filter({ has: page.locator('input[value="Strassenverkehr"]') })
+    .getByRole('button', { name: 'Löschen' })
+    .click();
   await page.locator('#cat-dialog').getByRole('button', { name: 'Schliessen' }).click();
   assert.equal(await page.locator('.chip', { hasText: 'Strassenverkehr' }).count(), 0);
   assert.ok((await page.locator('.tpl-add').count()) > 3, 'list is back to all templates');
@@ -212,7 +249,9 @@ test('nothing of the case is stored in the browser', async () => {
   const page = await open();
   await addPerson(page, 'Geheim Gerda', 'f');
   await page.fill('#text', 'Streng vertraulicher Inhalt Geheim Gerda');
-  const dump = await page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify(Object.keys(sessionStorage)));
+  const dump = await page.evaluate(
+    () => JSON.stringify({ ...localStorage }) + JSON.stringify(Object.keys(sessionStorage))
+  );
   assert.doesNotMatch(dump, /Geheim|vertraulich/);
   await page.context().close();
 });
@@ -225,134 +264,191 @@ test('axe finds no violations (light and dark)', async () => {
     await page.waitForTimeout(300);
     await page.evaluate(axe);
     const r = await page.evaluate(() => axe.run(document, { runOnly: ['wcag2a', 'wcag2aa'] }));
-    assert.deepEqual(r.violations.map((v) => v.id + ' ' + v.nodes.map((n) => n.target.join(' ')).join('|')), [], scheme);
+    assert.deepEqual(
+      r.violations.map((v) => v.id + ' ' + v.nodes.map((n) => n.target.join(' ')).join('|')),
+      [],
+      scheme
+    );
   }
   await addPerson(page, 'A', 'f');
   await page.getByRole('button', { name: '✎ Kategorien' }).click();
   await page.evaluate(axe);
   const r = await page.evaluate(() => axe.run(document, { runOnly: ['wcag2a', 'wcag2aa'] }));
-  assert.deepEqual(r.violations.map((v) => v.id), []);
+  assert.deepEqual(
+    r.violations.map((v) => v.id),
+    []
+  );
   await page.context().close();
 });
 
-test('shortcuts, stable references, focus and encrypted recovery',async()=>{
-  const page=await open();
-  assert.equal(await page.evaluate(()=>document.activeElement.id),'text');
-  await addPerson(page,'Muster Alpha','m',{Geburtsdatum:'01.01.1990'});
-  await addPerson(page,'Test Beta','f');
-  await page.click('#v-add');await page.getByPlaceholder(/VW Golf/).fill('Testauto');
-  await page.click('#o-add');await page.getByPlaceholder(/Mobiltelefon/).fill('Testkoffer');
-  await page.fill('#h-place','Testort');
+test('shortcuts, stable references, focus and encrypted recovery', async () => {
+  const page = await open();
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'text');
+  await addPerson(page, 'Muster Alpha', 'm', { Geburtsdatum: '01.01.1990' });
+  await addPerson(page, 'Test Beta', 'f');
+  await page.click('#v-add');
+  await page.getByPlaceholder(/VW Golf/).fill('Testauto');
+  await page.click('#o-add');
+  await page.getByPlaceholder(/Mobiltelefon/).fill('Testkoffer');
+  await page.fill('#h-place', 'Testort');
   await page.click('#text');
   await page.keyboard.type('SUB1 @SUB1 @P2 @FZG1, GEG1 @O SUB1.geb ');
-  assert.equal(await page.inputValue('#text'),'Muster Alpha Muster Alpha Test Beta Testauto, Testkoffer Testort 01.01.1990 ');
+  assert.equal(
+    await page.inputValue('#text'),
+    'Muster Alpha Muster Alpha Test Beta Testauto, Testkoffer Testort 01.01.1990 '
+  );
   await page.click('[aria-label="SUB1 entfernen"]');
-  await page.fill('#text','@SUB1 SUB2');
-  assert.equal(await page.inputValue('#text'),'@SUB1 Test Beta');
+  await page.fill('#text', '@SUB1 SUB2');
+  assert.equal(await page.inputValue('#text'), '@SUB1 Test Beta');
   await page.click('#toggle-focus');
-  assert.equal(await page.locator('.lib').isVisible(),false);
+  assert.equal(await page.locator('.lib').isVisible(), false);
   await page.keyboard.press('Escape');
-  await page.click('#draft');await page.fill('#password','Testwert-12345');await page.click('#unlock');
-  await page.waitForFunction(()=>document.querySelector('#draft').textContent.includes('gesichert'));
-  await page.fill('#text','Testinhalt Beta');
-  await page.waitForFunction(()=>document.querySelector('#draft').textContent.includes('gesichert'));
-  assert.doesNotMatch(await page.evaluate(()=>JSON.stringify(localStorage)),/Testinhalt|Beta|Testort|Testwert/);
-  await page.reload();await page.click('#draft');
-  await page.fill('#password','Falscher-Wert');await page.click('#unlock');
-  await page.waitForSelector('#unlock:enabled');assert.equal(await page.inputValue('#text'),'');
-  await page.fill('#password','Testwert-12345');await page.click('#unlock');
-  await page.waitForFunction(()=>document.querySelector('#text').value==='Testinhalt Beta');
-  assert.equal(await page.inputValue('#h-place'),'Testort');
-  await page.click('#draft');await page.click('#erase');
-  assert.equal(await page.evaluate(()=>localStorage.getItem('pr.encrypted.1')),null);
-  await page.fill('#text','@SUB1 @FZG9');assert.equal(await page.inputValue('#text'),'@SUB1 @FZG9');
-  await page.click('#lang-fr');assert.equal(await page.innerText('#ed-title'),'Texte du rapport');
-  await page.click('#lang-de');assert.equal(await page.innerText('#ed-title'),'Protokolltext');
-  assert.deepEqual(page.errors,[]);
+  await page.click('#draft');
+  await page.fill('#password', 'Testwert-12345');
+  await page.click('#unlock');
+  await page.waitForFunction(() => document.querySelector('#draft').textContent.includes('gesichert'));
+  await page.fill('#text', 'Testinhalt Beta');
+  await page.waitForFunction(() => document.querySelector('#draft').textContent.includes('gesichert'));
+  assert.doesNotMatch(await page.evaluate(() => JSON.stringify(localStorage)), /Testinhalt|Beta|Testort|Testwert/);
+  await page.reload();
+  await page.click('#draft');
+  await page.fill('#password', 'Falscher-Wert');
+  await page.click('#unlock');
+  await page.waitForSelector('#unlock:enabled');
+  assert.equal(await page.inputValue('#text'), '');
+  await page.fill('#password', 'Testwert-12345');
+  await page.click('#unlock');
+  await page.waitForFunction(() => document.querySelector('#text').value === 'Testinhalt Beta');
+  assert.equal(await page.inputValue('#h-place'), 'Testort');
+  await page.click('#draft');
+  await page.click('#erase');
+  assert.equal(await page.evaluate(() => localStorage.getItem('pr.encrypted.1')), null);
+  await page.fill('#text', '@SUB1 @FZG9');
+  assert.equal(await page.inputValue('#text'), '@SUB1 @FZG9');
+  await page.click('#lang-fr');
+  assert.equal(await page.innerText('#ed-title'), 'Texte du rapport');
+  await page.click('#lang-de');
+  assert.equal(await page.innerText('#ed-title'), 'Protokolltext');
+  assert.deepEqual(page.errors, []);
   await page.context().close();
 });
-test('search, zoom and compact layout preserve the document',async()=>{
-  const page=await open();
-  const sentence='Testfall A. Testfall B.';
-  await page.fill('#text',sentence);await page.click('#find');await page.fill('#query','Testfall');
-  assert.equal(await page.innerText('#found'),'1 / 2');
-  await page.click('#next');assert.equal(await page.innerText('#found'),'2 / 2');
-  await page.click('#end-find');await page.click('#larger');
-  assert.equal(await page.locator('#text').evaluate(el=>getComputedStyle(el).fontSize),'18px');
-  await page.click('#toggle-focus');await page.click('#toggle-focus');
-  for(const width of [390,768,1280]){
-    await page.setViewportSize({width,height:820});
-    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'overflow '+width);
+test('search, zoom and compact layout preserve the document', async () => {
+  const page = await open();
+  const sentence = 'Testfall A. Testfall B.';
+  await page.fill('#text', sentence);
+  await page.click('#find');
+  await page.fill('#query', 'Testfall');
+  assert.equal(await page.innerText('#found'), '1 / 2');
+  await page.click('#next');
+  assert.equal(await page.innerText('#found'), '2 / 2');
+  await page.click('#end-find');
+  await page.click('#larger');
+  assert.equal(await page.locator('#text').evaluate((el) => getComputedStyle(el).fontSize), '18px');
+  await page.click('#toggle-focus');
+  await page.click('#toggle-focus');
+  for (const width of [390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 820 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'overflow ' + width);
   }
-  assert.equal(await page.inputValue('#text'),sentence);
-  assert.deepEqual(page.errors,[]);
+  assert.equal(await page.inputValue('#text'), sentence);
+  assert.deepEqual(page.errors, []);
   await page.context().close();
 });
-test('local AI adapter with simulated model: installation, review, undo and protected facts',async()=>{
-  const page=await open();
+test('local AI adapter with simulated model: installation, review, undo and protected facts', async () => {
+  const page = await open();
   await page.context().setOffline(true);
-  const requests=[];
-  page.on('request',r=>{if(!/icon\.svg/.test(r.url()))requests.push(r.url())});
-  await page.evaluate(()=>{
-    Object.defineProperty(navigator,'userAgentData',{value:{brands:[{brand:'Google Chrome'}]}});
-    window.calls=[];window.modelState='downloadable';
-    Object.defineProperty(window,'LanguageModel',{value:{
-      availability:async()=>window.modelState,
-      create:async options=>{
-        window.calls.push(JSON.stringify(options));window.modelState='available';
-        return {destroy(){},async prompt(text){window.calls.push(text);return window.proposal;}};
-      }
-    }});
+  const requests = [];
+  page.on('request', (r) => {
+    if (!/icon\.svg/.test(r.url())) requests.push(r.url());
   });
-  const doc='Nicht ausgewählt.\nWir kamen um 12:30 an.';
-  await page.fill('#text',doc);
-  await page.click('#rewrite');await page.click('#ai-install');
-  await page.waitForSelector('#ai-run');
-  assert.doesNotMatch(await page.evaluate(()=>JSON.stringify(window.calls)),/12:30|ausgewählt/);
-  await page.evaluate(()=>window.proposal='Ankunft um 13:30.');
-  await page.click('#ai-run');await page.waitForSelector('#ai-output');
-  assert.equal(await page.isVisible('#ai-take'),false);
-  assert.match(await page.innerText('#ai-state'),/gesperrt/);
-  await page.evaluate(()=>window.proposal='Um 12:30 kamen wir an.');
-  await page.click('#ai-run');await page.waitForSelector('#ai-take');
-  assert.equal(await page.inputValue('#text'),doc);
-  assert.equal(await page.evaluate(()=>window.calls.at(-1)),'Wir kamen um 12:30 an.');
-  await page.click('#ai-take');
-  assert.equal(await page.inputValue('#text'),'Nicht ausgewählt.\nUm 12:30 kamen wir an.');
-  await page.click('#undo-ai');assert.equal(await page.inputValue('#text'),doc);
-  await page.fill('#text','MÜLLER war bei ACME.');
-  await page.click('#rewrite');await page.evaluate(()=>window.proposal='Müller befand sich bei Acme.');
-  await page.click('#ai-run');await page.waitForSelector('#ai-take');
-  assert.equal(await page.innerText('#ai-output'),'MÜLLER befand sich bei ACME.');
-  await page.evaluate(()=>window.proposal='Meyer befand sich bei ACME.');
-  await page.click('#ai-run');await page.waitForFunction(()=>document.querySelector('#ai-state').innerText.includes('gesperrt'));
-  assert.equal(await page.isVisible('#ai-take'),false);
-  await page.keyboard.press('Escape');
-  await page.click('#lang-fr');await page.fill('#text','Il a dit «bonjour».');
-  await page.click('#rewrite');await page.evaluate(()=>window.proposal='Il a dit «bonsoir».');
-  await page.click('#ai-run');await page.waitForSelector('#ai-output');
-  assert.match(await page.innerText('#ai-state'),/bloquée/);
-  assert.equal(await page.isVisible('#ai-take'),false);
-  await page.keyboard.press('Escape');
-  await page.fill('#text','Arrivée à 12:30.');
-  await page.click('#rewrite');await page.evaluate(()=>window.proposal='Nous arrivons à 12h30.');
-  await page.click('#ai-run');await page.waitForSelector('#ai-take');
-  assert.equal(await page.innerText('#ai-output'),'Nous arrivons à 12:30.');
-  await page.keyboard.press('Escape');
-  await page.fill('#text','On est arrivé à la gare à 12:30 et on a parlé avec le témoin.');
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'userAgentData', { value: { brands: [{ brand: 'Google Chrome' }] } });
+    window.calls = [];
+    window.modelState = 'downloadable';
+    Object.defineProperty(window, 'LanguageModel', {
+      value: {
+        availability: async () => window.modelState,
+        create: async (options) => {
+          window.calls.push(JSON.stringify(options));
+          window.modelState = 'available';
+          return {
+            destroy() {},
+            async prompt(text) {
+              window.calls.push(text);
+              return window.proposal;
+            }
+          };
+        }
+      }
+    });
+  });
+  const doc = 'Nicht ausgewählt.\nWir kamen um 12:30 an.';
+  await page.fill('#text', doc);
   await page.click('#rewrite');
-  await page.evaluate(()=>window.proposal='Nous avons arrêté à 12:30 et avons discuté avec le témoin.');
-  await page.click('#ai-run');await page.waitForSelector('#ai-output');
-  assert.match(await page.innerText('#ai-state'),/bloquée/);
-  assert.equal(await page.isVisible('#ai-take'),false);
+  await page.click('#ai-install');
+  await page.waitForSelector('#ai-run');
+  assert.doesNotMatch(await page.evaluate(() => JSON.stringify(window.calls)), /12:30|ausgewählt/);
+  await page.evaluate(() => (window.proposal = 'Ankunft um 13:30.'));
+  await page.click('#ai-run');
+  await page.waitForSelector('#ai-output');
+  assert.equal(await page.isVisible('#ai-take'), false);
+  assert.match(await page.innerText('#ai-state'), /gesperrt/);
+  await page.evaluate(() => (window.proposal = 'Um 12:30 kamen wir an.'));
+  await page.click('#ai-run');
+  await page.waitForSelector('#ai-take');
+  assert.equal(await page.inputValue('#text'), doc);
+  assert.equal(await page.evaluate(() => window.calls.at(-1)), 'Wir kamen um 12:30 an.');
+  await page.click('#ai-take');
+  assert.equal(await page.inputValue('#text'), 'Nicht ausgewählt.\nUm 12:30 kamen wir an.');
+  await page.click('#undo-ai');
+  assert.equal(await page.inputValue('#text'), doc);
+  await page.fill('#text', 'MÜLLER war bei ACME.');
+  await page.click('#rewrite');
+  await page.evaluate(() => (window.proposal = 'Müller befand sich bei Acme.'));
+  await page.click('#ai-run');
+  await page.waitForSelector('#ai-take');
+  assert.equal(await page.innerText('#ai-output'), 'MÜLLER befand sich bei ACME.');
+  await page.evaluate(() => (window.proposal = 'Meyer befand sich bei ACME.'));
+  await page.click('#ai-run');
+  await page.waitForFunction(() => document.querySelector('#ai-state').innerText.includes('gesperrt'));
+  assert.equal(await page.isVisible('#ai-take'), false);
   await page.keyboard.press('Escape');
-  assert.doesNotMatch(await page.evaluate(()=>JSON.stringify(localStorage)),/12:30|bonjour/);
-  assert.deepEqual(requests,[]);assert.deepEqual(page.errors,[]);
+  await page.click('#lang-fr');
+  await page.fill('#text', 'Il a dit «bonjour».');
+  await page.click('#rewrite');
+  await page.evaluate(() => (window.proposal = 'Il a dit «bonsoir».'));
+  await page.click('#ai-run');
+  await page.waitForSelector('#ai-output');
+  assert.match(await page.innerText('#ai-state'), /bloquée/);
+  assert.equal(await page.isVisible('#ai-take'), false);
+  await page.keyboard.press('Escape');
+  await page.fill('#text', 'Arrivée à 12:30.');
+  await page.click('#rewrite');
+  await page.evaluate(() => (window.proposal = 'Nous arrivons à 12h30.'));
+  await page.click('#ai-run');
+  await page.waitForSelector('#ai-take');
+  assert.equal(await page.innerText('#ai-output'), 'Nous arrivons à 12:30.');
+  await page.keyboard.press('Escape');
+  await page.fill('#text', 'On est arrivé à la gare à 12:30 et on a parlé avec le témoin.');
+  await page.click('#rewrite');
+  await page.evaluate(() => (window.proposal = 'Nous avons arrêté à 12:30 et avons discuté avec le témoin.'));
+  await page.click('#ai-run');
+  await page.waitForSelector('#ai-output');
+  assert.match(await page.innerText('#ai-state'), /bloquée/);
+  assert.equal(await page.isVisible('#ai-take'), false);
+  await page.keyboard.press('Escape');
+  assert.doesNotMatch(await page.evaluate(() => JSON.stringify(localStorage)), /12:30|bonjour/);
+  assert.deepEqual(requests, []);
+  assert.deepEqual(page.errors, []);
   await page.context().close();
 });
 test('word export removes characters that are invalid in XML', async () => {
   const page = await open();
-  await page.evaluate(() => { const t = document.getElementById('text'); t.value = 'A\u000Cb\u0001c'; t.dispatchEvent(new Event('input')); });
+  await page.evaluate(() => {
+    const t = document.getElementById('text');
+    t.value = 'A\u000Cb\u0001c';
+    t.dispatchEvent(new Event('input'));
+  });
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#do-word')]);
   const JSZip = require('jszip');
   const xml = await (await JSZip.loadAsync(fs.readFileSync(await dl.path()))).file('word/document.xml').async('string');
@@ -364,11 +460,17 @@ test('word export removes characters that are invalid in XML', async () => {
 test('template backup restores custom categories and lands in its language', async () => {
   const page = await open();
   const file = path.join(require('node:os').tmpdir(), 'pr-backup-' + process.pid + '.json');
-  fs.writeFileSync(file, JSON.stringify({ lang: 'fr', categories: { custom: [{ id: 'c-abcd12', name: 'Circulation' }], renamed: {}, deleted: [] },
-    templates: [{ id: 'x-1', title: 'Accident test', body: 'Accident à {{lieu}}.', category: 'c-abcd12' }] }));
+  fs.writeFileSync(
+    file,
+    JSON.stringify({
+      lang: 'fr',
+      categories: { custom: [{ id: 'c-abcd12', name: 'Circulation' }], renamed: {}, deleted: [] },
+      templates: [{ id: 'x-1', title: 'Accident test', body: 'Accident à {{lieu}}.', category: 'c-abcd12' }]
+    })
+  );
   await page.locator('summary', { hasText: 'Sichern' }).click();
   await page.setInputFiles('#tpl-file', file);
-  await page.waitForFunction(() => /Französisch/.test(document.getElementById('status').textContent));
+  await page.waitForFunction(() => /Sicherung geladen/.test(document.getElementById('status').textContent));
   assert.equal(await page.locator('.tpl-add', { hasText: 'Accident test' }).count(), 0);
   await page.click('#lang-fr');
   await page.locator('.chip', { hasText: 'Circulation' }).click();
@@ -383,11 +485,20 @@ test('own text becomes a template with case data turned into fields', async () =
   await page.fill('#h-date', '15.12.2026');
   await page.fill('#h-time', '10:30');
   await page.fill('#h-place', 'Bern');
-  await page.fill('#text', 'Erste Zeile.\nAm 15.12.2026 um 10:30 wurde Muster Hans (geb. 01.02.1980) in Bern kontrolliert. Muster zeigte sich kooperativ.');
-  await page.evaluate(() => { const t = document.getElementById('text'); t.focus(); t.setSelectionRange(t.value.length - 5, t.value.length - 5); });
+  await page.fill(
+    '#text',
+    'Erste Zeile.\nAm 15.12.2026 um 10:30 wurde Muster Hans (geb. 01.02.1980) in Bern kontrolliert. Muster zeigte sich kooperativ.'
+  );
+  await page.evaluate(() => {
+    const t = document.getElementById('text');
+    t.focus();
+    t.setSelectionRange(t.value.length - 5, t.value.length - 5);
+  });
   await page.click('#to-template');
-  assert.equal(await page.inputValue('#e-body'),
-    'Am {{Datum}} um {{Uhrzeit}} wurde {{Person}} (geb. {{Geburtsdatum}}) in {{Ort}} kontrolliert. {{Person}} zeigte sich kooperativ.');
+  assert.equal(
+    await page.inputValue('#e-body'),
+    'Am {{Datum}} um {{Uhrzeit}} wurde {{Person}} (geb. {{Geburtsdatum}}) in {{Ort}} kontrolliert. {{Person}} zeigte sich kooperativ.'
+  );
   assert.match(await page.locator('#tpl-dialog').innerText(), /Ersetzt:/);
   await page.fill('#e-title', 'Kontrolle eigen');
   await page.getByRole('button', { name: 'Speichern' }).click();
@@ -395,9 +506,75 @@ test('own text becomes a template with case data turned into fields', async () =
   await template(page, 'Kontrolle eigen').click();
   assert.match(await page.inputValue('#text'), /wurde Muster Hans \(geb\./);
   await page.fill('#text', 'In Bern sprach Muster Hans.');
-  await page.getByRole('button', { name: 'Abbrechen' }).click().catch(() => {});
+  await page
+    .getByRole('button', { name: 'Abbrechen' })
+    .click()
+    .catch(() => {});
   await page.click('#to-template');
   assert.equal(await page.inputValue('#e-body'), 'In {{Ort}} sprach {{Person}}.');
+  await page.context().close();
+});
+
+test('backup file: chosen once, then every template change is written automatically', async () => {
+  const page = await open();
+  await page.evaluate(() => {
+    window.written = [];
+    const handle = {
+      name: 'PoliceReport-Bausteine.json',
+      queryPermission: async () => 'granted',
+      requestPermission: async () => 'granted',
+      createWritable: async () => {
+        let buf = '';
+        return { write: async (t) => (buf += t), close: async () => window.written.push(buf) };
+      }
+    };
+    window.showSaveFilePicker = async () => handle;
+  });
+  await page.locator('summary', { hasText: 'Sichern' }).click();
+  assert.match(await page.locator('#backup-state').innerText(), /Sicherungsdatei fest/);
+  await page.click('#backup-file');
+  await page.waitForFunction(() => window.written.length === 1);
+  assert.match(
+    await page.locator('#backup-state').innerText(),
+    /Automatisch gesichert in «PoliceReport-Bausteine\.json»/
+  );
+  await page.getByRole('button', { name: '+ Neu' }).click();
+  await page.fill('#e-title', 'Gesicherter Baustein');
+  await page.fill('#e-body', 'Text {{Ort}}.');
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await page.waitForFunction(() => window.written.length === 2);
+  const data = JSON.parse(await page.evaluate(() => window.written.at(-1)));
+  assert.equal(data.format, 2);
+  assert.ok(data.templates.de.some((t) => t.title === 'Gesicherter Baustein'));
+  assert.ok(data.templates.fr.length > 0, 'both languages are saved');
+  assert.equal(await page.locator('#backup-flag').isVisible(), false);
+  await page.context().close();
+});
+
+test('without own templates the app offers to restore a backup (both languages)', async () => {
+  const page = await open();
+  assert.equal(await page.locator('#restore-hint').isVisible(), true);
+  const file = path.join(require('node:os').tmpdir(), 'pr-backup2-' + process.pid + '.json');
+  fs.writeFileSync(
+    file,
+    JSON.stringify({
+      app: 'PoliceReport',
+      format: 2,
+      categories: { custom: [], renamed: {}, deleted: [] },
+      templates: {
+        de: [{ id: 'd1', title: 'Mein DE', body: 'Hallo.', category: 'custom' }],
+        fr: [{ id: 'f1', title: 'Mon FR', body: 'Salut.', category: 'custom' }]
+      },
+      favourites: { de: ['d1'], fr: [] }
+    })
+  );
+  await page.setInputFiles('#tpl-file', file);
+  await page.waitForFunction(() => /Sicherung geladen/.test(document.getElementById('status').textContent));
+  assert.equal(await page.locator('#restore-hint').isVisible(), false);
+  assert.equal(await page.locator('.tpl-add').first().textContent(), 'Mein DE', 'favourite restored on top');
+  await page.click('#lang-fr');
+  assert.ok((await page.locator('.tpl-add').allTextContents()).includes('Mon FR'));
+  fs.unlinkSync(file);
   await page.context().close();
 });
 
@@ -406,128 +583,175 @@ test('offline test: keep last', async () => {
   const page = await ctx.newPage();
   await page.goto(base);
   await page.evaluate(() => navigator.serviceWorker.ready);
-  await page.waitForFunction(async () => (await caches.keys()).length > 0 && !!navigator.serviceWorker.controller || (await navigator.serviceWorker.getRegistration())?.active, null, { timeout: 15000 });
+  await page.waitForFunction(
+    async () =>
+      ((await caches.keys()).length > 0 && !!navigator.serviceWorker.controller) ||
+      (await navigator.serviceWorker.getRegistration())?.active,
+    null,
+    { timeout: 15000 }
+  );
   await page.reload();
   await ctx.setOffline(true);
   await page.reload();
   assert.equal(await page.locator('#text').isVisible(), true);
-  await page.waitForSelector('#ready[data-ok=true]',{timeout:8000});
-  const requests=[];
-  page.on('request',r=>requests.push([r.method(),r.url(),r.postData()]));
+  await page.waitForSelector('#ready[data-ok=true]', { timeout: 8000 });
+  const requests = [];
+  page.on('request', (r) => requests.push([r.method(), r.url(), r.postData()]));
   await page.click('#rewrite');
   await page.waitForSelector('#ai-state');
   await page.waitForSelector('#ai-install');
-  assert.match(await page.innerText('#ai-install'),/494 MB/);
-  assert.equal(await page.isVisible('#ai-run'),false);
-  assert.equal(requests.length,0);
+  assert.match(await page.innerText('#ai-install'), /494 MB/);
+  assert.equal(await page.isVisible('#ai-run'), false);
+  assert.equal(requests.length, 0);
   await page.keyboard.press('Escape');
 
-  await page.fill('#text','');
+  await page.fill('#text', '');
   await page.keyboard.type('Fharzeug');
-  assert.equal(await page.inputValue('#text'),'Fharzeug');
+  assert.equal(await page.inputValue('#text'), 'Fharzeug');
   await page.keyboard.press('Space');
-  assert.equal(await page.inputValue('#text'),'Fahrzeug ');
+  assert.equal(await page.inputValue('#text'), 'Fahrzeug ');
   await page.keyboard.press('Control+z');
-  assert.equal(await page.inputValue('#text'),'Fharzeug ');
+  assert.equal(await page.inputValue('#text'), 'Fharzeug ');
   await page.keyboard.type('Test');
-  assert.equal(await page.inputValue('#text'),'Fharzeug Test');
-  await page.fill('#h-place','Fharzeug');
-  await page.fill('#text','Fharzeug');
+  assert.equal(await page.inputValue('#text'), 'Fharzeug Test');
+  await page.fill('#h-place', 'Fharzeug');
+  await page.fill('#text', 'Fharzeug');
   await page.keyboard.press('Space');
-  assert.equal(await page.inputValue('#text'),'Fharzeug ');
-  await page.fill('#h-place','');
-  await page.fill('#text','');
+  assert.equal(await page.inputValue('#text'), 'Fharzeug ');
+  await page.fill('#h-place', '');
+  await page.fill('#text', '');
   await page.keyboard.type('FHARZEUG NCIHT AUTO-FHARZEUG "Fharzeug " Herr Fharzeug nciht geschriben ');
-  assert.equal(await page.inputValue('#text'),'FHARZEUG NCIHT AUTO-FHARZEUG "Fharzeug " Herr Fharzeug nicht geschrieben ');
-  await page.fill('#text','Das Fahrzeugg.');
+  assert.equal(
+    await page.inputValue('#text'),
+    'FHARZEUG NCIHT AUTO-FHARZEUG "Fharzeug " Herr Fharzeug nicht geschrieben '
+  );
+  await page.fill('#text', 'Das Fahrzeugg.');
   await page.keyboard.press('Space');
-  assert.equal(await page.inputValue('#text'),'Das Fahrzeug. ');
-  await page.fill('#text','Das ');
+  assert.equal(await page.inputValue('#text'), 'Das Fahrzeug. ');
+  await page.fill('#text', 'Das ');
   await page.keyboard.type('fahrzeug war ');
-  await page.waitForFunction(()=>document.querySelector('#text').value==='Das Fahrzeug war ',null,{timeout:12000});
+  await page.waitForFunction(() => document.querySelector('#text').value === 'Das Fahrzeug war ', null, {
+    timeout: 12000
+  });
   await page.keyboard.type('da');
-  assert.equal(await page.inputValue('#text'),'Das Fahrzeug war da');
-  await page.click('#lang-fr');await page.fill('#text','Le véhiculle');
+  assert.equal(await page.inputValue('#text'), 'Das Fahrzeug war da');
+  await page.click('#lang-fr');
+  await page.fill('#text', 'Le véhiculle');
   await page.keyboard.press('Space');
-  assert.equal(await page.inputValue('#text'),'Le véhicule ');
+  assert.equal(await page.inputValue('#text'), 'Le véhicule ');
   await page.click('#lang-de');
-  const caps="MÜLLER D’ANGELO AUTO-SERVICE ÉVRARD";
-  await page.fill('#text',caps+' sah das Fharzeug.');
-  const mark=page.locator('#marks mark').filter({hasText:'Fharzeug'}).first();
-  await mark.waitFor({timeout:15000});
-  assert.equal(await page.isVisible('#assistant'),false);
-  assert.ok((await page.locator('#marks mark').allTextContents()).every(x=>!/[ÜÉ]|ANGELO|AUTO/.test(x)));
+  const caps = 'MÜLLER D’ANGELO AUTO-SERVICE ÉVRARD';
+  await page.fill('#text', caps + ' sah das Fharzeug.');
+  const mark = page.locator('#marks mark').filter({ hasText: 'Fharzeug' }).first();
+  await mark.waitFor({ timeout: 15000 });
+  assert.equal(await page.isVisible('#assistant'), false);
+  assert.ok((await page.locator('#marks mark').allTextContents()).every((x) => !/[ÜÉ]|ANGELO|AUTO/.test(x)));
   await page.click('#proof');
   await page.waitForSelector('#results .hint');
-  assert.ok((await page.locator('#results .excerpt').allTextContents()).every(x=>!/[ÜÉ]|ANGELO|AUTO/.test(x)));
-  await page.click('#close-assistant');await mark.waitFor();
-  const hit=await mark.boundingBox();
-  await page.mouse.click(hit.x+hit.width/2,hit.y+hit.height/2);
-  assert.equal(await page.locator('#corrections .choice').first().textContent(),'Fahrzeug');
-  await page.click('#corrections .learn',{timeout:3000});
-  assert.equal(await page.inputValue('#text'),caps+' sah das Fahrzeug.');
-  await page.focus('#text');
-  await page.evaluate(()=>{const t=document.querySelector('#text');t.setSelectionRange(t.value.length,t.value.length);});
-  await page.keyboard.type(' Fharzeug FHARZEUG "Fharzeug "');
-  assert.equal(await page.inputValue('#text'),caps+' sah das Fahrzeug. Fahrzeug FHARZEUG "Fharzeug "');
-  await page.click('#auto-clear');
-  await page.fill('#text','Das Fharzeug.');
+  assert.ok((await page.locator('#results .excerpt').allTextContents()).every((x) => !/[ÜÉ]|ANGELO|AUTO/.test(x)));
+  await page.click('#close-assistant');
   await mark.waitFor();
-  await page.evaluate(()=>document.querySelector('#text').setSelectionRange(6,6));
+  const hit = await mark.boundingBox();
+  await page.mouse.click(hit.x + hit.width / 2, hit.y + hit.height / 2);
+  assert.equal(await page.locator('#corrections .choice').first().textContent(), 'Fahrzeug');
+  await page.click('#corrections .learn', { timeout: 3000 });
+  assert.equal(await page.inputValue('#text'), caps + ' sah das Fahrzeug.');
+  await page.focus('#text');
+  await page.evaluate(() => {
+    const t = document.querySelector('#text');
+    t.setSelectionRange(t.value.length, t.value.length);
+  });
+  await page.keyboard.type(' Fharzeug FHARZEUG "Fharzeug "');
+  assert.equal(await page.inputValue('#text'), caps + ' sah das Fahrzeug. Fahrzeug FHARZEUG "Fharzeug "');
+  await page.click('#auto-clear');
+  await page.fill('#text', 'Das Fharzeug.');
+  await mark.waitFor();
+  await page.evaluate(() => document.querySelector('#text').setSelectionRange(6, 6));
   await page.keyboard.press('Alt+ArrowDown');
   await page.keyboard.press('Enter');
-  assert.equal(await page.inputValue('#text'),'Das Fahrzeug.');
-  await page.click('#undo-ai');assert.equal(await page.inputValue('#text'),'Das Fharzeug.');
+  assert.equal(await page.inputValue('#text'), 'Das Fahrzeug.');
+  await page.click('#undo-ai');
+  assert.equal(await page.inputValue('#text'), 'Das Fharzeug.');
   await page.click('#lang-fr');
-  await page.fill('#text','DUPONT a vu le véhiculle.');
-  const markFr=page.locator('#marks mark').filter({hasText:'véhiculle'}).first();
-  await markFr.waitFor({timeout:15000});
-  const frBox=await markFr.boundingBox();
-  await page.mouse.click(frBox.x+5,frBox.y+6,{button:'right'});
-  await page.locator('#corrections .choice').first().click({timeout:4000});
-  assert.equal(await page.inputValue('#text'),'DUPONT a vu le véhicule.');
+  await page.fill('#text', 'DUPONT a vu le véhiculle.');
+  const markFr = page.locator('#marks mark').filter({ hasText: 'véhiculle' }).first();
+  await markFr.waitFor({ timeout: 15000 });
+  const frBox = await markFr.boundingBox();
+  await page.mouse.click(frBox.x + 5, frBox.y + 6, { button: 'right' });
+  await page.locator('#corrections .choice').first().click({ timeout: 4000 });
+  assert.equal(await page.inputValue('#text'), 'DUPONT a vu le véhicule.');
   await page.click('#lang-de');
-  for(const [language,sample] of [['de','Das ist ist ein Test.'],['fr','Ceci est est un test.']]){
-    await page.click('#lang-'+language);
-    await page.fill('#text',sample);
+  for (const [language, sample] of [
+    ['de', 'Das ist ist ein Test.'],
+    ['fr', 'Ceci est est un test.']
+  ]) {
+    await page.click('#lang-' + language);
+    await page.fill('#text', sample);
     await page.click('#proof');
-    await page.waitForFunction(()=>document.querySelector('#results p')||/nicht verfügbar|indisponible/.test(document.querySelector('#results').textContent),null,{timeout:30000});
-    assert.ok(await page.locator('#results p').count(),await page.innerText('#results'));
-    const de=language==='de';
-    await page.fill('#text',de?'Der Zeuge haben das Fharzeug gesehen. 31.02.2026':'Les témoins a vu le véhiculle. 31.02.2026');
-    const card=page.locator('.hint').filter({has:page.locator('.excerpt',{hasText:de?'Fharzeug':'véhiculle'})}).first();
-    await card.waitFor({timeout:15000});
-    assert.equal(await card.locator('.suggest').first().textContent(),de?'Fahrzeug':'véhicule');
-    assert.match(await page.innerText('#results'),de?/Ungültiges Datum/:/Date invalide/);
-    await page.getByRole('button',{name:de?'Der Zeuge hat':'Les témoins ont',exact:true}).click();
-    assert.equal(await page.inputValue('#text'),de?'Der Zeuge hat das Fharzeug gesehen. 31.02.2026':'Les témoins ont vu le véhiculle. 31.02.2026');
+    await page.waitForFunction(
+      () =>
+        document.querySelector('#results p') ||
+        /nicht verfügbar|indisponible/.test(document.querySelector('#results').textContent),
+      null,
+      { timeout: 30000 }
+    );
+    assert.ok(await page.locator('#results p').count(), await page.innerText('#results'));
+    const de = language === 'de';
+    await page.fill(
+      '#text',
+      de ? 'Der Zeuge haben das Fharzeug gesehen. 31.02.2026' : 'Les témoins a vu le véhiculle. 31.02.2026'
+    );
+    const card = page
+      .locator('.hint')
+      .filter({ has: page.locator('.excerpt', { hasText: de ? 'Fharzeug' : 'véhiculle' }) })
+      .first();
+    await card.waitFor({ timeout: 15000 });
+    assert.equal(await card.locator('.suggest').first().textContent(), de ? 'Fahrzeug' : 'véhicule');
+    assert.match(await page.innerText('#results'), de ? /Ungültiges Datum/ : /Date invalide/);
+    await page.getByRole('button', { name: de ? 'Der Zeuge hat' : 'Les témoins ont', exact: true }).click();
+    assert.equal(
+      await page.inputValue('#text'),
+      de ? 'Der Zeuge hat das Fharzeug gesehen. 31.02.2026' : 'Les témoins ont vu le véhiculle. 31.02.2026'
+    );
     await page.click('#undo-fix');
-    assert.equal(await page.inputValue('#text'),de?'Der Zeuge haben das Fharzeug gesehen. 31.02.2026':'Les témoins a vu le véhiculle. 31.02.2026');
-    await page.fill('#text',de?'„Der Zeuge haben“':'«Les témoins a»');
+    assert.equal(
+      await page.inputValue('#text'),
+      de ? 'Der Zeuge haben das Fharzeug gesehen. 31.02.2026' : 'Les témoins a vu le véhiculle. 31.02.2026'
+    );
+    await page.fill('#text', de ? '„Der Zeuge haben“' : '«Les témoins a»');
     await page.waitForSelector('#results .hint');
-    assert.equal(await page.locator('#results .suggest').count(),0);
-    if(de){
-      await page.fill('#text','Absatz mit fiktiven Daten.\n'.repeat(45)+'Der Zeuge haben den Ort verlassen.');
+    assert.equal(await page.locator('#results .suggest').count(), 0);
+    if (de) {
+      await page.fill('#text', 'Absatz mit fiktiven Daten.\n'.repeat(45) + 'Der Zeuge haben den Ort verlassen.');
       await page.waitForSelector('#marks mark');
       await page.click('#larger');
-      await page.locator('#results .excerpt').filter({hasText:'Der Zeuge haben'}).click();
-      await page.waitForFunction(()=>document.querySelector('#marks').scrollTop>0);
-      assert.ok(await page.evaluate(()=>Math.abs(document.querySelector('#text').scrollTop-document.querySelector('#marks').scrollTop)<2));
+      await page.locator('#results .excerpt').filter({ hasText: 'Der Zeuge haben' }).click();
+      await page.waitForFunction(() => document.querySelector('#marks').scrollTop > 0);
+      assert.ok(
+        await page.evaluate(
+          () => Math.abs(document.querySelector('#text').scrollTop - document.querySelector('#marks').scrollTop) < 2
+        )
+      );
     }
     await page.keyboard.press('Escape');
-    assert.equal(await page.isVisible('#assistant'),false);
+    assert.equal(await page.isVisible('#assistant'), false);
   }
   await page.click('#toggle-focus');
   await page.click('#toggle-focus');
-  await page.click('#lang-de');await addPerson(page,'Muster Test','f');
-  await page.fill('#text','SUB1');
-  assert.equal(await page.inputValue('#text'),'Muster Test');
+  await page.click('#lang-de');
+  await addPerson(page, 'Muster Test', 'f');
+  await page.fill('#text', 'SUB1');
+  assert.equal(await page.inputValue('#text'), 'Muster Test');
   await page.locator('.tpl-add').first().click();
-  page.on('dialog',d=>d.accept());
-  await Promise.all([page.waitForEvent('download'),page.click('#do-word')]);
-  for(const [method,url,body] of requests){
-    assert.equal(method,'GET');assert.equal(body,null);
-    assert.ok(url.startsWith('blob:')||['proof-worker.js','lt_wasm.js','version.js'].some(f=>url===base+f),url);
+  page.on('dialog', (d) => d.accept());
+  await Promise.all([page.waitForEvent('download'), page.click('#do-word')]);
+  for (const [method, url, body] of requests) {
+    assert.equal(method, 'GET');
+    assert.equal(body, null);
+    assert.ok(
+      url.startsWith('blob:') || ['proof-worker.js', 'lt_wasm.js', 'version.js'].some((f) => url === base + f),
+      url
+    );
   }
   await ctx.close();
 });
