@@ -231,6 +231,42 @@ test('axe finds no violations (light and dark)', async () => {
   await page.context().close();
 });
 
+test('shortcuts, stable references, focus and encrypted recovery',async()=>{
+  const page=await open();
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'text');
+  await addPerson(page,'Muster Alpha','m',{Geburtsdatum:'01.01.1990'});
+  await addPerson(page,'Test Beta','f');
+  await page.click('#v-add');await page.getByPlaceholder(/VW Golf/).fill('Testauto');
+  await page.click('#o-add');await page.getByPlaceholder(/Mobiltelefon/).fill('Testkoffer');
+  await page.fill('#h-place','Testort');
+  await page.click('#text');
+  await page.keyboard.type('SUB1 @SUB1 @P2 @FZG1, GEG1 @O SUB1.geb ');
+  assert.equal(await page.inputValue('#text'),'Muster Alpha Muster Alpha Test Beta Testauto, Testkoffer Testort 01.01.1990 ');
+  await page.click('[aria-label="SUB1 entfernen"]');
+  await page.fill('#text','@SUB1 SUB2');
+  assert.equal(await page.inputValue('#text'),'@SUB1 Test Beta');
+  await page.click('#toggle-focus');
+  assert.equal(await page.locator('.lib').isVisible(),false);
+  await page.keyboard.press('Escape');
+  await page.click('#draft');await page.fill('#password','Testwert-12345');await page.click('#unlock');
+  await page.waitForFunction(()=>document.querySelector('#draft').textContent.includes('gesichert'));
+  await page.fill('#text','Testinhalt Beta');
+  await page.waitForFunction(()=>document.querySelector('#draft').textContent.includes('gesichert'));
+  assert.doesNotMatch(await page.evaluate(()=>JSON.stringify(localStorage)),/Testinhalt|Beta|Testort|Testwert/);
+  await page.reload();await page.click('#draft');
+  await page.fill('#password','Falscher-Wert');await page.click('#unlock');
+  await page.waitForSelector('#unlock:enabled');assert.equal(await page.inputValue('#text'),'');
+  await page.fill('#password','Testwert-12345');await page.click('#unlock');
+  await page.waitForFunction(()=>document.querySelector('#text').value==='Testinhalt Beta');
+  assert.equal(await page.inputValue('#h-place'),'Testort');
+  await page.click('#draft');await page.click('#erase');
+  assert.equal(await page.evaluate(()=>localStorage.getItem('pr.encrypted.1')),null);
+  await page.fill('#text','@SUB1 @FZG9');assert.equal(await page.inputValue('#text'),'@SUB1 @FZG9');
+  await page.click('#lang-fr');assert.equal(await page.innerText('#ed-title'),'Texte du rapport');
+  await page.click('#lang-de');assert.equal(await page.innerText('#ed-title'),'Protokolltext');
+  assert.deepEqual(page.errors,[]);
+  await page.context().close();
+});
 test('offline test: keep last', async () => {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
@@ -241,5 +277,28 @@ test('offline test: keep last', async () => {
   await ctx.setOffline(true);
   await page.reload();
   assert.equal(await page.locator('#text').isVisible(), true);
+  await page.waitForSelector('#ready[data-ok=true]',{timeout:8000});
+  const requests=[];
+  page.on('request',r=>requests.push([r.method(),r.url(),r.postData()]));
+  for(const [language,sample] of [['de','Das ist ist ein Test.'],['fr','Ceci est est un test.']]){
+    await page.click('#lang-'+language);
+    await page.fill('#text',sample);
+    await page.click('#proof');
+    await page.waitForFunction(()=>document.querySelector('#results p')||/nicht verfügbar|indisponible/.test(document.querySelector('#results').textContent),null,{timeout:30000});
+    assert.ok(await page.locator('#results p').count(),await page.innerText('#results'));
+    await page.keyboard.press('Escape');
+  }
+  await page.click('#toggle-focus');
+  await page.click('#toggle-focus');
+  await page.click('#lang-de');await addPerson(page,'Muster Test','f');
+  await page.fill('#text','SUB1');
+  assert.equal(await page.inputValue('#text'),'Muster Test');
+  await page.locator('.tpl-add').first().click();
+  page.on('dialog',d=>d.accept());
+  await Promise.all([page.waitForEvent('download'),page.click('#do-word')]);
+  for(const [method,url,body] of requests){
+    assert.equal(method,'GET');assert.equal(body,null);
+    assert.ok(url.startsWith('blob:')||['proof-worker.js','lt_wasm.js','version.js'].some(f=>url===base+f),url);
+  }
   await ctx.close();
 });

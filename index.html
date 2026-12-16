@@ -10,15 +10,15 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'; media-src 'none'; font-src 'self'"
     />
-    <link rel="icon" type="image/svg+xml" href="icon.svg?v=43" />
+    <link rel="icon" type="image/svg+xml" href="icon.svg?v=44" />
     <link rel="manifest" href="manifest.webmanifest" />
-    <link rel="stylesheet" href="schreiben.css?v=43" />
+    <link rel="stylesheet" href="schreiben.css?v=44" />
     <title>PoliceReport · Protokoll schreiben</title>
   </head>
-  <body translate="no">
+  <body spellcheck="false" autocorrect="off" translate="no">
     <header class="top">
       <div class="brand">
-        <img src="icon.svg?v=43" alt="" width="34" height="34" />
+        <img src="icon.svg?v=44" alt="" width="34" height="34" />
         <div>
           <h1>PoliceReport</h1>
           <p>Protokolle schreiben · persönliches Hilfsmittel, nicht für den dienstlichen Einsatz · <span id="version"></span></p>
@@ -33,7 +33,14 @@
       </div>
     </header>
 
-    <section class="head" aria-label="Kopfdaten">
+    <div role="group" class="modes" aria-label="Ansicht">
+<button id="toggle-lib" aria-pressed="false">Bausteine</button>
+<button id="toggle-data" aria-pressed="false">Falldaten</button>
+<button id="toggle-focus" aria-pressed="false">Fokus</button>
+<button id="proof">Sprachprüfung</button>
+<button id="draft">Entwurf</button>
+<span id="ready" role="status">Offline-Dateien werden geprüft …</span>
+</div><section class="head" aria-label="Kopfdaten">
       <div class="az">
         <span class="az-label" id="az-label">Aktenzeichen</span>
         <div class="az-row" role="group" aria-labelledby="az-label">
@@ -67,7 +74,7 @@
         <ul id="tpl-list" class="tpl-list"></ul>
         <details class="backup">
           <summary>Sichern &amp; Laden</summary>
-          <p class="muted small">Vorlagen als Datei sichern oder wieder einlesen. Es werden keine Fälle gespeichert.</p>
+          <p class="muted small">Vorlagen als Datei sichern oder wieder einlesen. Keine Falldaten in Vorlagen speichern.</p>
           <div class="row">
             <button type="button" class="ghost" id="tpl-export">Vorlagen sichern</button>
             <button type="button" class="ghost" id="tpl-import">Vorlagen laden</button>
@@ -87,8 +94,8 @@
         <div class="ed-wrap">
           <label class="sr" for="text">Protokolltext</label>
           <textarea
-            id="text"
-            spellcheck="true"
+            id="text" autofocus
+            spellcheck="false"
             autocomplete="off"
             placeholder="Einfach losschreiben.&#10;@ fügt Personen, Fahrzeuge, Datum, Uhrzeit oder Ort ein.&#10;/ fügt einen Baustein ein.&#10;Tab springt zum nächsten offenen Feld {{…}}."
           ></textarea>
@@ -116,17 +123,17 @@
           <button type="button" class="ghost" id="v-add">+ Fahrzeug</button>
           <button type="button" class="ghost" id="o-add">+ Gegenstand</button>
         </div>
-        <p class="muted small">Mit <kbd>@</kbd> im Text einfügen. Alles bleibt nur im Arbeitsspeicher und ist beim Schliessen weg.</p>
+        <p class="muted small">Mit <kbd>@</kbd> im Text einfügen. Nur mit aktivierter Entwurfssicherung bleiben Falldaten verschlüsselt erhalten.</p>
       </aside>
     </main>
 
     <div id="print-sheet" aria-hidden="true"></div>
 
     <script src="version.js"></script>
-    <script src="data.js?v=43"></script>
-    <script src="checks.js?v=43"></script>
-    <script src="features.js?v=43"></script>
-    <script src="vendor/jszip.min.js?v=43"></script>
-    <script src="schreiben.js?v=43"></script>
+    <script src="data.js?v=44"></script>
+    <script src="checks.js?v=44"></script>
+    <script src="features.js?v=44"></script>
+    <script src="vendor/jszip.min.js?v=44"></script>
+    <script src="schreiben.js?v=44"></script>
   </body>
 </html>

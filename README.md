@@ -6,9 +6,11 @@ Live: https://clementeb2001.github.io/PoliceReport/
 
 ## So arbeitest du
 
-- Die App öffnet direkt im Textfeld. Einfach losschreiben.
+- Die App startet auf Deutsch im Textfeld. Fokus blendet die Seitenleisten und Kopfdaten aus, Esc beendet den Fokus. Einfach losschreiben.
 - **Bausteine** (links): Klick fügt den Baustein an der Schreibmarke ein, mit Person, Datum, Uhrzeit und Ort. Alphabetisch sortiert, Favoriten oben, eigene Kategorien, Suche.
 - **@** im Text: Personen, Personalien, Datum, Uhrzeit, Ort, Aktenzeichen, Fahrzeuge und Gegenstände einfügen.
+- **Kürzel** wie SUB1, @SUB1, @P1, SUB1.geb, FZG1, GEG1, @AZ, @D, @T, @O und @N mit Leerzeichen, Enter oder Tab abschließen. Ein Punkt kann auch ein Feld einleiten. Nummern bleiben nach Löschungen frei. Ersetzter Text ist eine Momentaufnahme. Änderungen an Stammdaten übernehmen Sie im Text selbst.
+- **Sprachprüfung** prüft auf Knopfdruck im Browser (LingoTweaker, DE/FR). Hinweise prüfen, keine Garantie auf Vollständigkeit.
 - **/** am Zeilenanfang: Baustein per Suche einfügen.
 - **Tab**: springt zum nächsten offenen Feld `{{…}}`.
 - **Männlich/weiblich**: Bausteine werden in der männlichen Form gespeichert. Bei einer weiblichen Person passt die App den Text automatisch an (Zeugin, Dolmetscherin, sie/ihr …), auch auf Französisch.
@@ -17,7 +19,9 @@ Live: https://clementeb2001.github.io/PoliceReport/
 
 ## Datenschutz
 
-Fälle werden nicht gespeichert. Text, Personen, Fahrzeuge und Kopfdaten liegen nur im Arbeitsspeicher. Im Browser bleiben nur Bausteine, Favoriten, Kategorien und die Sprachwahl. Beim Schliessen mit ungespeichertem Text fragt der Browser nach. Keine Uploads, keine externen Dienste, funktioniert offline (Service Worker).
+Einmal online laden und auf „Offline bereit · DE / FR“ warten. Die App lädt feste Programmdateien und prüft auf Updates. Sie versendet keine Falldaten. Bei Bedarf anschließend die Netzwerkverbindung trennen. Browser-Erweiterungen, Systemdienste, Zwischenablage, Ausdrucke und exportierte Dateien liegen außerhalb der App.
+ 
+Ohne aktivierte Sicherung bleiben Falldaten im Arbeitsspeicher. Unter „Entwurf“ lässt sich ein lokaler Speicherplatz mit Passwort aktivieren (AES-GCM, PBKDF2-SHA256). Nach Änderungen auf „Entwurf gesichert“ warten. Über „Entwurf“ wiederherstellen oder löschen. „Neues Protokoll“ beendet die automatische Sicherung und lässt den gesicherten Stand bestehen. Ohne Passwort oder nach Löschen der Browserdaten ist er nicht wiederherstellbar. Vorlagen, Favoriten und Kategorien werden unverschlüsselt lokal gespeichert. Keine Falldaten in Vorlagen eintragen.
 
 ## Entwicklung
 

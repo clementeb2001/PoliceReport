@@ -1,7 +1,7 @@
 'use strict';
 // PoliceReport – schlanke Schreibseite. Ein Textfeld, Bausteine links, Personen rechts.
-// Fälle werden nicht gespeichert: Text, Personen und Kopfdaten liegen nur im Arbeitsspeicher.
-// Im Browser bleiben nur Bausteine, Favoriten, Kategorien und die Sprache (localStorage).
+// Falldaten bleiben im Arbeitsspeicher, außer bei ausdrücklich aktivierter Verschlüsselung.
+// Vorlagen und Einstellungen liegen unverschlüsselt im Browser.
 (() => {
   const $ = (id) => document.getElementById(id);
   const uid = () => crypto.randomUUID();
@@ -23,7 +23,7 @@
       }
     }
   };
-  let lang = localStorage.getItem('policereport.lang') === 'fr' ? 'fr' : 'de';
+  let lang='de';
   const T = (de, fr) => (lang === 'de' ? de : fr);
 
   // ---------- Zustand (nur Arbeitsspeicher) ----------
@@ -102,7 +102,7 @@
   }
   const saveTemplates = () => {
     const ok = LS.set(keyFor(lang), templates);
-    if (!ok) say('Speichern im Browser nicht möglich.');
+    if (!ok) say(T("Speichern im Browser nicht möglich.","Enregistrement impossible dans le navigateur."));
     renderLibrary();
   };
   const saveFavs = () => LS.set(favKey(lang), [...favourites]);
@@ -143,7 +143,7 @@
     return n;
   };
   const stringsAlike = (a, b) => a.localeCompare(b, lang, { sensitivity: 'base', numeric: true });
-  const personLabel = (p, i) => 'SUB' + (i + 1) + ' · ' + (p.name.trim() || 'ohne Namen');
+  const personLabel = (p, i) => 'SUB' + (i + 1) + ' · ' + (p.name.trim() || T("ohne Namen","sans nom"));
   const personalia = (p) => {
     const f = p.gender === 'f';
     const parts = [p.name.trim()];
@@ -196,17 +196,17 @@
       if (Object.hasOwn(part, k) && part[k][1]) return token + '.' + part[k][0];
       return m;
     });
-    return PRChecks.expandTokens(body, people, c);
+    return expand(body);
   }
   function insertTemplate(t, from = ta.selectionStart, to = ta.selectionEnd) {
     const sel = $('tpl-person').value;
-    const index = people.findIndex((p) => p.id === sel);
+    const index = people.findIndex((p) => p?.id === sel);
     const text = templateText(t, people[index], index);
     const before = ta.value.slice(0, from);
     const sep = !before.trim() ? '' : before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
     insertAt(sep + text, from, to);
     selectFirstField(from + sep.length, from + sep.length + text.length);
-    say('«' + t.title + '» eingefügt.');
+    say('«' + t.title + T("» eingefügt.","» inséré."));
   }
 
   // ---------- Popup (@ und /) ----------
@@ -222,19 +222,19 @@
   function atItems() {
     const c = ctx();
     const out = [];
-    people.forEach((p, i) => {
+    people.forEach((p, i) => { if(!p)return;
       if (!p.name.trim()) return;
       out.push({ label: personLabel(p, i), text: p.name.trim() });
       if (p.birth.trim() || p.address.trim() || p.contact.trim())
-        out.push({ label: 'SUB' + (i + 1) + ' · Personalien · ' + p.name.trim(), text: personalia(p) });
+        out.push({ label: 'SUB' + (i + 1) + T(" · Personalien · "," · Identité · ") + p.name.trim(), text: personalia(p) });
     });
-    if (c.date) out.push({ label: 'Datum · ' + c.date, text: c.date });
-    if (c.time) out.push({ label: 'Uhrzeit · ' + c.time, text: c.time });
-    if (c.place) out.push({ label: 'Ort · ' + c.place, text: c.place });
-    if (c.az) out.push({ label: 'Aktenzeichen · ' + c.az, text: c.az });
-    if (c.officer) out.push({ label: 'Amtierende(r) · ' + c.officer, text: c.officer });
-    vehicles.forEach((v, i) => v.text.trim() && out.push({ label: 'FZG' + (i + 1) + ' · ' + v.text.trim(), text: v.text.trim() }));
-    objects.forEach((o, i) => o.text.trim() && out.push({ label: 'GEG' + (i + 1) + ' · ' + o.text.trim(), text: o.text.trim() }));
+    if (c.date) out.push({ label: T("Datum · ","Date · ") + c.date, text: c.date });
+    if (c.time) out.push({ label: T("Uhrzeit · ","Heure · ") + c.time, text: c.time });
+    if (c.place) out.push({ label: T("Ort · ","Lieu · ") + c.place, text: c.place });
+    if (c.az) out.push({ label: T("Aktenzeichen · ","Référence · ") + c.az, text: c.az });
+    if (c.officer) out.push({ label: T("Amtierende(r) · ","Agent(e) · ") + c.officer, text: c.officer });
+    vehicles.forEach((v, i) => v && v.text.trim() && out.push({ label: 'FZG' + (i + 1) + ' · ' + v.text.trim(), text: v.text.trim() }));
+    objects.forEach((o, i) => o && o.text.trim() && out.push({ label: 'GEG' + (i + 1) + ' · ' + o.text.trim(), text: o.text.trim() }));
     return out;
   }
   function slashItems() {
@@ -243,7 +243,7 @@
   function drawPop() {
     pop.replaceChildren();
     if (!popItems.length) {
-      pop.append(el('li', { class: 'none', text: popKind === '@' ? 'Nichts gefunden. Personen rechts anlegen.' : 'Kein Baustein gefunden.' }));
+      pop.append(el('li', { class: 'none', text: popKind === '@' ? T("Nichts gefunden. Personen rechts anlegen.","Aucun résultat. Ajoutez une personne à droite.") : T("Kein Baustein gefunden.","Aucun modèle trouvé.") }));
     }
     popItems.slice(0, 40).forEach((it, i) => {
       const li = el('li', { role: 'option', id: 'pop-' + i, 'aria-selected': String(i === popIndex), text: it.label });
@@ -273,6 +273,15 @@
     popStart = pos - q.length - 1;
     const base = kind === '@' ? atItems() : slashItems();
     popItems = base.filter((it) => !q || it.label.toLowerCase().includes(q));
+    if(q){
+      const rank=it=>it.label.toLowerCase().startsWith(q)?0:1;
+      popItems.sort((a,b)=>rank(a)-rank(b));
+      const key='@'+q, exact=expand(key);
+      if(kind==='@' && exact!==key){
+        popItems=popItems.filter(it=>it.text!==exact);
+        popItems.unshift({label:key+' · '+exact,text:exact});
+      }
+    }
     popIndex = Math.min(popIndex, Math.max(0, popItems.length - 1));
     if (!popItems.length && kind === '@' && !q) popItems = [];
     drawPop();
@@ -289,7 +298,8 @@
       insertTemplate(it.template, ta.selectionStart, ta.selectionStart);
     } else insertAt(it.text, from, to);
   }
-  ta.addEventListener('input', () => {
+  ta.addEventListener('input', (e) => {
+    expandTyped(e);
     popIndex = 0;
     updatePop();
     refreshInfo();
@@ -297,6 +307,11 @@
   ta.addEventListener('click', updatePop);
   ta.addEventListener('blur', () => setTimeout(closePop, 120));
   ta.addEventListener('keydown', (e) => {
+    if(e.isComposing)return;
+    if((pop.hidden||!popItems.length)&&['Enter','Tab'].includes(e.key) && ta.selectionStart===ta.selectionEnd){
+      const old=ta.value;completeTail();
+      if(old!==ta.value){e.preventDefault();closePop();refreshInfo();schedule();return;}
+    }
     if (!pop.hidden) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
@@ -309,6 +324,7 @@
         return choose(popIndex);
       }
       if (e.key === 'Escape') {
+        e.preventDefault();
         e.preventDefault();
         return closePop();
       }
@@ -342,7 +358,7 @@
     const text = ta.value;
     const words = text.trim() ? text.trim().split(/\s+/).length : 0;
     const open = (text.match(/\{\{[^{}]+\}\}/g) || []).length;
-    $('ed-info').textContent = words + ' Wörter' + (open ? ' · ' + open + (open === 1 ? ' offenes Feld' : ' offene Felder') : '');
+    $('ed-info').textContent = words + T(" Wörter"," mots") + (open ? ' · ' + open + (open === 1 ? T(" offenes Feld"," champ vide") : T(" offene Felder"," champs vides")) : '');
     $('next-field').disabled = !open;
   }
 
@@ -368,9 +384,9 @@
           }
         })
       );
-    chip('Alle', '');
+    chip(T("Alle","Tous"), '');
     for (const id of catIds()) chip(catName(id), id);
-    box.append(el('button', { type: 'button', class: 'chip edit', text: '✎ Kategorien', onclick: openCategories }));
+    box.append(el('button', { type: 'button', class: 'chip edit', text: T("✎ Kategorien","✎ Catégories"), onclick: openCategories }));
   }
   function renderLibrary() {
     renderChips();
@@ -389,7 +405,7 @@
           el('button', {
             type: 'button',
             class: 'tpl-add',
-            title: 'In den Text einfügen',
+            title: T("In den Text einfügen","Insérer dans le texte"),
             text: t.title,
             onclick: () => {
               const pos = ta.selectionStart ?? ta.value.length;
@@ -400,7 +416,7 @@
             type: 'button',
             class: 'icon' + (fav ? ' on' : ''),
             'aria-pressed': String(fav),
-            'aria-label': (fav ? 'Favorit entfernen: ' : 'Als Favorit markieren: ') + t.title,
+            'aria-label': (fav ? T("Favorit entfernen: ","Retirer des favoris : ") : T("Als Favorit markieren: ","Ajouter aux favoris : ")) + t.title,
             text: fav ? '★' : '☆',
             onclick: () => {
               fav ? favourites.delete(t.id) : favourites.add(t.id);
@@ -411,14 +427,14 @@
           el('button', {
             type: 'button',
             class: 'icon',
-            'aria-label': 'Bearbeiten: ' + t.title,
+            'aria-label': T("Bearbeiten: ","Modifier : ") + t.title,
             text: '✎',
             onclick: () => openEditor(t)
           })
         )
       );
     }
-    $('tpl-count').textContent = list.length + ' von ' + templates.length + ' Bausteinen';
+    $('tpl-count').textContent = list.length + T(" von "," sur ") + templates.length + T(" Bausteinen"," modèles");
   }
   $('tpl-search').oninput = (e) => {
     search = e.target.value.trim();
@@ -428,10 +444,10 @@
     const sel = $('tpl-person');
     const prev = sel.value;
     sel.replaceChildren(
-      ...people.map((p, i) => new Option(personLabel(p, i), p.id)),
-      new Option('später einsetzen', '')
+      ...people.flatMap((p,i)=>p?[new Option(personLabel(p,i),p.id)]:[]),
+      new Option(T("später einsetzen","insérer plus tard"), '')
     );
-    sel.value = people.some((p) => p.id === prev) ? prev : people.length ? people[0].id : '';
+    sel.value = people.some((p) => p?.id === prev) ? prev : people.find(Boolean)?.id || '';
   }
 
   // ---------- Baustein bearbeiten ----------
@@ -441,12 +457,12 @@
       d = el('dialog', { id, 'aria-label': label });
       document.body.append(d);
     }
-    d.replaceChildren();
+    d.setAttribute('aria-label',label);d.replaceChildren();
     return d;
   }
   function openEditor(t) {
     const isNew = !t;
-    const d = dialog('tpl-dialog', 'Baustein bearbeiten');
+    const d = dialog('tpl-dialog', T("Baustein bearbeiten","Modifier le modèle"));
     const rules = { ...(t?.rules || {}) };
     const title = el('input', { id: 'e-title', maxlength: '100', value: t?.title || '' });
     const category = el('select', { id: 'e-cat' });
@@ -456,8 +472,8 @@
     const body = el('textarea', {
       id: 'e-body',
       rows: '9',
-      spellcheck: 'true',
-      placeholder: 'Am {{Datum}} um {{Uhrzeit}} wurde {{Person}} …'
+      spellcheck: 'false',
+      placeholder: T("Am {{Datum}} um {{Uhrzeit}} wurde {{Person}} …","Le {{Date}} à {{Heure}}, {{Personne}} …")
     });
     body.value = t?.body || '';
     const ruleBox = el('div', { class: 'rules' });
@@ -465,15 +481,15 @@
       ruleBox.replaceChildren();
       const fs = fieldsOf(body.value);
       if (!fs.length) {
-        ruleBox.append(el('p', { class: 'muted small', text: 'Noch keine Felder. Mit {{Name}} legst du eine Lücke an.' }));
+        ruleBox.append(el('p', { class: 'muted small', text: T("Noch keine Felder. Mit {{Name}} legst du eine Lücke an.","Aucun champ. Utilisez {{Nom}} pour en ajouter un.") }));
         return;
       }
-      ruleBox.append(el('p', { class: 'muted small', text: 'Felder dieses Bausteins:' }));
+      ruleBox.append(el('p', { class: 'muted small', text: T("Felder dieses Bausteins:","Champs de ce modèle :") }));
       for (const f of fs) {
         const k = K(f);
-        const sel = el('select', { 'aria-label': 'Regel für Feld ' + f });
-        sel.append(new Option('normal', ''), new Option('Pflichtfeld', 'must'));
-        if (CONTEXT.includes(k)) sel.append(new Option('automatisch aus Kopfdaten', 'auto'));
+        const sel = el('select', { 'aria-label': T("Regel für Feld ","Règle du champ ") + f });
+        sel.append(new Option('normal', ''), new Option(T("Pflichtfeld","Obligatoire"), 'must'));
+        if (CONTEXT.includes(k)) sel.append(new Option(T("automatisch aus Kopfdaten","Remplir depuis l’en-tête"), 'auto'));
         sel.value = rules[k] || '';
         sel.onchange = () => (sel.value ? (rules[k] = sel.value) : delete rules[k]);
         ruleBox.append(el('label', { class: 'rule' }, el('span', { text: '{{' + f + '}}' }), sel));
@@ -487,7 +503,7 @@
       { class: 'dlg-foot' },
       el('button', {
         type: 'button',
-        text: 'Speichern',
+        text: T("Speichern","Enregistrer"),
         onclick: () => {
           const next = { id: t?.id || uid(), title: title.value.trim(), body: body.value.trim(), category: category.value };
           const r = cleanRules(rules);
@@ -495,14 +511,14 @@
           for (const k of Object.keys(r)) if (!live.has(k)) delete r[k];
           if (Object.keys(r).length) next.rules = r;
           if (!validT(next)) {
-            err.textContent = 'Titel und Text werden gebraucht.';
+            err.textContent = T("Titel und Text werden gebraucht.","Titre et texte obligatoires.");
             return;
           }
           if (isNew) templates.push(next);
           else templates[templates.findIndex((x) => x.id === t.id)] = next;
           d.close();
           saveTemplates();
-          say('Baustein gespeichert.');
+          say(T("Baustein gespeichert.","Modèle enregistré."));
         }
       })
     );
@@ -511,9 +527,9 @@
         el('button', {
           type: 'button',
           class: 'danger',
-          text: 'Löschen',
+          text: T("Löschen","Supprimer"),
           onclick: () => {
-            if (!confirm('Baustein «' + t.title + '» löschen?')) return;
+            if (!confirm(T("Baustein «","Modèle «") + t.title + T("» löschen?","» supprimer ?"))) return;
             templates = templates.filter((x) => x.id !== t.id);
             favourites.delete(t.id);
             saveFavs();
@@ -522,13 +538,13 @@
           }
         })
       );
-    foot.append(el('button', { type: 'button', class: 'ghost', text: 'Abbrechen', onclick: () => d.close() }));
+    foot.append(el('button', { type: 'button', class: 'ghost', text: T("Abbrechen","Annuler"), onclick: () => d.close() }));
     d.append(
-      el('h2', { text: isNew ? 'Neuer Baustein' : 'Baustein bearbeiten' }),
-      el('label', {}, 'Titel', title),
-      el('label', {}, 'Kategorie', category),
-      el('label', {}, 'Text', body),
-      el('p', { class: 'muted small', text: '{{Feld}} ist eine Lücke. Schreibe den Text in der männlichen Form: bei einer weiblichen Person wird er automatisch angepasst. Mit [[?Titel]]…[[/]] machst du Teile optional.' }),
+      el('h2', { text: isNew ? T("Neuer Baustein","Nouveau modèle") : T("Baustein bearbeiten","Modifier le modèle") }),
+      el('label', {}, T("Titel","Titre"), title),
+      el('label', {}, T("Kategorie","Catégorie"), category),
+      el('label', {}, T("Text","Texte"), body),
+      el('p', { class: 'muted small', text: T("{{Feld}} ist eine Lücke. Schreibe den Text in der männlichen Form: bei einer weiblichen Person wird er automatisch angepasst. Mit [[?Titel]]…[[/]] machst du Teile optional.","{{Champ}} marque un espace à remplir. Rédigez au masculin pour permettre l’adaptation au féminin. [[?Titre]]…[[/]] délimite une partie facultative.") }),
       ruleBox,
       err,
       foot
@@ -540,12 +556,12 @@
 
   // ---------- Kategorien verwalten ----------
   function openCategories() {
-    const d = dialog('cat-dialog', 'Kategorien verwalten');
+    const d = dialog('cat-dialog', T("Kategorien verwalten","Gérer les catégories"));
     const draw = () => {
-      d.replaceChildren(el('h2', { text: 'Kategorien verwalten' }));
+      d.replaceChildren(el('h2', { text: T("Kategorien verwalten","Gérer les catégories") }));
       const list = el('ul', { class: 'cat-list' });
       for (const id of catIds()) {
-        const input = el('input', { value: catName(id), maxlength: '40', 'aria-label': 'Name der Kategorie ' + catName(id) });
+        const input = el('input', { value: catName(id), maxlength: '40', 'aria-label': T("Name der Kategorie ","Nom de la catégorie ") + catName(id) });
         const rename = () => {
           const n = input.value.trim();
           if (!n || n === catName(id)) return;
@@ -556,16 +572,16 @@
           draw();
         };
         input.onkeydown = (e) => e.key === 'Enter' && (e.preventDefault(), rename());
-        const row = el('li', {}, input, el('button', { type: 'button', class: 'ghost', text: 'Umbenennen', onclick: rename }));
+        const row = el('li', {}, input, el('button', { type: 'button', class: 'ghost', text: T("Umbenennen","Renommer"), onclick: rename }));
         if (id !== 'custom')
           row.append(
             el('button', {
               type: 'button',
               class: 'danger',
-              text: 'Löschen',
+              text: T("Löschen","Supprimer"),
               onclick: () => {
                 const used = templates.filter((t) => t.category === id).length;
-                if (!confirm('Kategorie «' + catName(id) + '» löschen?' + (used ? ' ' + used + ' Bausteine wandern nach «' + catName('custom') + '».' : ''))) return;
+                if (!confirm(T("Kategorie «","Catégorie «") + catName(id) + T("» löschen?","» supprimer ?") + (used ? ' ' + used + T(" Bausteine wandern nach «"," modèles déplacés vers «") + catName('custom') + '».' : ''))) return;
                 for (const t of templates) if (t.category === id) t.category = 'custom';
                 if (ORIG[id]) {
                   cat.deleted.push(id);
@@ -580,7 +596,7 @@
           );
         list.append(row);
       }
-      const add = el('input', { id: 'cat-new', maxlength: '40', placeholder: 'Neue Kategorie' });
+      const add = el('input', { id: 'cat-new', maxlength: '40', placeholder: T("Neue Kategorie","Nouvelle catégorie") });
       const addIt = () => {
         const n = add.value.trim();
         if (!n) return;
@@ -593,14 +609,14 @@
       add.onkeydown = (e) => e.key === 'Enter' && (e.preventDefault(), addIt());
       d.append(
         list,
-        el('div', { class: 'cat-add' }, el('label', { class: 'sr', for: 'cat-new' }, 'Neue Kategorie'), add, el('button', { type: 'button', text: 'Hinzufügen', onclick: addIt })),
+        el('div', { class: 'cat-add' }, el('label', { class: 'sr', for: 'cat-new' }, T("Neue Kategorie","Nouvelle catégorie")), add, el('button', { type: 'button', text: T("Hinzufügen","Ajouter"), onclick: addIt })),
         el(
           'div',
           { class: 'dlg-foot' },
           el('button', {
             type: 'button',
             class: 'ghost',
-            text: 'Standardnamen wiederherstellen',
+            text: T("Standardnamen wiederherstellen","Rétablir les noms par défaut"),
             onclick: () => {
               cat.renamed = {};
               cat.deleted = [];
@@ -637,9 +653,9 @@
         else templates[i] = t;
       }
       saveTemplates();
-      say(list.length + ' Bausteine geladen.');
+      say(list.length + T(" Bausteine geladen."," modèles importés."));
     } catch {
-      say('Datei nicht lesbar.');
+      say(T("Datei nicht lesbar.","Fichier illisible."));
     }
   };
   function download(name, data, type) {
@@ -656,12 +672,12 @@
   function renderPeople() {
     const box = $('people');
     box.replaceChildren();
-    if (!people.length) box.append(el('p', { class: 'muted small', text: 'Noch keine Person. Mit «+ Person» anlegen, dann steht sie bei @ und bei den Bausteinen bereit.' }));
-    people.forEach((p, i) => {
+    if (!people.some(Boolean)) box.append(el('p', { class: 'muted small', text: T("Noch keine Person. Mit «+ Person» anlegen, dann steht sie bei @ und bei den Bausteinen bereit.","Ajoutez une personne avec «+ Personne» pour l’utiliser avec @ et les modèles.") }));
+    people.forEach((p, i) => { if(!p)return;
       const field = (label, key, extra = {}) =>
         el('label', {}, label, el('input', { value: p[key], autocomplete: 'off', ...extra, oninput: (e) => { p[key] = e.target.value; if (key === 'name') renderPersonChoice(); } }));
-      const sel = el('select', { 'aria-label': 'Geschlecht von SUB' + (i + 1) });
-      for (const [v, l] of GENDERS) sel.append(new Option(l, v));
+      const sel = el('select', { 'aria-label': T("Geschlecht von SUB","Sexe de SUB") + (i + 1) });
+      for (const [v, l] of (lang==='fr'?[['','non précisé'],['m','masculin'],['f','féminin']]:GENDERS)) sel.append(new Option(l, v));
       sel.value = p.gender;
       sel.onchange = () => (p.gender = sel.value);
       box.append(
@@ -675,22 +691,22 @@
             el('button', {
               type: 'button',
               class: 'icon',
-              'aria-label': 'SUB' + (i + 1) + ' entfernen',
+              'aria-label': 'SUB' + (i + 1) + T(" entfernen"," retirer"),
               text: '✕',
               onclick: () => {
-                if (p.name.trim() && !confirm('SUB' + (i + 1) + ' (' + p.name + ') entfernen?')) return;
-                people.splice(i, 1);
+                if (p.name.trim() && !confirm('SUB' + (i + 1) + ' (' + p.name + T(") entfernen?",") retirer ?"))) return;
+                people[i]=null;
                 renderPeople();
                 renderPersonChoice();
               }
             })
           ),
-          field('Name (Nachname Vorname)', 'name', { id: 'p-name-' + i }),
-          el('label', {}, 'Geschlecht', sel),
-          field('Rolle', 'role', { placeholder: 'z. B. Beschuldigter, Zeuge, Dolmetscher' }),
-          field('Geburtsdatum', 'birth'),
-          field('Anschrift', 'address'),
-          field('Telefon / Kontakt', 'contact')
+          field(T("Name (Nachname Vorname)","Nom et prénom"), 'name', { id: 'p-name-' + i }),
+          el('label', {}, T("Geschlecht","Sexe"), sel),
+          field(T("Rolle","Rôle"), 'role', { placeholder: T("z. B. Beschuldigter, Zeuge, Dolmetscher","Ex. prévenu, témoin, interprète") }),
+          field(T("Geburtsdatum","Date de naissance"), 'birth'),
+          field(T("Anschrift","Adresse"), 'address'),
+          field(T("Telefon / Kontakt","Téléphone / contact"), 'contact')
         )
       );
     });
@@ -705,7 +721,7 @@
     const box = $('records');
     box.replaceChildren();
     const mk = (arr, prefix, label) =>
-      arr.forEach((r, i) =>
+      arr.forEach((r, i) => r &&
         box.append(
           el(
             'div',
@@ -714,18 +730,18 @@
             el('button', {
               type: 'button',
               class: 'icon',
-              'aria-label': prefix + (i + 1) + ' entfernen',
+              'aria-label': prefix + (i + 1) + T(" entfernen"," retirer"),
               text: '✕',
               onclick: () => {
-                arr.splice(i, 1);
+                arr[i]=null;
                 renderRecords();
               }
             })
           )
         )
       );
-    mk(vehicles, 'FZG', 'z. B. VW Golf, schwarz, BE 123456');
-    mk(objects, 'GEG', 'z. B. Mobiltelefon Samsung (rot)');
+    mk(vehicles, 'FZG', T("z. B. VW Golf, schwarz, BE 123456","Ex. VW Golf noire, BE 123456"));
+    mk(objects, 'GEG', T("z. B. Mobiltelefon Samsung (rot)","Ex. téléphone Samsung (rouge)"));
   }
   $('v-add').onclick = () => {
     vehicles.push({ text: '' });
@@ -755,7 +771,7 @@
 
   // ---------- Ausgabe ----------
   function finalText() {
-    return PRChecks.expandTokens(ta.value, people, ctx()).replace(/[ \t]+\n/g, '\n').trim();
+    return expand(ta.value).replace(/[ \t]+\n/g, '\n').trim();
   }
   function headerLines() {
     const c = ctx();
@@ -768,21 +784,21 @@
   function problems(text) {
     const open = text.match(/\{\{[^{}]+\}\}/g) || [];
     const mustOpen = open.filter((f) => must.has(K(f.slice(2, -2))));
-    const tokens = text.match(/(?:@P|\bSUB)\d{1,2}(?:\.\w+)?|@(?:AZ|D|T|O|N)(?![\w])/gi) || [];
+    const tokens = text.match(tokenRx) || [];
     const msgs = [];
-    if (mustOpen.length) msgs.push('Pflichtfelder offen: ' + [...new Set(mustOpen)].join(', '));
-    if (open.length > mustOpen.length) msgs.push(open.length - mustOpen.length + ' offene Felder {{…}}');
-    if (tokens.length) msgs.push('Nicht aufgelöste Kürzel: ' + [...new Set(tokens)].join(', '));
+    if (mustOpen.length) msgs.push(T("Pflichtfelder offen: ","Champs obligatoires vides : ") + [...new Set(mustOpen)].join(', '));
+    if (open.length > mustOpen.length) msgs.push(open.length - mustOpen.length + T(" offene Felder {{…}}"," champs vides {{…}}"));
+    if (tokens.length) msgs.push(T("Nicht aufgelöste Kürzel: ","Raccourcis non résolus : ") + [...new Set(tokens)].join(', '));
     return msgs;
   }
   function checkedOutput() {
     const text = finalText();
     if (!text) {
-      say('Es gibt noch keinen Text.');
+      say(T("Es gibt noch keinen Text.","Le texte est vide."));
       return null;
     }
     const msgs = problems(text);
-    if (msgs.length && !confirm(msgs.join('\n') + '\n\nTrotzdem fortfahren?')) return null;
+    if (msgs.length && !confirm(msgs.join('\n') + T('\n\nTrotzdem fortfahren?','\n\nContinuer malgré tout ?'))) return null;
     return text;
   }
   $('do-print').onclick = () => {
@@ -800,9 +816,9 @@
     if (text === null) return;
     try {
       await navigator.clipboard.writeText(text);
-      say('Text kopiert.');
+      say(T("Text kopiert.","Texte copié."));
     } catch {
-      say('Kopieren nicht möglich.');
+      say(T("Kopieren nicht möglich.","Copie impossible."));
     }
   };
   const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -826,14 +842,16 @@
   $('do-word').onclick = async () => {
     const text = checkedOutput();
     if (text === null) return;
-    const name = 'Protokoll' + (ctx().az ? ' ' + ctx().az.replace(/[\\/:*?"<>|]/g, '-') : '') + '.docx';
+    const name = T('Protokoll.docx','Rapport.docx');
     download(name, await buildDocx(text), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
-    say('Word-Datei erstellt.');
+    say(T("Word-Datei erstellt.","Fichier Word créé."));
   };
 
   // ---------- Neu / Sprache ----------
   $('new-report').onclick = () => {
-    if ((ta.value.trim() || people.length) && !confirm('Alles löschen und neu beginnen? Der aktuelle Text geht verloren.')) return;
+    if (dirty() && !confirm(T("Alles löschen und neu beginnen? Der aktuelle Text geht verloren.","Tout effacer et recommencer ? Le texte actuel sera perdu."))) return;
+    stopDraft();
+    closePop();popItems=[];pop.replaceChildren();$('print-sheet').replaceChildren();
     ta.value = '';
     people = [];
     vehicles = [];
@@ -845,30 +863,220 @@
     renderRecords();
     renderPersonChoice();
     refreshInfo();
-    say('Neues Protokoll.');
+    say(T("Neues Protokoll.","Nouveau rapport."));
     ta.focus();
   };
+  const captions={"Sprache des Protokolls":"Langue du rapport","Neues Protokoll":"Nouveau rapport","Ansicht":"Affichage","Bausteine":"Modèles","Falldaten":"Données","Fokus":"Concentration","Sprachprüfung":"Correction","Kopfdaten":"En-tête","Aktenzeichen":"Référence","Aktenzeichen Jahr":"Année du dossier","Aktenzeichen Nummer (6 Ziffern)":"Numéro du dossier (6 chiffres)","Datum":"Date","Uhrzeit":"Heure","Ort":"Lieu","Amtierende(r)":"Agent(e)","Jetzt":"Maintenant","Heutiges Datum und aktuelle Uhrzeit einsetzen":"Insérer la date et l’heure actuelles","+ Neu":"+ Nouveau","Bausteine suchen":"Rechercher un modèle","Bausteine suchen …":"Rechercher un modèle …","Kategorien":"Catégories","Für Person":"Pour","Sichern & Laden":"Sauvegarde et import","Vorlagen als Datei sichern oder wieder einlesen. Keine Falldaten in Vorlagen speichern.":"Exporter ou importer des modèles. Ne pas y enregistrer de données de dossier.","Vorlagen sichern":"Exporter","Vorlagen laden":"Importer","Protokolltext":"Texte du rapport","Nächstes offenes Feld":"Champ suivant","Vorschläge":"Suggestions","Drucken":"Imprimer","Word-Datei":"Fichier Word","Kopieren":"Copier","Personen":"Personnes","+ Person":"+ Personne","Fahrzeuge & Gegenstände":"Véhicules et objets","+ Fahrzeug":"+ Véhicule","+ Gegenstand":"+ Objet","Mit":"Utiliser","im Text einfügen. Nur mit aktivierter Entwurfssicherung bleiben Falldaten verschlüsselt erhalten.":"pour insérer des données. Seule la sauvegarde activée conserve un brouillon chiffré.","Protokolle schreiben · persönliches Hilfsmittel, nicht für den dienstlichen Einsatz ·":"Rédaction · outil personnel, hors usage professionnel ·","TT.MM.JJJJ":"JJ.MM.AAAA"};
+  const translateUI=[];
+  for(const node of document.querySelectorAll('body *:not(script)')){
+    for(const child of node.childNodes){
+      if(child.nodeType!==3)continue;
+      const orig=child.data, key=orig.trim();
+      if(captions[key]) translateUI.push(()=>child.data=T(orig,orig.replace(key,captions[key])));
+    }
+    for(const key of ['placeholder','title','aria-label']){
+      const orig=node.getAttribute(key);
+      if(captions[orig])translateUI.push(()=>node.setAttribute(key,T(orig,captions[orig])));
+    }
+  }
+  const hint=ta.placeholder;
   function setLang(l) {
     lang = l;
-    try {
-      localStorage.setItem('policereport.lang', l);
-    } catch {}
+
     document.documentElement.setAttribute('data-lang', l);
     $('lang-de').setAttribute('aria-pressed', String(l === 'de'));
     $('lang-fr').setAttribute('aria-pressed', String(l === 'fr'));
     ta.setAttribute('lang', l);
+    document.documentElement.lang=l;
+    document.title=T('PoliceReport · Protokoll schreiben','PoliceReport · Rédiger un rapport');
+    translateUI.forEach(fn=>fn());
+    ta.placeholder=T(hint,'Commencez à écrire.\n@ pour les données du dossier.\n/ en début de ligne pour les modèles.\nTab pour le champ suivant.');
+    $('draft').textContent=activeKey?T('Entwurf aktiv','Sauvegarde active'):T('Entwurf','Brouillon');
+    updateReady();refreshInfo();renderPeople();renderRecords();renderPersonChoice();closePop();
     loadTemplates();
     renderLibrary();
   }
   $('lang-de').onclick = () => setLang('de');
   $('lang-fr').onclick = () => setLang('fr');
   window.addEventListener('beforeunload', (e) => {
-    if (ta.value.trim()) {
+    if (dirty()) {
       e.preventDefault();
       e.returnValue = '';
     }
   });
 
+
+  // Numbered slots are never reassigned during a report.
+  const tokenRx = /(?<![\p{L}\p{N}_@])(?:@?(?:SUB|FZG|GEG)\d+|@P\d+|@(?:AZ|D|T|O|N))(?:(?:\.(?:Name|Vorname|geb|adr|tel|Anrede|er|Personalien)))?(?![\p{L}\p{N}_])/giu;
+  function resolveToken(raw) {
+    const [key,part] = raw.toUpperCase().replace(/^@/,'').split('.');
+    const n = Number(key.match(/\d+$/)?.[0])-1;
+    if (!Number.isInteger(n)) return part ? raw : ctx()[{AZ:'az',D:'date',T:'time',O:'place',N:'officer'}[key]] || raw;
+    if (/^(FZG|GEG)/.test(key)) return part ? raw : (key.startsWith('FZG')?vehicles:objects)[n]?.text.trim() || raw;
+    const p = people[n];
+    if (!p) return raw;
+    if (part==='PERSONALIEN') return personalia(p) || raw;
+    if (lang==='fr' && p.gender && ['ER','ANREDE'].includes(part))
+      return part==='ER' ? (p.gender==='f'?'elle':'il') : (p.gender==='f'?'Madame':'Monsieur');
+    const norm='SUB'+(n+1)+(part?'.'+part:'');
+    const value=PRChecks.expandTokens(norm,people,ctx());
+    return value===norm?raw:value;
+  }
+  function expand(text) { return text.replace(tokenRx,resolveToken); }
+  function expandTyped(e) {
+    if (e.isComposing || ta.selectionStart!==ta.selectionEnd || e.inputType?.startsWith('delete')) return;
+    const end=ta.selectionStart, left=ta.value.slice(0,end);
+    if (!e.inputType || e.data?.length>1 || e.inputType==='insertFromPaste') {
+      const start=e.data?Math.max(0,end-e.data.length):0;
+      const result=expand(left.slice(start));
+      if(result!==left.slice(start)) ta.setRangeText(result,start,end,'end');
+      return;
+    }
+    const match=left.match(/(?<![\p{L}\p{N}_@])(@?[a-zA-Z]+\d*(?:\.[a-zA-Z]+)?)([\s,;:!?)»"…]|\. )$/u);
+    if(!match) return;
+    const value=expand(match[1]);
+    if(value!==match[1]) ta.setRangeText(value+match[2],match.index,end,'end');
+  }
+  function completeTail(){
+    const pos=ta.selectionStart;
+    if(ta.selectionEnd!==pos) return;
+    const m=ta.value.slice(0,pos).match(/(?<![\p{L}\p{N}_@])(@?[a-zA-Z]+\d*(?:\.[a-zA-Z]+)?)(\.?)$/u);
+    if(m && !/[\p{L}\p{N}_]/u.test(ta.value[pos]||'')){
+      const v=expand(m[1]);
+      if(v!==m[1]) ta.setRangeText(v+m[2],m.index,pos,'end');
+    }
+  }
+  ta.addEventListener('blur',()=>{const old=ta.value; completeTail();if(old!==ta.value){refreshInfo();schedule();}});
+  for(const name of ['lib','data','focus']){
+    const b=$('toggle-'+name);
+    b.onclick=()=>{
+      const active=document.body.classList.toggle('hide-'+name);
+      b.setAttribute('aria-pressed',String(active));
+      ta.focus();
+    };
+  }
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape' && !document.querySelector('dialog[open]') && !e.defaultPrevented && document.body.classList.contains('hide-focus')) $('toggle-focus').click();
+  });
+  function checkText(){
+    const source=ta.value;
+    if(!source.trim()) return say(T('Text eingeben.','Saisissez un texte.'));
+    const d=dialog('proof-dialog',T('Sprachprüfung','Correction'));
+    const panel=el('div',{role:'status',id:'results',text:T('Lokale Prüfung läuft …','Vérification locale …')});
+    const close=el('button',{text:T('Schliessen','Fermer'),onclick:()=>d.close()});
+    d.append(el('h2',{text:T('Sprachprüfung · offline','Correction hors ligne')}),panel,close);
+    d.showModal();
+    let w;
+    const fail=()=>panel.textContent=T('Prüfung nicht verfügbar. Offline-Dateien prüfen.','Correction indisponible. Vérifiez les fichiers hors ligne.');
+    d.onclose=()=>{w?.terminate();d.replaceChildren();ta.focus();};
+    try {
+      w=new Worker('./proof-worker.js',{type:'module'});
+      w.onerror=fail;
+      w.onmessage=({data})=>{
+        if(data.error) return fail();
+        panel.textContent=data.matches.length+T(' Hinweise',' remarques');
+        for(const m of data.matches){
+          const row=el('p',{},el('strong',{text:m.original+' '}),m.message+' ');
+          const apply=value=>{
+            d.close();
+            ta.focus();
+            ta.setSelectionRange(m.start,m.end);
+            if(value!==null) insertAt(value,m.start,m.end);
+          };
+          row.append(el('button',{class:'ghost',text:T('Zeigen','Voir'),onclick:()=>apply(null)}));
+          for(const s of m.suggestions.slice(0,4))row.append(el('button',{text:s||T('Entfernen','Supprimer'),onclick:()=>apply(s)}));
+          panel.append(row);
+        }
+      };
+      w.postMessage({type:'check',language:lang,text:source,id:1});
+    } catch {fail();}
+  }
+  $('proof').onclick=checkText;
+
+  const draftKey='pr.encrypted.1', headers=['h-year','h-number','h-date','h-time','h-place','h-officer'];
+  const enc=new TextEncoder();
+  let activeKey=null, salt=null, seq=0, timer, baseline=null;
+  const snapshot=()=>JSON.stringify({text:ta.value,people,vehicles,objects,lang,fields:[...must],header:headers.map(val),selected:$('tpl-person').value});
+  const dirty=()=>!!(ta.value.trim()||people.some(Boolean)||vehicles.some(Boolean)||objects.some(Boolean)||headers.slice(1).some(val));
+  async function derive(pass,s){
+    const material=await crypto.subtle.importKey('raw',enc.encode(pass),'PBKDF2',false,['deriveKey']);
+    return crypto.subtle.deriveKey({name:'PBKDF2',iterations:600000,hash:'SHA-256',salt:s},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+  }
+  function stopDraft(){
+    clearTimeout(timer);seq++;activeKey=null;baseline=null;
+    $('draft').textContent=T('Entwurf','Brouillon');
+  }
+  async function saveDraft(id){
+    if(!activeKey||id!==seq)return;
+    try{
+      const iv=crypto.getRandomValues(new Uint8Array(12));
+      const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},activeKey,enc.encode(snapshot()));
+      if(id!==seq)return;
+      if(localStorage.getItem(draftKey)!==baseline) throw Error();
+      const blob=JSON.stringify({s:[...salt],iv:[...iv],data:[...new Uint8Array(data)]});
+      localStorage.setItem(draftKey,blob);baseline=blob;
+      $('draft').textContent=T('Entwurf gesichert','Brouillon enregistré');
+    }catch{stopDraft();$('draft').textContent=T('Sicherung fehlgeschlagen','Échec de sauvegarde');}
+  }
+  function schedule(){
+    if(!activeKey)return;
+    const id=++seq;
+    clearTimeout(timer);
+    $('draft').textContent=T('Sichere …','Sauvegarde …');
+    timer=setTimeout(()=>saveDraft(id),350);
+  }
+  for(const event of ['input','change','click']) document.addEventListener(event,e=>{
+    if(e.target.closest('.head,.data,#text,#tpl-person,#lang-de,#lang-fr'))schedule();
+  });
+  $('draft').onclick=()=>{
+    const d=dialog('draft-dialog',T('Entwurf','Brouillon'));
+    let record;
+    try{record=localStorage.getItem(draftKey);}catch{return say(T('Speicher gesperrt.','Stockage bloqué.'));}
+    const pass=el('input',{id:'password',type:'password',autocomplete:'off','aria-label':T('Passwort','Mot de passe')});
+    const note=el('p',{role:'status'});
+    const action=el('button',{id:'unlock',text:record?T('Wiederherstellen','Restaurer'):T('Automatisch sichern','Sauvegarde automatique')});
+    d.append(el('h2',{text:T('Lokaler Entwurf','Brouillon local')}),el('p',{text:T('Ein verschlüsselter Speicherplatz in diesem Browser. Mindestens 12 Zeichen. Ohne Passwort ist keine Wiederherstellung möglich.','Un brouillon chiffré dans ce navigateur. Au moins 12 caractères. Restauration impossible sans mot de passe.')}),note);
+    if(!activeKey)d.append(el('label',{},T('Passwort','Mot de passe'),pass),action);
+    else d.append(el('button',{text:T('Sicherung beenden','Arrêter la sauvegarde'),onclick:()=>{stopDraft();d.close();}}));
+    if(record)d.append(el('button',{id:'erase',class:'ghost',text:T('Entwurf löschen','Supprimer le brouillon'),onclick:()=>{
+      if(record===localStorage.getItem(draftKey)&&confirm(T('Lokalen Entwurf löschen?','Supprimer le brouillon local ?'))){stopDraft();localStorage.removeItem(draftKey);d.close();}
+    }}));
+    d.append(el('button',{class:'ghost',text:T('Schliessen','Fermer'),onclick:()=>d.close()}));
+    d.onclose=()=>{pass.value='';d.replaceChildren();};
+    action.onclick=async()=>{
+      if(pass.value.length<12){note.textContent=T('Mindestens 12 Zeichen','Au moins 12 caractères');return;}
+      if(record && dirty() && !confirm(T('Aktuelle Eingaben ersetzen?','Remplacer le contenu actuel ?')))return;
+      action.disabled=true;
+      try{
+        const saved=JSON.parse(record);
+        const s=saved?new Uint8Array(saved.s):crypto.getRandomValues(new Uint8Array(16));
+        const key=await derive(pass.value,s);
+        const state=saved?JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:new Uint8Array(saved.iv)},key,new Uint8Array(saved.data)))):null;
+        if(!d.open||!action.isConnected||record!==localStorage.getItem(draftKey))throw Error();
+        if(state){
+          ta.value=state.text;people=state.people;vehicles=state.vehicles;objects=state.objects;must=new Set(state.fields);
+          headers.forEach((h,i)=>$(h).value=state.header[i]);
+          setLang(state.lang);renderPeople();renderRecords();renderPersonChoice();$('tpl-person').value=state.selected;refreshInfo();
+        }
+        activeKey=key;salt=s;baseline=record;
+        d.close();ta.focus();await saveDraft(++seq);
+      }catch{note.textContent=T('Passwort oder Entwurf prüfen.','Vérifiez le mot de passe ou le brouillon.');action.disabled=false;}
+    };
+    d.showModal();
+  };
+
+  if('serviceWorker' in navigator)navigator.serviceWorker.ready.then(async()=>{
+    const c=await caches.open(PR_RELEASE.cache);
+    const ok=(await Promise.all(PR_RELEASE.assets.map(path=>c.match(path)))).every(Boolean);
+    $('ready').dataset.ok=String(ok);
+    updateReady();
+  }).catch(()=>{});
+  function updateReady(){
+    $('ready').textContent=$('ready').dataset.ok==='true'?T('Offline bereit · DE / FR','Hors ligne · DE / FR'):T('Offline-Dateien werden geprüft …','Vérification des fichiers …');
+  }
+  setTimeout(()=>{
+    if(!$('ready').dataset.ok || $('ready').dataset.ok!=='true') $('ready').textContent=T('Offline-Schutz noch nicht bereit','Mode hors ligne indisponible');
+  },60000);
   // ---------- Start ----------
   $('version').textContent = window.PR_RELEASE ? 'v' + window.PR_RELEASE.v : '';
   renderPeople();
@@ -888,8 +1096,8 @@
           el(
             'div',
             { id: 'update-bar', role: 'status' },
-            'Neue Version bereit. Kopiere zuerst, was du brauchst. ',
-            el('button', { type: 'button', text: 'Jetzt neu laden', onclick: () => location.reload() })
+            T("Neue Version bereit. Kopiere zuerst, was du brauchst. ","Mise à jour prête. Copiez votre texte avant de recharger. "),
+            el('button', { type: 'button', text: T("Jetzt neu laden","Recharger"), onclick: () => location.reload() })
           )
         );
       });
