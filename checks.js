@@ -181,8 +181,9 @@
   const ADJ_NOUNS =
     'Beschuldigte|Geschädigte|Betroffene|Verdächtige|Angehaltene|Festgenommene|Verletzte|Beteiligte|Angeschuldigte|Angeklagte|Verstorbene|Anwesende|Meldende|Reisende|Angestellte|Vorgeladene|Unfallbeteiligte|Anzeigende|Kontrollierte|Überprüfte|Befragte|Vermisste|Verhaftete|Tatverdächtige|Mitbeschuldigte';
   const STRONG =
-    'Täter|Fahrer|Lenker|Halter|Eigentümer|Besitzer|Mieter|Vermieter|Verkäufer|Käufer|Mitarbeiter|Anzeigeerstatter|Fussgänger|Fußgänger|Radfahrer|Velofahrer|Autofahrer|Beifahrer|Arbeiter|Kläger|Anwohner|Bewohner|Inhaber|Betreiber|Geschäftsführer|Unfallverursacher|Ladendieb|Dieb|Mittäter|Mitfahrer|Anzeigesteller|Auskunftgeber|Kontrolleur|Gast|Passagier|Lieferant|Schuldner|Gläubiger|Zeuge';
-  const WEAK = { Zeuge: 'Zeugin', Kunde: 'Kundin', Patient: 'Patientin', Passant: 'Passantin', Insasse: 'Insassin', Nachbar: 'Nachbarin', Angehörige: null };
+    'Täter|Fahrer|Lenker|Halter|Eigentümer|Besitzer|Mieter|Vermieter|Verkäufer|Käufer|Mitarbeiter|Anzeigeerstatter|Fussgänger|Fußgänger|Radfahrer|Velofahrer|Autofahrer|Beifahrer|Arbeiter|Kläger|Anwohner|Bewohner|Inhaber|Betreiber|Geschäftsführer|Unfallverursacher|Ladendieb|Dieb|Mittäter|Mitfahrer|Anzeigesteller|Auskunftgeber|Kontrolleur|Gast|Passagier|Lieferant|Schuldner|Gläubiger|Dolmetscher|Übersetzer|Verteidiger|Vertreter|Gutachter|Sachbearbeiter|Verfasser|Ersthelfer|Sanitäter|Lehrer|Schüler|Arbeitgeber|Mitbewohner|Mitarbeiter|Vorgesetzter|Begleiter|Ermittler|Rechtsanwalt|Anwalt|Staatsanwalt|Arzt|Pfleger|Betreuer|Berater|Dienstleister|Veranstalter|Verwalter|Wirt|Zeuge';
+  const WEAK = { Zeuge: 'Zeugin', Kunde: 'Kundin', Patient: 'Patientin', Passant: 'Passantin', Insasse: 'Insassin', Nachbar: 'Nachbarin', Polizist: 'Polizistin', Student: 'Studentin', Mandant: 'Mandantin', Kollege: 'Kollegin', Beamte: 'Beamtin' };
+  const UMLAUT_FEM = { Rechtsanwalt: 'Rechtsanwältin', Anwalt: 'Anwältin', Staatsanwalt: 'Staatsanwältin', Arzt: 'Ärztin' };
   function feminizeDe(t) {
     const adj = '(?:([a-zäöüß]+(?:e|en|er|em|es))\\s+)?';
     const word = (n) => '(' + n + ')';
@@ -228,14 +229,14 @@
     const strong = STRONG.split('|').filter((n) => !WEAK[n]);
     for (const [art, newArt, map] of forms) {
       const gen = art === 'des' || art === 'eines';
-      t = t.replace(new RegExp('\\b(' + art + ')\\s+' + adj + '(' + strong.join('|') + ')' + (gen ? 's' : '') + '(?![a-zäöüß])', 'gi'), (m, a0, a1, n) =>
-        cap(a0, newArt) + ' ' + fixAdj(a1, map) + n + 'in'
+      t = t.replace(new RegExp('\\b(' + art + ')\\s+' + adj + '(' + strong.join('|') + ')' + (gen ? 'e?s' : '') + '(?![a-zäöüß])', 'gi'), (m, a0, a1, n) =>
+        cap(a0, newArt) + ' ' + fixAdj(a1, map) + (UMLAUT_FEM[n[0].toUpperCase() + n.slice(1)] || n + 'in')
       );
     }
     for (const [base, fem] of Object.entries(WEAK)) {
       if (!fem) continue;
       for (const [art, newArt, map] of forms) {
-        const ending = art === 'der' || art === 'ein' ? '' : 'n';
+        const ending = art === 'der' || art === 'ein' ? '' : base.endsWith('e') ? 'n' : 'en';
         t = t.replace(new RegExp('\\b(' + art + ')\\s+' + adj + '(' + base + ')' + ending + '(?![a-zäöüß])', 'gi'), (m, a0, a1) =>
           cap(a0, newArt) + ' ' + fixAdj(a1, map) + fem
         );
