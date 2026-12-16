@@ -524,19 +524,20 @@ test('forms: quick person capture, empty-gap warning and favourites', { timeout:
   await ctx.close();
 });
 
-test('Akte: file numbers, enclosure list and photo file (one photo per page)', { timeout: 60000 }, async () => {
+test('Bildakte: own page, one photo per page, rotate, cover, print and Word', { timeout: 60000 }, async () => {
   const { ctx, page } = await openForms();
-  await nav(page, 'Akte & Bildakte');
-  await page.fill('#a-year', '2026');
-  await page.fill('#a-number', '123456');
-  await page.selectOption('#a-new-type', 'Anzeige / Klage');
-  await page.click('#a-add-doc');
-  await page.selectOption('#a-new-type', 'Beschlagnahmung');
-  await page.click('#a-add-doc');
-  const out = await page.textContent('#a-out');
-  assert.match(out, /Aktenzeichen: JDA 2026\/123456-1 \(Stammprotokoll\)/);
-  assert.match(out, /Anlage 1 · JDA 2026\/123456-2 · Anzeige \/ Klage/);
-  assert.match(out, /Anlage 2 · JDA 2026\/123456-3 · Beschlagnahmung/);
+  await nav(page, 'Übersicht');
+  await page.fill('#o-year', '2026');
+  await page.fill('#o-number', '123456');
+  await page.fill('#context-place', 'Bern');
+  await page.fill('#context-date', '15.12.2026');
+  await nav(page, 'Bildakte');
+  assert.equal(await page.textContent('#a-ref'), 'JDA 2026/123456-2');
+  assert.equal(await page.locator('#d-select, #a-docs, #a-out').count(), 0);
+  await page.fill('#a-suffix', '5');
+  assert.equal(await page.textContent('#a-ref'), 'JDA 2026/123456-5');
+  await page.fill('#a-title', 'Tatort Laden');
+  await page.check('#a-cover');
   const png = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
     'base64'
@@ -547,19 +548,27 @@ test('Akte: file numbers, enclosure list and photo file (one photo per page)', {
   ]);
   await page.waitForSelector('.photo-card >> nth=1');
   await page.locator('.photo-card textarea').first().fill('Tatort, Eingang, 15.12.2026');
-  assert.match(await page.textContent('#a-out'), /Anlage 3 · JDA 2026\/123456-4 · Bildakte/);
+  await page.getByRole('button', { name: 'Nach rechts drehen: Bild 1' }).click();
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator('.photo-card').count(), 2);
   await page.click('#a-print');
   await page.waitForFunction(() => window.__printed);
   const printed = await page.evaluate(() => window.__printed);
-  assert.match(printed, /Bildakte · JDA 2026\/123456-4/);
+  assert.match(printed, /Bildakte · JDA 2026\/123456-5/);
+  assert.match(printed, /Tatort Laden · ?|Tatort Laden/);
+  assert.match(printed, /Bern, 15\.12\.2026/);
   assert.match(printed, /Bild 2 von 2/);
   assert.match(printed, /Tatort, Eingang/);
+  assert.match(printed, /2 Bild\(er\)/); // cover page
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#a-word')]);
   const zip = await JSZip.loadAsync(fs.readFileSync(await dl.path()));
   assert.ok(zip.file('word/media/image2.jpg'));
-  assert.match(await zip.file('word/document.xml').async('string'), /Tatort, Eingang/);
-  await page.click('#a-insert');
-  assert.match(await page.textContent('#preview'), /Anlagenverzeichnis[\s\S]*JDA 2026\/123456-2/);
+  const xml = await zip.file('word/document.xml').async('string');
+  assert.match(xml, /Tatort, Eingang/);
+  assert.match(xml, /2 Bild\(er\)/);
+  // number stays in sync with the overview
+  await nav(page, 'Übersicht');
+  assert.equal(await page.inputValue('#o-number'), '123456');
   await ctx.close();
 });
 
@@ -569,7 +578,7 @@ test('extras: command palette, text size, person tokens, consistency checks', { 
   await page.waitForSelector('#palette[open]');
   await page.fill('#palette input', 'akte');
   await page.keyboard.press('Enter');
-  await page.waitForSelector('#a-year', { state: 'visible' });
+  await page.waitForSelector('#a-ref', { state: 'visible' });
   await page.click('.studio-tools button:has-text("A+")');
   assert.equal(await page.evaluate(() => document.body.style.zoom), '1.1');
   await page.reload();
@@ -631,15 +640,6 @@ test('vehicles and objects from text; duplicates merge; offence package and comp
   await page.waitForTimeout(200);
   await nav(page, 'Personen');
   assert.equal(await page.locator('#people .person-item').count(), 1);
-  await nav(page, 'Akte');
-  await page.selectOption('#d-select', 'Ladendiebstahl');
-  await page.click('#d-apply');
-  assert.match(await page.textContent('#d-status'), /Anlage\(n\) angelegt/);
-  assert.match(await page.textContent('#a-out'), /Einvernahme beschuldigte Person/);
-  await page.click('#d-check');
-  const summary = await page.textContent('#d-summary');
-  assert.match(summary, /von \d+ Pflichtpunkten erfüllt\./);
-  assert.match(await page.textContent('#d-list'), /Person mit Rolle «beschuldigte Person»/);
   await page.evaluate(() => {
     const e = new Event('beforeinstallprompt', { cancelable: true });
     e.prompt = () => (window.__prompted = true);
@@ -841,11 +841,13 @@ test('overview holds Aktenzeichen, date, time, place; syncs with the Akte worksp
   await page.fill('#o-year', '2026');
   await page.fill('#o-number', '654321');
   assert.match(await page.textContent('#o-az'), /JDA 2026\/654321-1/);
-  await nav(page, 'Akte');
-  assert.equal(await page.inputValue('#a-number'), '654321');
-  await page.fill('#a-number', '111222');
+  await nav(page, 'Bildakte');
+  assert.equal(await page.textContent('#a-ref'), 'JDA 2026/654321-2');
   await nav(page, 'Übersicht');
-  assert.equal(await page.inputValue('#o-number'), '111222');
+  await page.fill('#o-number', '111222');
+  await nav(page, 'Bildakte');
+  assert.equal(await page.textContent('#a-ref'), 'JDA 2026/111222-2');
+  await nav(page, 'Übersicht');
   await page.fill('#context-date', '01.02.2026');
   await page.fill('#context-time', '14:30');
   await page.fill('#context-place', 'Bern');

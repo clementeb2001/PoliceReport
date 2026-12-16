@@ -1,7 +1,8 @@
 'use strict';
-// "Akte & Bildakte": file reference numbers (JDA 2026/123456-1 = Stammprotokoll, -2, -3 … = further
-// documents), a list of enclosures (Anlagenverzeichnis) and a photo file (Bildakte, one photo per page).
-// Everything stays in memory; photos are re-encoded (EXIF orientation applied, metadata dropped).
+// "Bildakte": photo file with one photo per A4 page (cover page and photo list optional), printed or
+// saved as Word. The file number (JDA 2026/123456-1 = Stammprotokoll) comes from the overview; the
+// Bildakte carries its own ending (-2 by default). Everything stays in memory; photos are re-encoded
+// (EXIF orientation applied, metadata dropped).
 (() => {
   const $ = (id) => document.getElementById(id);
   const el = (tag, text, cls) => {
@@ -10,22 +11,13 @@
     if (cls) n.className = cls;
     return n;
   };
-  const TYPES = [
-    'Anzeige / Klage',
-    'Einvernahme beschuldigte Person',
-    'Einvernahme geschädigte Person',
-    'Einvernahme Zeuge / Zeugin',
-    'Beschlagnahmung',
-    'Sicherstellung',
-    'Bildakte',
-    'Anderes Dokument'
-  ];
   const state = {
     year: String(new Date().getFullYear()),
     number: '',
-    docs: [], // { id, type, title, date }
-    photos: [], // { id, url, blob, w, h, caption, name }
-    bildDoc: '' // id of the doc that carries the Bildakte
+    suffix: '2', // ending of the Bildakte file number (-1 is the Stammprotokoll)
+    title: '',
+    cover: false,
+    photos: [] // { id, url, blob, w, h, caption, name }
   };
   const uid = () => crypto.randomUUID();
   const status = (m) => ($('a-status').textContent = m || '');
@@ -34,170 +26,44 @@
   const validNumber = () => /^\d{6}$/.test(state.number);
   const base = () => 'JDA ' + (state.year || '____') + '/' + (state.number || '______');
   const refOf = (n) => base() + '-' + n; // n = 1 is the Stammprotokoll
-  const docRef = (i) => refOf(i + 2);
+  const bildRef = () => refOf(state.suffix || '2');
   window.PRAkte = {
     base,
     refOf,
     stamm: () => refOf(1),
-    hasWork: () => !!(state.number || state.docs.length || state.photos.length),
+    hasWork: () => !!(state.number || state.photos.length),
     reset() {
       for (const p of state.photos) URL.revokeObjectURL(p.url);
       state.number = '';
-      state.docs = [];
       state.photos = [];
-      state.bildDoc = '';
-      $('a-year').value = state.year = String(new Date().getFullYear());
-      $('a-number').value = '';
+      state.suffix = '2';
+      state.title = '';
+      state.cover = false;
+      state.year = String(new Date().getFullYear());
+      $('a-suffix').value = '2';
+      $('a-title').value = '';
+      $('a-cover').checked = false;
       render();
       status('');
     },
     shown: () => render(),
     number: () => state.number,
-    addDoc(type, title) {
-      if (state.docs.some((d) => d.type === type && type !== 'Anderes Dokument')) return false;
-      state.docs.push({ id: uid(), type, title: title || type, date: '' });
+    year: () => state.year,
+    setRef(year, number) {
+      state.year = String(year || '').trim();
+      state.number = String(number || '').trim();
       render();
-      return true;
     },
-    list: () => state.docs.map((d, i) => ({ ref: docRef(i), ...d }))
+    list: () => []
   };
-
-  // ---------- enclosures ----------
-  function listText() {
-    const lines = ['Aktenzeichen: ' + refOf(1) + ' (Stammprotokoll)', '', 'Anlagenverzeichnis'];
-    if (!state.docs.length) lines.push('(keine Anlagen)');
-    state.docs.forEach((d, i) => {
-      lines.push(
-        'Anlage ' +
-          (i + 1) +
-          ' · ' +
-          docRef(i) +
-          ' · ' +
-          (d.title || d.type) +
-          (d.title && d.title !== d.type ? ' (' + d.type + ')' : '') +
-          (d.date ? ' · ' + d.date : '')
-      );
-    });
-    return lines.join('\n');
-  }
-  function renderDocs() {
-    const box = $('a-docs');
-    box.replaceChildren();
-    if (!state.docs.length) box.append(el('p', 'Noch keine Anlagen.', 'empty'));
-    state.docs.forEach((d, i) => {
-      const card = el('div', undefined, 'person-card');
-      const head = el('header'),
-        title = el('span', 'Anlage ' + (i + 1) + ' · ' + docRef(i));
-      const tools = el('span');
-      for (const [txt, label, fn] of [
-        ['↑', 'Nach oben', () => move(i, -1)],
-        ['↓', 'Nach unten', () => move(i, 1)],
-        [
-          'Entfernen',
-          'Anlage entfernen',
-          () => {
-            state.docs.splice(i, 1);
-            if (state.bildDoc === d.id) state.bildDoc = '';
-            render();
-          }
-        ]
-      ]) {
-        const b = el('button', txt, txt === 'Entfernen' ? 'danger small' : 'secondary small');
-        b.type = 'button';
-        b.setAttribute('aria-label', label + ': Anlage ' + (i + 1));
-        b.onclick = fn;
-        tools.append(b);
-      }
-      head.append(title, tools);
-      card.append(head);
-      const typeLabel = el('label', 'Art'),
-        sel = el('select');
-      for (const t of TYPES) sel.append(new Option(t, t));
-      sel.value = d.type;
-      sel.onchange = () => {
-        d.type = sel.value;
-        renderOut();
-      };
-      typeLabel.append(sel);
-      const tLabel = el('label', 'Bezeichnung'),
-        ti = el('input');
-      ti.value = d.title;
-      ti.placeholder = 'z. B. Einvernahme Max Muster';
-      ti.autocomplete = 'off';
-      ti.oninput = () => {
-        d.title = ti.value;
-        renderOut();
-      };
-      tLabel.append(ti);
-      const dLabel = el('label', 'Datum'),
-        di = el('input');
-      di.value = d.date;
-      di.placeholder = 'TT.MM.JJJJ';
-      di.autocomplete = 'off';
-      di.oninput = () => {
-        d.date = di.value;
-        renderOut();
-      };
-      dLabel.append(di);
-      card.append(typeLabel, tLabel, dLabel);
-      box.append(card);
-    });
-  }
-  function move(i, dir) {
-    const j = i + dir;
-    if (j < 0 || j >= state.docs.length) return;
-    [state.docs[i], state.docs[j]] = [state.docs[j], state.docs[i]];
+  $('a-suffix').addEventListener('input', () => {
+    state.suffix = $('a-suffix').value.replace(/\D/g, '').slice(0, 3);
     render();
-  }
-  function renderOut() {
-    $('a-out').textContent = listText();
-    $('a-warn').textContent =
-      state.number && !validNumber() ? 'Die Nummer sollte 6 Ziffern haben (z. B. 123456).' : '';
-    renderBildSelect();
-  }
-  $('a-add-doc').onclick = () => {
-    state.docs.push({ id: uid(), type: $('a-new-type').value, title: '', date: '' });
-    render();
-    status('Anlage ' + state.docs.length + ' hinzugefügt: ' + docRef(state.docs.length - 1));
-  };
-  $('a-copy').onclick = async () => {
-    try {
-      await navigator.clipboard.writeText(listText());
-      status('Anlagenverzeichnis kopiert.');
-    } catch {
-      status('Kopieren nicht möglich. Text markieren und von Hand kopieren.');
-    }
-  };
-  $('a-insert').onclick = () => {
-    if (typeof addSection !== 'function') return status('Bericht nicht verfügbar.');
-    addSection({ title: 'Anlagenverzeichnis', body: listText() });
-    window.studioRefresh?.();
-    window.studioOpenReport?.();
-  };
-  for (const [id, key] of [
-    ['a-year', 'year'],
-    ['a-number', 'number']
-  ])
-    $(id).addEventListener('input', () => {
-      state[key] = $(id).value.trim();
-      render();
-    });
+  });
+  $('a-title').addEventListener('input', () => (state.title = $('a-title').value));
+  $('a-cover').addEventListener('change', () => (state.cover = $('a-cover').checked));
 
   // ---------- photos (Bildakte) ----------
-  function renderBildSelect() {
-    const sel = $('a-bild-doc');
-    sel.replaceChildren(new Option('(ohne Aktenzeichen)', ''));
-    state.docs.forEach((d, i) => {
-      if (d.type === 'Bildakte') sel.append(new Option(docRef(i), d.id));
-    });
-    sel.value = state.bildDoc && [...sel.options].some((o) => o.value === state.bildDoc) ? state.bildDoc : '';
-    if (!sel.value) state.bildDoc = '';
-  }
-  $('a-bild-doc').onchange = () => (state.bildDoc = $('a-bild-doc').value);
-  const bildRef = () => {
-    const i = state.docs.findIndex((d) => d.id === state.bildDoc);
-    return i < 0 ? base() : docRef(i);
-  };
   async function addPhotos(files) {
     const imgs = [...files].filter((f) => /^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|bmp)$/i.test(f.name));
     if (!imgs.length) return status('Bitte Bilddateien (JPG, PNG, WebP) wählen. HEIC wird vom Browser nicht gelesen.');
@@ -223,10 +89,6 @@
       } catch {
         failed++;
       }
-    }
-    if (state.photos.length && !state.docs.some((d) => d.type === 'Bildakte')) {
-      state.docs.push({ id: uid(), type: 'Bildakte', title: 'Bildakte', date: '' });
-      state.bildDoc = state.docs.at(-1).id;
     }
     render();
     status(
@@ -254,6 +116,8 @@
       for (const [txt, label, fn] of [
         ['↑', 'Nach oben', () => movePhoto(i, -1)],
         ['↓', 'Nach unten', () => movePhoto(i, 1)],
+        ['⟲', 'Nach links drehen', () => rotatePhoto(i, -1)],
+        ['⟳', 'Nach rechts drehen', () => rotatePhoto(i, 1)],
         [
           'Entfernen',
           'Foto entfernen',
@@ -283,6 +147,27 @@
     });
     $('a-photo-actions').hidden = !state.photos.length;
   }
+  async function rotatePhoto(i, dir) {
+    const p = state.photos[i];
+    try {
+      const bmp = await createImageBitmap(p.blob);
+      const c = document.createElement('canvas');
+      c.width = bmp.height;
+      c.height = bmp.width;
+      const ctx = c.getContext('2d');
+      ctx.translate(c.width / 2, c.height / 2);
+      ctx.rotate((dir * Math.PI) / 2);
+      ctx.drawImage(bmp, -bmp.width / 2, -bmp.height / 2);
+      bmp.close?.();
+      const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9));
+      if (!blob) throw new Error('encode');
+      URL.revokeObjectURL(p.url);
+      Object.assign(p, { blob, url: URL.createObjectURL(blob), w: c.width, h: c.height });
+      render();
+    } catch {
+      status('Drehen nicht möglich.');
+    }
+  }
   function movePhoto(i, dir) {
     const j = i + dir;
     if (j < 0 || j >= state.photos.length) return;
@@ -290,6 +175,18 @@
     render();
   }
   const pageTitle = () => 'Bildakte · ' + bildRef();
+  // optional second line: title, place and date from the basic data
+  const subLine = () => {
+    const c = window.PRCtx?.() || {};
+    return [state.title.trim(), [c.place, c.date].filter(Boolean).join(', ')].filter(Boolean).join(' · ');
+  };
+  const coverLines = () => [
+    pageTitle(),
+    subLine(),
+    state.photos.length + ' Bild(er)',
+    '',
+    ...state.photos.map((p, i) => 'Bild ' + (i + 1) + (p.caption.trim() ? ': ' + p.caption.trim().replace(/\s+/g, ' ') : ''))
+  ];
 
   // ---------- print ----------
   $('a-print').onclick = async () => {
@@ -297,9 +194,21 @@
     const root = $('print-root');
     root.replaceChildren();
     const wrap = el('div');
+    if (state.cover) {
+      const cv = el('section', undefined, 'bild-page bild-cover');
+      const [t, sub, count, , ...rows] = coverLines();
+      cv.append(el('h2', t));
+      if (sub) cv.append(el('p', sub, 'bild-no'));
+      cv.append(el('p', count, 'bild-no'));
+      const ul = el('ol', undefined, 'bild-list');
+      rows.forEach((r) => ul.append(el('li', r.replace(/^Bild \d+:? ?/, '') || '–')));
+      cv.append(ul);
+      wrap.append(cv);
+    }
     state.photos.forEach((p, i) => {
       const page = el('section', undefined, 'bild-page');
       page.append(el('h2', pageTitle()), el('p', 'Bild ' + (i + 1) + ' von ' + state.photos.length, 'bild-no'));
+      if (subLine()) page.append(el('p', subLine(), 'bild-no'));
       const img = el('img');
       img.src = p.url;
       img.alt = '';
@@ -338,10 +247,19 @@
   async function buildDocx() {
     const zip = new JSZip();
     let body = '';
+    if (state.cover) {
+      const [t, sub, count, , ...rows] = coverLines();
+      body += para(run(t, '<w:b/><w:sz w:val="36"/>'));
+      if (sub) body += para(run(sub, '<w:color w:val="555555"/>'));
+      body += para(run(count, '<w:color w:val="555555"/>'));
+      rows.forEach((r) => (body += para(run(r))));
+      if (state.photos.length) body += '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
+    }
     state.photos.forEach((p, i) => {
       const n = i + 1;
       body += para(run(pageTitle(), '<w:b/><w:sz w:val="30"/>'));
       body += para(run('Bild ' + n + ' von ' + state.photos.length, '<w:color w:val="555555"/>'));
+      if (subLine()) body += para(run(subLine(), '<w:color w:val="555555"/>'));
       body += para(drawing(p, n), '<w:jc w:val="center"/>');
       body += para(run(p.caption || ''), '<w:jc w:val="center"/>');
       if (n < state.photos.length) body += '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
@@ -391,13 +309,23 @@
   };
 
   function render() {
-    renderDocs();
-    renderOut();
     renderPhotos();
+    $('a-ref').textContent = bildRef();
+    $('a-warn').textContent = validNumber()
+      ? ''
+      : 'Aktenzeichen in der Übersicht eintragen (Jahr und 6-stellige Nummer).';
+    $('a-suffix').value = state.suffix;
   }
-  const sel = $('a-new-type');
-  for (const t of TYPES) sel.append(new Option(t, t));
-  $('a-year').value = state.year;
+  // drag and drop of photos onto the page
+  const view = document.querySelector('.akte-view');
+  view.addEventListener('dragover', (e) => {
+    if ([...(e.dataTransfer?.types || [])].includes('Files')) e.preventDefault();
+  });
+  view.addEventListener('drop', (e) => {
+    if (!e.dataTransfer?.files?.length) return;
+    e.preventDefault();
+    addPhotos(e.dataTransfer.files);
+  });
   render();
-  $('a-year').dispatchEvent(new Event('input')); // let the overview show the default year
+  document.dispatchEvent(new Event('pr-akte-ready')); // let the overview show the default year
 })();
