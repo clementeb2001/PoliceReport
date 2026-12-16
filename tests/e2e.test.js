@@ -377,6 +377,30 @@ test('template backup restores custom categories and lands in its language', asy
   await page.context().close();
 });
 
+test('own text becomes a template with case data turned into fields', async () => {
+  const page = await open();
+  await addPerson(page, 'Muster Hans', 'm', { Geburtsdatum: '01.02.1980' });
+  await page.fill('#h-date', '15.12.2026');
+  await page.fill('#h-time', '10:30');
+  await page.fill('#h-place', 'Bern');
+  await page.fill('#text', 'Erste Zeile.\nAm 15.12.2026 um 10:30 wurde Muster Hans (geb. 01.02.1980) in Bern kontrolliert. Muster zeigte sich kooperativ.');
+  await page.evaluate(() => { const t = document.getElementById('text'); t.focus(); t.setSelectionRange(t.value.length - 5, t.value.length - 5); });
+  await page.click('#to-template');
+  assert.equal(await page.inputValue('#e-body'),
+    'Am {{Datum}} um {{Uhrzeit}} wurde {{Person}} (geb. {{Geburtsdatum}}) in {{Ort}} kontrolliert. {{Person}} zeigte sich kooperativ.');
+  assert.match(await page.locator('#tpl-dialog').innerText(), /Ersetzt:/);
+  await page.fill('#e-title', 'Kontrolle eigen');
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await page.fill('#text', '');
+  await template(page, 'Kontrolle eigen').click();
+  assert.match(await page.inputValue('#text'), /wurde Muster Hans \(geb\./);
+  await page.fill('#text', 'In Bern sprach Muster Hans.');
+  await page.getByRole('button', { name: 'Abbrechen' }).click().catch(() => {});
+  await page.click('#to-template');
+  assert.equal(await page.inputValue('#e-body'), 'In {{Ort}} sprach {{Person}}.');
+  await page.context().close();
+});
+
 test('offline test: keep last', async () => {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();

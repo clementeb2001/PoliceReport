@@ -187,6 +187,8 @@
         nachname: ['Name', person?.name],
         vorname: ['Vorname', person?.name],
         prénom: ['Vorname', person?.name],
+        personalien: ['Personalien', person?.name],
+        identité: ['Personalien', person?.name],
         geburtsdatum: ['geb', person?.birth],
         anschrift: ['adr', person?.address],
         adresse: ['adr', person?.address],
@@ -466,11 +468,11 @@
     d.setAttribute('aria-label',label);d.replaceChildren();
     return d;
   }
-  function openEditor(t) {
+  function openEditor(t, draft) {
     const isNew = !t;
     const d = dialog('tpl-dialog', T("Baustein bearbeiten","Modifier le modèle"));
     const rules = { ...(t?.rules || {}) };
-    const title = el('input', { id: 'e-title', maxlength: '100', value: t?.title || '' });
+    const title = el('input', { id: 'e-title', maxlength: '100', value: t?.title || draft?.title || '' });
     const category = el('select', { id: 'e-cat' });
     for (const id of catIds()) category.append(new Option(catName(id), id));
     category.value = t ? t.category : activeCat && catIds().includes(activeCat) ? activeCat : 'custom';
@@ -481,7 +483,7 @@
       spellcheck: 'false',
       placeholder: T("Am {{Datum}} um {{Uhrzeit}} wurde {{Person}} …","Le {{Date}} à {{Heure}}, {{Personne}} …")
     });
-    body.value = t?.body || '';
+    body.value = t?.body || draft?.body || '';
     const ruleBox = el('div', { class: 'rules' });
     const drawRules = () => {
       ruleBox.replaceChildren();
@@ -551,6 +553,7 @@
       el('label', {}, T("Kategorie","Catégorie"), category),
       el('label', {}, T("Text","Texte"), body),
       el('p', { class: 'muted small', text: T("{{Feld}} ist eine Lücke. Schreibe den Text in der männlichen Form: bei einer weiblichen Person wird er automatisch angepasst. Mit [[?Titel]]…[[/]] machst du Teile optional.","{{Champ}} marque un espace à remplir. Rédigez au masculin pour permettre l’adaptation au féminin. [[?Titre]]…[[/]] délimite une partie facultative.") }),
+      ...(draft?.notes?.length ? [el('div', { class: 'draft-notes' }, ...draft.notes.map((n) => el('p', { class: 'muted small', text: n })))] : []),
       ruleBox,
       err,
       foot
@@ -559,6 +562,70 @@
     title.focus();
   }
   $('tpl-new').onclick = () => openEditor(null);
+
+  // ---------- Baustein aus eigenem Text ----------
+  // Falldaten (Namen, Datum, Ort …) werden zu Lücken, damit im Baustein keine Falldaten bleiben.
+  function makeTemplate(source) {
+    const c = ctx();
+    const pairs = [];
+    const add = (value, field) => {
+      value = (value || '').trim();
+      if (value.length >= 2) pairs.push([value, field]);
+    };
+    let n = 0;
+    const persons = people.filter((p) => p && p.name.trim());
+    for (const p of persons) {
+      const nameParts = p.name.trim().split(/\s+/);
+      if (!source.includes(p.name.trim()) && !nameParts.some((x) => x.length > 2 && new RegExp('(?<![\\p{L}])' + escRx(x) + '(?![\\p{L}])', 'u').test(source))) continue;
+      n++;
+      const suffix = n > 1 ? ' ' + n : '';
+      if (personalia(p) !== p.name.trim()) add(personalia(p), T('Personalien', 'Identité') + suffix);
+      add(p.name, T('Person', 'Personne') + suffix);
+      for (const x of nameParts) if (x.length > 2) add(x, T('Person', 'Personne') + suffix);
+      add(p.birth, T('Geburtsdatum', 'Date de naissance') + suffix);
+      add(p.address, T('Anschrift', 'Adresse') + suffix);
+      add(p.contact, T('Telefon', 'Téléphone') + suffix);
+    }
+    add(c.az, T('Aktenzeichen', 'Référence'));
+    add(c.date, T('Datum', 'Date'));
+    add(c.time, T('Uhrzeit', 'Heure'));
+    add(c.place, T('Ort', 'Lieu'));
+    add(c.officer, T('Amtierende(r)', 'Agent(e)'));
+    vehicles.filter(Boolean).forEach((v, i) => add(v.text, T('Fahrzeug', 'Véhicule') + (i ? ' ' + (i + 1) : '')));
+    objects.filter(Boolean).forEach((o, i) => add(o.text, T('Gegenstand', 'Objet') + (i ? ' ' + (i + 1) : '')));
+    pairs.sort((a, b) => b[0].length - a[0].length);
+    let body = expand(source);
+    const done = [];
+    for (const [value, field] of pairs) {
+      const rx = new RegExp('(?<![\\p{L}\\p{N}])' + escRx(value) + '(?![\\p{L}\\p{N}])', 'gu');
+      if (!rx.test(body)) continue;
+      body = body.replace(rx, '{{' + field + '}}');
+      // a full name followed by its own name part ("{{Person}} {{Person}}") collapses to one field
+      body = body.split('{{' + field + '}} {{' + field + '}}').join('{{' + field + '}}');
+      done.push('«' + value + '» → {{' + field + '}}');
+    }
+    const notes = [];
+    if (done.length) notes.push(T('Ersetzt: ', 'Remplacé : ') + done.join(', '));
+    else notes.push(T('Keine Falldaten im Text gefunden. Lücken bei Bedarf mit {{Name}} von Hand einfügen.', 'Aucune donnée du dossier trouvée. Ajoutez des champs avec {{Nom}} si nécessaire.'));
+    if (persons.some((p) => p.gender === 'f'))
+      notes.push(T('Hinweis: Bausteine in der männlichen Form speichern. Bei weiblichen Personen passt die App den Text beim Einfügen selbst an.', 'Remarque : enregistrez le modèle au masculin ; l’adaptation au féminin se fait à l’insertion.'));
+    notes.push(T('Bitte prüfen, ob noch Namen oder andere Falldaten im Text stehen.', 'Vérifiez qu’aucune autre donnée du dossier ne reste dans le texte.'));
+    return { body, notes };
+  }
+  const escRx = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  $('to-template').onclick = () => {
+    const text = ta.value;
+    let a = ta.selectionStart, b = ta.selectionEnd;
+    if (a === b) {
+      a = a ? text.lastIndexOf('\n', a - 1) + 1 : 0;
+      b = text.indexOf('\n', b);
+      if (b < 0) b = text.length;
+    }
+    const source = text.slice(a, b).trim();
+    if (!source) return say(T('Zuerst Text markieren oder in einen Absatz klicken.', 'Sélectionnez d’abord un texte ou cliquez dans un paragraphe.'));
+    const { body, notes } = makeTemplate(source);
+    openEditor(null, { title: '', body, notes });
+  };
 
   // ---------- Kategorien verwalten ----------
   function openCategories() {
@@ -896,7 +963,7 @@
     say(T("Neues Protokoll.","Nouveau rapport."));
     ta.focus();
   };
-  const captions={"Auto-Ersetzungen löschen":"Effacer les remplacements","Korrekturvorschläge":"Propositions de correction","KI umformulieren":"Reformuler IA","Letzte Korrektur zurücknehmen":"Annuler la dernière correction","Schrift verkleinern":"Réduire le texte","Schrift vergrößern":"Agrandir le texte","Text suchen":"Rechercher","Zurück":"Précédent","Weiter":"Suivant","Rückgängig":"Annuler","Alle anzeigen":"Tout afficher","Nächstes Feld":"Champ suivant","Schreibassistent":"Assistant de rédaction","Schliessen":"Fermer","Kopfdaten anzeigen":"Afficher l’en-tête","Sprache des Protokolls":"Langue du rapport","Neues Protokoll":"Nouveau rapport","Ansicht":"Affichage","Bausteine":"Modèles","Falldaten":"Données","Fokus":"Concentration","Sprachprüfung":"Correction","Kopfdaten":"En-tête","Aktenzeichen":"Référence","Aktenzeichen Jahr":"Année du dossier","Aktenzeichen Nummer (6 Ziffern)":"Numéro du dossier (6 chiffres)","Datum":"Date","Uhrzeit":"Heure","Ort":"Lieu","Amtierende(r)":"Agent(e)","Jetzt":"Maintenant","Heutiges Datum und aktuelle Uhrzeit einsetzen":"Insérer la date et l’heure actuelles","+ Neu":"+ Nouveau","Bausteine suchen":"Rechercher un modèle","Bausteine suchen …":"Rechercher un modèle …","Kategorien":"Catégories","Für Person":"Pour","Sichern & Laden":"Sauvegarde et import","Vorlagen als Datei sichern oder wieder einlesen. Keine Falldaten in Vorlagen speichern.":"Exporter ou importer des modèles. Ne pas y enregistrer de données de dossier.","Vorlagen sichern":"Exporter","Vorlagen laden":"Importer","Protokolltext":"Texte du rapport","Nächstes offenes Feld":"Champ suivant","Vorschläge":"Suggestions","Drucken":"Imprimer","Word-Datei":"Fichier Word","Kopieren":"Copier","Personen":"Personnes","+ Person":"+ Personne","Fahrzeuge & Gegenstände":"Véhicules et objets","+ Fahrzeug":"+ Véhicule","+ Gegenstand":"+ Objet","Mit":"Utiliser","im Text einfügen. Nur mit aktivierter Entwurfssicherung bleiben Falldaten verschlüsselt erhalten.":"pour insérer des données. Seule la sauvegarde activée conserve un brouillon chiffré.","Protokolle schreiben · persönliches Hilfsmittel, nicht für den dienstlichen Einsatz ·":"Rédaction · outil personnel, hors usage professionnel ·","TT.MM.JJJJ":"JJ.MM.AAAA"};
+  const captions={"Als Baustein":"Comme modèle","Markierten Text oder aktuellen Absatz als Baustein speichern":"Enregistrer la sélection ou le paragraphe comme modèle","Auto-Ersetzungen löschen":"Effacer les remplacements","Korrekturvorschläge":"Propositions de correction","KI umformulieren":"Reformuler IA","Letzte Korrektur zurücknehmen":"Annuler la dernière correction","Schrift verkleinern":"Réduire le texte","Schrift vergrößern":"Agrandir le texte","Text suchen":"Rechercher","Zurück":"Précédent","Weiter":"Suivant","Rückgängig":"Annuler","Alle anzeigen":"Tout afficher","Nächstes Feld":"Champ suivant","Schreibassistent":"Assistant de rédaction","Schliessen":"Fermer","Kopfdaten anzeigen":"Afficher l’en-tête","Sprache des Protokolls":"Langue du rapport","Neues Protokoll":"Nouveau rapport","Ansicht":"Affichage","Bausteine":"Modèles","Falldaten":"Données","Fokus":"Concentration","Sprachprüfung":"Correction","Kopfdaten":"En-tête","Aktenzeichen":"Référence","Aktenzeichen Jahr":"Année du dossier","Aktenzeichen Nummer (6 Ziffern)":"Numéro du dossier (6 chiffres)","Datum":"Date","Uhrzeit":"Heure","Ort":"Lieu","Amtierende(r)":"Agent(e)","Jetzt":"Maintenant","Heutiges Datum und aktuelle Uhrzeit einsetzen":"Insérer la date et l’heure actuelles","+ Neu":"+ Nouveau","Bausteine suchen":"Rechercher un modèle","Bausteine suchen …":"Rechercher un modèle …","Kategorien":"Catégories","Für Person":"Pour","Sichern & Laden":"Sauvegarde et import","Vorlagen als Datei sichern oder wieder einlesen. Keine Falldaten in Vorlagen speichern.":"Exporter ou importer des modèles. Ne pas y enregistrer de données de dossier.","Vorlagen sichern":"Exporter","Vorlagen laden":"Importer","Protokolltext":"Texte du rapport","Nächstes offenes Feld":"Champ suivant","Vorschläge":"Suggestions","Drucken":"Imprimer","Word-Datei":"Fichier Word","Kopieren":"Copier","Personen":"Personnes","+ Person":"+ Personne","Fahrzeuge & Gegenstände":"Véhicules et objets","+ Fahrzeug":"+ Véhicule","+ Gegenstand":"+ Objet","Mit":"Utiliser","im Text einfügen. Nur mit aktivierter Entwurfssicherung bleiben Falldaten verschlüsselt erhalten.":"pour insérer des données. Seule la sauvegarde activée conserve un brouillon chiffré.","Protokolle schreiben · persönliches Hilfsmittel, nicht für den dienstlichen Einsatz ·":"Rédaction · outil personnel, hors usage professionnel ·","TT.MM.JJJJ":"JJ.MM.AAAA"};
   const translateUI=[];
   for(const node of document.querySelectorAll('body *:not(script)')){
     for(const child of node.childNodes){
