@@ -36,23 +36,28 @@ function valid(t) {
   );
 }
 function safeCategory(t) {
-  return Object.hasOwn(groups, t.category)
+  const c = Object.hasOwn(groups, t.category)
     ? t.category
     : (t.id || '').match(/^(?:de-)?base-(\d+)$/)
       ? baseGroups[Number(t.id.match(/\d+$/)[0])] || 'general'
       : 'custom';
+  return Object.hasOwn(groups, c) ? c : 'custom';
 }
 const staleTransportFr =
   'Le {{date}} à {{heure}}, {{personne}} a été transportée de {{départ}} à {{destination}}. Modalités : {{modalités}}.';
 // ---------- user categories (names only; stored locally with the templates) ----------
 const CAT_KEY = 'policereport.categories.v1';
 const originalGroups = { ...groups };
+const PERMANENT_CATEGORY = 'custom'; // fallback for templates without a category
 function loadCategories() {
   try {
     const c = JSON.parse(localStorage.getItem(CAT_KEY));
     if (!c || typeof c !== 'object') return;
+    for (const k of c.deleted || [])
+      if (Object.hasOwn(originalGroups, k) && k !== PERMANENT_CATEGORY) delete groups[k];
     for (const [k, n] of Object.entries(c.renamed || {}))
-      if (Object.hasOwn(originalGroups, k) && typeof n === 'string' && n.trim()) groups[k] = n.trim().slice(0, 40);
+      if (Object.hasOwn(groups, k) && Object.hasOwn(originalGroups, k) && typeof n === 'string' && n.trim())
+        groups[k] = n.trim().slice(0, 40);
     for (const x of c.custom || [])
       if (x && /^c-[a-z0-9]{4,12}$/.test(x.id) && typeof x.name === 'string' && x.name.trim())
         groups[x.id] = x.name.trim().slice(0, 40);
@@ -60,14 +65,16 @@ function loadCategories() {
 }
 function saveCategories() {
   const renamed = {},
-    custom = [];
+    custom = [],
+    deleted = [];
+  for (const k of Object.keys(originalGroups)) if (!Object.hasOwn(groups, k)) deleted.push(k);
   for (const [k, n] of Object.entries(groups)) {
     if (Object.hasOwn(originalGroups, k)) {
       if (n !== originalGroups[k]) renamed[k] = n;
     } else custom.push({ id: k, name: n });
   }
   try {
-    localStorage.setItem(CAT_KEY, JSON.stringify({ renamed, custom }));
+    localStorage.setItem(CAT_KEY, JSON.stringify({ renamed, custom, deleted }));
   } catch {}
 }
 loadCategories();
@@ -80,7 +87,11 @@ function openCategoryDialog() {
     document.body.append(dlg);
   }
   const T = (de, fr) => (lang === 'de' ? de : fr);
+  const shown = (k) => (Object.hasOwn(originalGroups, k) && groups[k] === originalGroups[k] ? tr(groups[k]) : groups[k]);
+  let note = '';
   const refresh = () => {
+    if ($('category-filter').value && !Object.hasOwn(groups, $('category-filter').value))
+      $('category-filter').value = '';
     fillCategories();
     renderTemplates();
     window.PRWriter?.shown?.();
@@ -88,44 +99,45 @@ function openCategoryDialog() {
   };
   const draw = () => {
     dlg.replaceChildren();
-    const h = el('h2', T('Kategorien', 'Catégories'));
+    const h = el('h2', T('Kategorien verwalten', 'Gérer les catégories'));
     h.id = 'cat-title';
     dlg.append(h);
     const list = el('div', undefined, 'cat-list');
-    for (const [k, name] of Object.entries(groups)) {
+    for (const k of Object.keys(groups)) {
       const row = el('div', undefined, 'cat-row'),
         input = el('input');
-      input.value = name;
+      input.value = shown(k);
       input.maxLength = 40;
-      input.setAttribute('aria-label', T('Name der Kategorie', 'Nom de la catégorie') + ' ' + name);
-      input.onchange = () => {
+      input.setAttribute('aria-label', T('Name der Kategorie', 'Nom de la catégorie') + ' ' + shown(k));
+      const commit = () => {
         const v = input.value.trim();
-        if (!v) {
-          input.value = groups[k];
+        if (!v || v === shown(k)) {
+          input.value = shown(k);
           return;
         }
-        groups[k] = v.slice(0, 40);
+        groups[k] = Object.hasOwn(originalGroups, k) && v === tr(originalGroups[k]) ? originalGroups[k] : v.slice(0, 40);
+        note = T('Umbenannt: ', 'Renommée : ') + v;
         refresh();
+        draw();
       };
-      row.append(input);
-      if (!Object.hasOwn(originalGroups, k)) {
+      input.onkeydown = (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          commit();
+        }
+      };
+      row.append(input, button(T('Umbenennen', 'Renommer'), commit, 'secondary small', T('Kategorie umbenennen', 'Renommer la catégorie') + ' ' + shown(k)));
+      if (k !== PERMANENT_CATEGORY)
         row.append(
           button(T('Löschen', 'Supprimer'), () => {
+            const name = shown(k);
+            if (!confirm(T('«' + name + '» löschen? Die Vorlagen darin wandern nach «Eigene Vorlagen».', 'Supprimer « ' + name + ' » ? Les modèles passent dans « Personnalisé ».'))) return;
             delete groups[k];
-            if ($('category-filter').value === k) $('category-filter').value = '';
+            note = T('Gelöscht: ', 'Supprimée : ') + name;
             refresh();
             draw();
-          }, 'danger small', T('Kategorie löschen', 'Supprimer la catégorie') + ' ' + name)
+          }, 'danger small', T('Kategorie löschen', 'Supprimer la catégorie') + ' ' + shown(k))
         );
-      } else if (name !== originalGroups[k]) {
-        row.append(
-          button(T('Zurücksetzen', 'Rétablir'), () => {
-            groups[k] = originalGroups[k];
-            refresh();
-            draw();
-          }, 'secondary small', T('Name zurücksetzen', 'Rétablir le nom') + ' ' + name)
-        );
-      }
       list.append(row);
     }
     dlg.append(list);
@@ -138,9 +150,10 @@ function openCategoryDialog() {
       const v = inp.value.trim();
       if (!v) return;
       groups['c-' + Math.random().toString(36).slice(2, 8)] = v.slice(0, 40);
+      note = T('Hinzugefügt: ', 'Ajoutée : ') + v;
       refresh();
       draw();
-      dlg.querySelector('.cat-row:last-child input')?.focus();
+      dlg.querySelector('.cat-add input')?.focus();
     };
     inp.onkeydown = (e) => {
       if (e.key === 'Enter') {
@@ -148,9 +161,25 @@ function openCategoryDialog() {
         doAdd();
       }
     };
+    add.classList.add('cat-add');
     add.append(inp, button(T('Hinzufügen', 'Ajouter'), doAdd, 'small'));
-    const close = button(T('Schliessen', 'Fermer'), () => dlg.close(), 'secondary');
-    dlg.append(add, el('p', T('Gelöschte Kategorien: die Vorlagen wandern nach «Eigene Vorlagen».', 'Catégorie supprimée : les modèles passent dans « Personnalisé ».'), 'muted'), close);
+    dlg.append(add);
+    const status = el('p', note, 'status');
+    status.setAttribute('role', 'status');
+    dlg.append(status);
+    dlg.append(el('p', T('Namen ändern: Text anpassen, dann «Umbenennen» (oder Enter). Gelöschte Kategorien: die Vorlagen wandern nach «Eigene Vorlagen».', 'Modifier : changer le texte puis « Renommer ».'), 'muted'));
+    const foot = el('div', undefined, 'cat-row');
+    if (Object.keys(originalGroups).some((k) => !Object.hasOwn(groups, k) || groups[k] !== originalGroups[k]))
+      foot.append(
+        button(T('Standardnamen wiederherstellen', 'Rétablir les noms standard'), () => {
+          for (const k of Object.keys(originalGroups)) groups[k] = originalGroups[k];
+          note = T('Standardkategorien wiederhergestellt.', 'Catégories standard rétablies.');
+          refresh();
+          draw();
+        }, 'secondary small')
+      );
+    foot.append(button(T('Schliessen', 'Fermer'), () => dlg.close(), 'secondary'));
+    dlg.append(foot);
   };
   draw();
   dlg.showModal();
