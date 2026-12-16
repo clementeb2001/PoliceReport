@@ -50,9 +50,6 @@
         /\b(?:sehr schnell|aggressiv|verdächtig|betrunken)\b/giu,
         'Welche konkreten Beobachtungen stützen die Beschreibung? Keine Messwerte ergänzen, die nicht vorliegen.'
       );
-      rule(/\bzum jetzigen Zeitpunkt\b/giu, 'Kürzer formulieren, falls der Zeitbezug gleich bleibt.', 'style', (m) => [
-        m[0][0] === 'Z' ? 'Jetzt' : 'jetzt'
-      ]);
     } else {
       const fix = (m) => [m[1] + ' ' + { a: 'ont', est: 'sont', ont: 'a', sont: 'est' }[m[2].toLowerCase()]];
       rule(
@@ -79,9 +76,6 @@
         /\b(?:très vite|agressif|agressive|suspecte|ivre)\b/giu,
         'Quels faits observés justifient cette description ? Ne supposez aucune mesure.'
       );
-      rule(/\bdans le but de\b/giu, 'Formulation plus concise si le sens reste inchangé.', 'style', (m) => [
-        m[0][0] === 'D' ? 'Pour' : 'pour'
-      ]);
     }
     rule(
       /(?<!\d)(?:2[4-9]|[3-9]\d):[0-5]\d\b|\b\d{1,2}:[6-9]\d\b/g,
@@ -127,33 +121,12 @@
         });
       seenLines.add(line);
     }
-    const concise = (rx, word) =>
-      rule(
-        rx,
-        T(
-          'Kürzere Formulierung. Bitte den Sinn im Satz prüfen.',
-          'Formulation plus concise. Vérifiez le sens dans la phrase.'
-        ),
-        'style',
-        (m) => [m[0][0] === m[0][0].toUpperCase() ? word[0].toUpperCase() + word.slice(1) : word]
-      );
     if (lang === 'de') {
-      concise(/\bzum gegenwärtigen Zeitpunkt\b/giu, 'jetzt');
-      concise(/\bunter Zuhilfenahme von\b/giu, 'mit');
-      concise(/\bim Anschluss daran\b/giu, 'danach');
-      concise(/\bin der Zeit von\b/giu, 'von');
-      concise(/\baus diesem Grund\b/giu, 'deshalb');
-      concise(/\baufgrund der Tatsache, dass\b/giu, 'weil');
-      concise(/\bzum Zwecke der\b/giu, 'zur');
       rule(
         /\b(?:gab an|erklärte|bestätigte|berichtete|sagte) dass\b/giu,
         'Vor dem Nebensatz mit „dass“ steht ein Komma.',
         'grammar',
         (m) => [m[0].replace(/ dass$/i, ', dass')]
-      );
-      rule(
-        /\b(?:man konnte feststellen|es wurde festgestellt|es wurde mitgeteilt)\b/giu,
-        'Wer hat das beobachtet oder mitgeteilt? Wenn bekannt, die Quelle nennen.'
       );
       rule(
         /\b(?:ca\.|circa|etwa|ungefähr) (?:ca\.|circa|etwa|ungefähr|rund) /giu,
@@ -162,16 +135,6 @@
         (m) => [m[0].split(' ')[0] + ' ']
       );
     } else {
-      concise(/\bà l’heure actuelle\b/giu, 'actuellement');
-      concise(/(?<!\p{L})à l['’]heure actuelle\b/giu, 'actuellement');
-      concise(/\ben raison du fait que\b/giu, 'parce que');
-      concise(/\bdans le cadre de la\b/giu, 'lors de la');
-      concise(/\bpar la suite\b/giu, 'ensuite');
-      concise(/\bau moyen de\b/giu, 'avec');
-      rule(
-        /\b(?:il a été constaté|il nous a été signalé|il a été rapporté)(?!\p{L})/giu,
-        'Qui a constaté ou signalé ces faits ? Précisez la source si elle est connue.'
-      );
       rule(
         /\b(?:la victime|la personne|la conductrice) a été (?:entendu|interpellé|informé|transporté)(?!\p{L})/giu,
         'Vérifiez l’accord du participe passé au féminin.',
@@ -199,6 +162,11 @@
       (m) => [m[1]]
     );
 
+    const amts = typeof module !== 'undefined' && module.exports ? require('./amtsstil.js') : root.PRAmts;
+    const base = hits.slice();
+    if (amts)
+      for (const h of amts.amtsHints(source, lang))
+        if (!base.some((o) => o.kind !== 'length' && o.start < h.end && h.start < o.end)) hits.push(h);
     return hits.filter((h) => h.kind !== 'length' || h.original.trim().split(/\s+/).length > 32);
   }
 

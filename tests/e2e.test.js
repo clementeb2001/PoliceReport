@@ -736,6 +736,17 @@ test('offline test: keep last', async () => {
     await page.keyboard.press('Escape');
     assert.equal(await page.isVisible('#assistant'), false);
   }
+  await page.click('#lang-de');
+  await page.click('#proof');
+  await page.fill('#text', 'Er sagte: „Ich war zu Hause.“ Sein Handy war kaputt.');
+  const konj = page.getByRole('button', { name: 'gab an, er sei zu Hause gewesen.', exact: true });
+  await konj.waitFor({ timeout: 15000 });
+  assert.match(await page.innerText('#assistant'), /Amtsstil/);
+  await konj.click();
+  assert.equal(await page.inputValue('#text'), 'Er gab an, er sei zu Hause gewesen. Sein Handy war kaputt.');
+  await page.getByRole('button', { name: 'Mobiltelefon', exact: true }).click();
+  assert.equal(await page.inputValue('#text'), 'Er gab an, er sei zu Hause gewesen. Sein Mobiltelefon war kaputt.');
+  await page.keyboard.press('Escape');
   await page.click('#toggle-focus');
   await page.click('#toggle-focus');
   await page.click('#lang-de');

@@ -116,3 +116,30 @@ test('word: docx is built with header, text and signature', async () => {
   );
   assert.doesNotMatch(xml, /\u000C/);
 });
+
+test('amtsstil: formal suggestions, indirect speech and no shortening hints', () => {
+  const H = require('../hinweise.js');
+  const de = (t) => H.reportHints(t, 'de').filter((h) => h.kind === 'formal');
+  const sug = (t, o) => de(t).find((h) => h.original === o)?.suggestions;
+  assert.deepEqual(sug('Sein Handy war kaputt.', 'Handy'), ['Mobiltelefon']);
+  assert.deepEqual(sug('Danach ging er.', 'Danach'), ['Im Anschluss daran', 'Anschließend']);
+  assert.deepEqual(sug('Wir kontrollierten den Lenker.', 'Wir kontrollierten den Lenker'), [
+    'Der Lenker wurde einer Kontrolle unterzogen'
+  ]);
+  assert.deepEqual(sug('Er sagte: „Ich war zu Hause.“', 'sagte: „Ich war zu Hause.“'), [
+    'gab an, er sei zu Hause gewesen.'
+  ]);
+  const quote = de('Die Zeugin meinte: Ich habe meinen Schlüssel verloren.')[0];
+  assert.equal(quote.allowQuote, true);
+  assert.deepEqual(quote.suggestions, ['gab an, sie habe ihren Schlüssel verloren.']);
+  assert.equal(
+    H.reportHints(
+      'Im Anschluss daran wurde aus diesem Grund festgestellt, dass zum jetzigen Zeitpunkt nichts fehlte.',
+      'de'
+    ).length,
+    0
+  );
+  const fr = H.reportHints('Il a dit : « Je suis rentré chez moi. » Nous avons contrôlé le conducteur.', 'fr');
+  assert.ok(fr.some((h) => h.suggestions.includes('a déclaré qu’il était rentré chez lui.')));
+  assert.ok(fr.some((h) => h.suggestions.includes('Il a été procédé au contrôle du conducteur')));
+});

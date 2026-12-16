@@ -1132,6 +1132,10 @@ body.reviewing #assistant {
     text-decoration-color: #3a87e9;
     text-decoration-style: solid;
   }
+  #marks .formal {
+    text-decoration: underline dotted 2px #7a4fbf;
+    background: transparent;
+  }
   #marks .facts {
     background: #ebac2826;
     text-decoration-color: #da8f00;
