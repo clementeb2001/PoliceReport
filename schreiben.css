@@ -728,3 +728,12 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 .ai-actions{display:flex;flex-wrap:wrap;justify-content:flex-end}
 .ai-actions .ghost{margin-right:auto}
 #ai-dialog .muted{font-size:14px}
+
+#corrections{position:fixed;z-index:90;max-height:min(420px,68vh);overflow:auto;width:min(315px,calc(100vw - 14px));padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);box-shadow:0 12px 42px #041e4040;overflow-wrap:anywhere}
+#corrections strong,#corrections p{display:block;padding:4px 8px}
+#corrections p{font-size:13px;line-height:1.45;color:var(--muted);margin:0 0 6px}
+#corrections button{display:block;width:100%;text-align:left;background:transparent;color:var(--ink);border:0;font-size:14px;padding:8px 10px;overflow-wrap:anywhere}
+#corrections button:hover,#corrections button:focus-visible,#corrections .choice:first-of-type{background:var(--soft);color:var(--accent)}
+#corrections .ignore,#corrections .learn{font-weight:500;font-size:13px;color:var(--muted)}
+#corrections .learn{margin-top:5px;border-top:1px solid var(--line)}
+.ed-tools{flex-wrap:wrap}

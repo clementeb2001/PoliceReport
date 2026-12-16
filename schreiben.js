@@ -325,7 +325,6 @@
       }
       if (e.key === 'Escape') {
         e.preventDefault();
-        e.preventDefault();
         return closePop();
       }
     }
@@ -850,7 +849,7 @@
   // ---------- Neu / Sprache ----------
   $('new-report').onclick = () => {
     if (dirty() && !confirm(T("Alles löschen und neu beginnen? Der aktuelle Text geht verloren.","Tout effacer et recommencer ? Le texte actuel sera perdu."))) return;
-    closeAssistant();stopDraft();
+    resetAuto();closeAssistant(true);stopDraft();
     closePop();popItems=[];pop.replaceChildren();$('print-sheet').replaceChildren();
     ta.value = '';
     people = [];
@@ -866,7 +865,7 @@
     say(T("Neues Protokoll.","Nouveau rapport."));
     ta.focus();
   };
-  const captions={"KI umformulieren":"Reformuler IA","Letzte Korrektur zurücknehmen":"Annuler la dernière correction","Schrift verkleinern":"Réduire le texte","Schrift vergrößern":"Agrandir le texte","Text suchen":"Rechercher","Zurück":"Précédent","Weiter":"Suivant","Rückgängig":"Annuler","Alle anzeigen":"Tout afficher","Nächstes Feld":"Champ suivant","Schreibassistent":"Assistant de rédaction","Schliessen":"Fermer","Kopfdaten anzeigen":"Afficher l’en-tête","Sprache des Protokolls":"Langue du rapport","Neues Protokoll":"Nouveau rapport","Ansicht":"Affichage","Bausteine":"Modèles","Falldaten":"Données","Fokus":"Concentration","Sprachprüfung":"Correction","Kopfdaten":"En-tête","Aktenzeichen":"Référence","Aktenzeichen Jahr":"Année du dossier","Aktenzeichen Nummer (6 Ziffern)":"Numéro du dossier (6 chiffres)","Datum":"Date","Uhrzeit":"Heure","Ort":"Lieu","Amtierende(r)":"Agent(e)","Jetzt":"Maintenant","Heutiges Datum und aktuelle Uhrzeit einsetzen":"Insérer la date et l’heure actuelles","+ Neu":"+ Nouveau","Bausteine suchen":"Rechercher un modèle","Bausteine suchen …":"Rechercher un modèle …","Kategorien":"Catégories","Für Person":"Pour","Sichern & Laden":"Sauvegarde et import","Vorlagen als Datei sichern oder wieder einlesen. Keine Falldaten in Vorlagen speichern.":"Exporter ou importer des modèles. Ne pas y enregistrer de données de dossier.","Vorlagen sichern":"Exporter","Vorlagen laden":"Importer","Protokolltext":"Texte du rapport","Nächstes offenes Feld":"Champ suivant","Vorschläge":"Suggestions","Drucken":"Imprimer","Word-Datei":"Fichier Word","Kopieren":"Copier","Personen":"Personnes","+ Person":"+ Personne","Fahrzeuge & Gegenstände":"Véhicules et objets","+ Fahrzeug":"+ Véhicule","+ Gegenstand":"+ Objet","Mit":"Utiliser","im Text einfügen. Nur mit aktivierter Entwurfssicherung bleiben Falldaten verschlüsselt erhalten.":"pour insérer des données. Seule la sauvegarde activée conserve un brouillon chiffré.","Protokolle schreiben · persönliches Hilfsmittel, nicht für den dienstlichen Einsatz ·":"Rédaction · outil personnel, hors usage professionnel ·","TT.MM.JJJJ":"JJ.MM.AAAA"};
+  const captions={"Auto-Ersetzungen löschen":"Effacer les remplacements","Korrekturvorschläge":"Propositions de correction","KI umformulieren":"Reformuler IA","Letzte Korrektur zurücknehmen":"Annuler la dernière correction","Schrift verkleinern":"Réduire le texte","Schrift vergrößern":"Agrandir le texte","Text suchen":"Rechercher","Zurück":"Précédent","Weiter":"Suivant","Rückgängig":"Annuler","Alle anzeigen":"Tout afficher","Nächstes Feld":"Champ suivant","Schreibassistent":"Assistant de rédaction","Schliessen":"Fermer","Kopfdaten anzeigen":"Afficher l’en-tête","Sprache des Protokolls":"Langue du rapport","Neues Protokoll":"Nouveau rapport","Ansicht":"Affichage","Bausteine":"Modèles","Falldaten":"Données","Fokus":"Concentration","Sprachprüfung":"Correction","Kopfdaten":"En-tête","Aktenzeichen":"Référence","Aktenzeichen Jahr":"Année du dossier","Aktenzeichen Nummer (6 Ziffern)":"Numéro du dossier (6 chiffres)","Datum":"Date","Uhrzeit":"Heure","Ort":"Lieu","Amtierende(r)":"Agent(e)","Jetzt":"Maintenant","Heutiges Datum und aktuelle Uhrzeit einsetzen":"Insérer la date et l’heure actuelles","+ Neu":"+ Nouveau","Bausteine suchen":"Rechercher un modèle","Bausteine suchen …":"Rechercher un modèle …","Kategorien":"Catégories","Für Person":"Pour","Sichern & Laden":"Sauvegarde et import","Vorlagen als Datei sichern oder wieder einlesen. Keine Falldaten in Vorlagen speichern.":"Exporter ou importer des modèles. Ne pas y enregistrer de données de dossier.","Vorlagen sichern":"Exporter","Vorlagen laden":"Importer","Protokolltext":"Texte du rapport","Nächstes offenes Feld":"Champ suivant","Vorschläge":"Suggestions","Drucken":"Imprimer","Word-Datei":"Fichier Word","Kopieren":"Copier","Personen":"Personnes","+ Person":"+ Personne","Fahrzeuge & Gegenstände":"Véhicules et objets","+ Fahrzeug":"+ Véhicule","+ Gegenstand":"+ Objet","Mit":"Utiliser","im Text einfügen. Nur mit aktivierter Entwurfssicherung bleiben Falldaten verschlüsselt erhalten.":"pour insérer des données. Seule la sauvegarde activée conserve un brouillon chiffré.","Protokolle schreiben · persönliches Hilfsmittel, nicht für den dienstlichen Einsatz ·":"Rédaction · outil personnel, hors usage professionnel ·","TT.MM.JJJJ":"JJ.MM.AAAA"};
   const translateUI=[];
   for(const node of document.querySelectorAll('body *:not(script)')){
     for(const child of node.childNodes){
@@ -881,7 +880,7 @@
   }
   const hint=ta.placeholder;
   function setLang(l) {
-    closeAssistant();lang = l;
+    closeAssistant(true);lang = l;
 
     document.documentElement.setAttribute('data-lang', l);
     $('lang-de').setAttribute('aria-pressed', String(l === 'de'));
@@ -892,7 +891,7 @@
     translateUI.forEach(fn=>fn());
     ta.placeholder=T(hint,'Commencez à écrire …\n\n@ pour les données  ·  / pour les modèles  ·  Tab pour les champs');
     $('draft').textContent=activeKey?T('Entwurf aktiv','Sauvegarde active'):T('Entwurf','Brouillon');
-    updateReady();refreshInfo();renderPeople();renderRecords();renderPersonChoice();closePop();
+    queueCheck(0);updateReady();refreshInfo();renderPeople();renderRecords();renderPersonChoice();closePop();
     loadTemplates();
     renderLibrary();
   }
@@ -1041,6 +1040,112 @@
   let worker,serial=0,delay,filter='all',ignored=new Set(),busy=false,pending=false;
 
   const marks=$('marks'),undoStack=[];
+
+  // Unicode names, including compounds such as D’ANGELO and AUTO-SERVICE.
+  const wordPattern=/[\p{L}\p{M}\d]+(?:[-‐‑'’&][\p{L}\p{M}\d]+)*/gu;
+  function uppercaseWords(text){
+    return Array.from(text.matchAll(wordPattern)).filter(([s])=>/\p{Lu}/u.test(s)&&!/\p{Ll}/u.test(s));
+  }
+  function keepCase(original,proposal){
+    const words=uppercaseWords(original);
+    if(!words.length)return proposal;
+    const forms=new Map(words.map(([s])=>[s.toLowerCase(),s]));
+    const all=original.match(wordPattern)||[];
+    return proposal.replace(wordPattern,s=>{
+      const key=s.toLowerCase(), fixed=forms.get(key);
+      if(!fixed||all.some(t=>t!==fixed&&t.toLowerCase()===key))return s;
+      return fixed;
+    });
+  }
+  const quick=el('div',{id:'corrections',role:'group'});
+  quick.hidden=true;document.body.append(quick);
+  let liveHits=[],liveSource='';
+  const autoWords=new Map();
+  function hideQuick(){if(!quick.hidden){quick.hidden=true;quick.replaceChildren();}}
+  function resetAuto(){
+    autoWords.clear();$('auto-clear').hidden=true;
+  }
+  $('auto-clear').onclick=()=>{resetAuto();ta.focus();};
+  function canLearn(word){
+    return /^\p{L}[\p{L}\p{M}]+$/u.test(word)&&!uppercaseWords(word).length;
+  }
+  function applyLearned(e){
+    if(applying||!autoWords.size||e.isComposing||!e.isTrusted||ta.selectionStart!==ta.selectionEnd||
+      !['insertText','insertLineBreak','insertParagraph'].includes(e.inputType)||e.data?.length>1)return;
+    const end=ta.selectionStart;
+    const match=ta.value.slice(0,end).match(/(?<![\p{L}\p{M}\d@/’'‐‑&-])([\p{L}\p{M}]+)([\s.,;:!?)])$/u);
+    if(!match)return;
+    const replacement=autoWords.get(lang+'|'+match[1]);
+    if(!replacement||/[\p{L}\p{M}\d]/u.test(ta.value[end]||'')||quoteSpans(ta.value).some(([a,b])=>match.index>=a&&match.index<b))return;
+    if(people.some(p=>p&&p.name.split(/\s+/).includes(match[1])))return;
+    const next=replacement+match[2];
+    ta.setRangeText(next,match.index,end,'end');
+    rememberFix(match.index,match[0],next);
+    refreshInfo();
+  }
+  function rememberFix(start,original,replacement){
+    undoStack.push({start,end:start+replacement.length,original:replacement,restore:original});
+    if(undoStack.length>40)undoStack.shift();
+    $('undo-fix').disabled=false;$('undo-ai').hidden=false;
+  }
+  function openQuick(e,keyboard=false){
+    if(!pop.hidden||liveSource!==ta.value||!liveHits.length)return;
+    const pos=ta.selectionStart;
+    const marksList=Array.from(marks.querySelectorAll('mark'));
+    const target=marksList.find(n=>{
+      if(keyboard)return pos>=+n.dataset.start&&pos<=+n.dataset.end;
+      return Array.from(n.getClientRects()).some(r=>e.clientX>=r.left-1&&e.clientX<=r.right+1&&e.clientY>=r.top-3&&e.clientY<=r.bottom+5);
+    });
+    if(!target){hideQuick();return;}
+    const m=liveHits.find(h=>h.start===+target.dataset.start&&h.end===+target.dataset.end);
+    if(!m)return;
+    e.preventDefault();
+    const source=ta.value;
+    const quoted=quoteSpans(source).some(([a,b])=>m.start<b&&m.end>a);
+    const choices=quoted?[]:rankedSuggestions(m).slice(0,5);
+    quick.setAttribute('aria-label',T('Korrekturvorschläge','Propositions de correction'));
+    quick.replaceChildren(el('strong',{text:m.original.slice(0,80)||T('Textstelle','Passage')}),
+      el('p',{text:quoted?T('Zitat geschützt.','Citation protégée.'):m.message}));
+    function replace(value,learn=false){
+      if(ta.value!==source)return hideQuick();
+      if(learn){
+        autoWords.set(lang+'|'+m.original,value);
+        $('auto-clear').hidden=false;
+      }
+      hideQuick();rememberFix(m.start,m.original,value);fix(m,value);ta.focus();
+    }
+    for(const value of choices)quick.append(el('button',{class:'choice',text:value||T('Entfernen','Supprimer'),onclick:()=>replace(value)}));
+    if(canLearn(m.original)&&choices[0]&&canLearn(choices[0])){
+      quick.append(el('button',{class:'learn',text:T('Immer ersetzen → ','Toujours remplacer → ')+choices[0],
+        title:T('Nur in diesem Protokoll','Pour ce rapport uniquement'),onclick:()=>replace(choices[0],true)}));
+    }
+    quick.append(el('button',{class:'ignore',text:T('Ignorieren','Ignorer'),onclick:()=>{
+      ignored.add([m.start,m.original,m.message].join('|'));hideQuick();queueCheck(0);ta.focus();
+    }}));
+    quick.hidden=false;
+    const rect=target.getBoundingClientRect();
+    const x=keyboard?rect.left:e.clientX, y=keyboard?rect.bottom:e.clientY;
+    quick.style.left=Math.max(6,Math.min(x-12,innerWidth-quick.offsetWidth-8))+'px';
+    quick.style.top=Math.max(6,y+16+quick.offsetHeight<innerHeight?y+16:y-quick.offsetHeight-18)+'px';
+    if(keyboard)quick.querySelector('button').focus();
+  }
+  ta.addEventListener('click',e=>openQuick(e));
+  ta.addEventListener('contextmenu',e=>openQuick(e));
+  ta.addEventListener('keydown',e=>{
+    if(e.altKey&&e.key==='ArrowDown'&&!e.defaultPrevented)openQuick(e,true);
+    else {if(!quick.hidden&&e.key==='Escape')e.preventDefault();hideQuick();}
+  });
+  quick.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){e.preventDefault();hideQuick();ta.focus();}
+    if(['ArrowDown','ArrowUp'].includes(e.key)){
+      e.preventDefault();const buttons=Array.from(quick.querySelectorAll('button'));
+      buttons[(buttons.indexOf(document.activeElement)+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length].focus();
+    }
+  });
+  document.addEventListener('pointerdown',e=>{if(!quick.contains(e.target))hideQuick();});
+  document.addEventListener('scroll',e=>{if(!quick.contains(e.target)&&e.target!==assistant)hideQuick();},true);
+  window.addEventListener('resize',hideQuick);
+
   function clearFixes(){
     $('undo-ai').hidden=true;undoStack.length=0;$('undo-fix').disabled=true;
   }
@@ -1055,7 +1160,7 @@
     let last=0;
     for(const h of hits){
       if(h.start<last||h.start===h.end)continue;
-      fragment.append(source.slice(last,h.start),el('mark',{class:h.kind||'grammar',text:h.original}));
+      fragment.append(source.slice(last,h.start),el('mark',{class:h.kind||'grammar','data-start':h.start,'data-end':h.end,text:h.original}));
       last=h.end;
     }
     fragment.append(source.slice(last)+'\n');
@@ -1089,7 +1194,7 @@
   const query=$('query');
   function searchText(direction){
     if(!query.value){$('found').textContent='';return;}
-    const rx=new RegExp(query.value.replace(/[.*+?^$()|[\]\\]/g,'\\  function closeAssistant(){'),'giu');
+    const rx=new RegExp(query.value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'giu');
     const matches=Array.from(ta.value.matchAll(rx));
     if(!matches.length){$('found').textContent='0';return;}
     let i=direction<0?matches.findLastIndex(m=>m.index<ta.selectionStart):matches.findIndex(m=>m.index>=(direction?ta.selectionEnd:0));
@@ -1131,14 +1236,17 @@
   };
   $('reset-ignore').onclick=()=>{ignored.clear();filter='all';queueCheck(0);};
 
-  function closeAssistant(){
+  function closeAssistant(reset=false){
+    assistant.hidden=true;filter='all';results.replaceChildren();hideQuick();
+    document.body.classList.remove('reviewing');$('proof').setAttribute('aria-expanded','false');
+    if(!reset){queueCheck(0);return;}
+    liveHits=[];liveSource='';
     marks.replaceChildren();clearFixes();endSearch();$('reset-ignore').disabled=true;
     clearTimeout(delay);serial++;worker?.terminate();worker=null;busy=pending=false;
-    assistant.hidden=true;results.replaceChildren();ignored.clear();
-    document.body.classList.remove('reviewing');$('proof').setAttribute('aria-expanded','false');
+    ignored.clear();
   }
   function rankedSuggestions(m){
-    const choices=[...new Set(m.suggestions)];
+    const choices=[...new Set(m.suggestions)].filter(x=>x!==m.original);
     if(!/^\p{L}{2,48}$/u.test(m.original))return choices;
     const a=Array.from(m.original.toLowerCase());
     function score(word){
@@ -1159,7 +1267,9 @@
     const quotes=quoteSpans(source);
     const unique=new Set();
     const names=new Set(people.filter(Boolean).flatMap(p=>p.name.toLocaleLowerCase(lang).split(/\s+/)).filter(n=>n.length>2));
+    const protectedWords=uppercaseWords(source);
     const hits=items.filter(h=>{
+      if(h.kind!=='facts'&&protectedWords.some(w=>h.start<w.index+w[0].length&&h.end>w.index))return false;
       if(!h.kind && names.has(h.original.toLocaleLowerCase(lang)) && /spell|typo|orthograph|rechtschreib|morfologik/i.test(h.rule+' '+h.category))return false;
       const range=h.start+'-'+h.end;
       if(unique.has(range)||ignored.has(key(h)))return false;
@@ -1167,6 +1277,10 @@
     }).sort((a,b)=>a.start-b.start);
     $('reset-ignore').disabled=ignored.size===0;
     const group=h=>h.kind==='length'?'style':h.kind||'grammar';
+    liveSource=source;
+    liveHits=hits.filter(h=>filter==='all'||group(h)===filter);
+    paint(source,liveHits);
+    if(assistant.hidden)return;
     const tabs=el('div',{class:'chips'});
     for(const [id,title] of Object.entries(labels)){
       const count=hits.filter(m=>id==='all'||group(m)===id).length;
@@ -1174,7 +1288,7 @@
     }
     results.replaceChildren(tabs);
     const visible=hits.filter(h=>filter==='all'||group(h)===filter);
-    paint(source,visible);
+
     if(!visible.length)results.append(el('span',{class:'muted',text:T('Keine weiteren Hinweise in dieser Ansicht.','Aucune autre remarque dans cette vue.')}));
     for(const m of visible){
       const show=()=>{
@@ -1219,13 +1333,23 @@
       }
     }
   });
-  function queueCheck(ms=700){
-    if(assistant.hidden)return;
+  function queueCheck(ms=260){
+    hideQuick();
     const id=++serial;
-    clearTimeout(delay);pending=false;marks.replaceChildren();
+    clearTimeout(delay);pending=false;
     const source=ta.value;
+    if(source!==liveSource){
+      let same=0;
+      while(same<source.length&&source[same]===liveSource[same])same++;
+      let tail=0;
+      while(tail<Math.min(source.length,liveSource.length)-same&&source.at(-1-tail)===liveSource.at(-1-tail))tail++;
+      const delta=source.length-liveSource.length;
+      liveHits=liveHits.flatMap(h=>h.end<same?[h]:h.start>liveSource.length-tail?[{...h,start:h.start+delta,end:h.end+delta}]:[]);
+      liveSource=source;
+      if(liveHits.length)paint(source,liveHits);else marks.replaceChildren();
+    }
     results.textContent=source.trim()?T('Lokale Prüfung läuft …','Vérification locale …'):T('Schreibe im Textfeld. Hinweise erscheinen hier.','Écrivez dans le rapport pour obtenir des conseils.');
-    if(!source.trim())return;
+    if(!source.trim()||($('ready').dataset.ok!=='true'&&assistant.hidden))return;
     delay=setTimeout(()=>{
       if(busy){pending=true;return;}
       const fail=()=>{
@@ -1248,7 +1372,10 @@
       }catch{fail();}
     },ms);
   }
-  ta.addEventListener('input',()=>{if(!applying)clearFixes();queueCheck();});
+  ta.addEventListener('input',e=>{
+    if(!applying){clearFixes();applyLearned(e);}
+    queueCheck(e.isComposing?900:/[\s.,;:!?]$/u.test(e.data||'')?0:260);
+  });
   $('toggle-head').onclick=()=>{
     const hidden=document.body.classList.toggle('compact-head');
     $('toggle-head').setAttribute('aria-pressed',String(hidden));
@@ -1260,7 +1387,7 @@
     queueCheck(0);
     if(matchMedia('(max-width:1050px)').matches)assistant.scrollIntoView({block:'nearest'});
   };
-  $('close-assistant').onclick=closeAssistant;
+  $('close-assistant').onclick=()=>closeAssistant();
   document.addEventListener('keydown',e=>{
     if(e.key==='Escape'&&!assistant.hidden&&!document.querySelector('dialog[open]')&&!e.defaultPrevented)closeAssistant();
   });
@@ -1310,7 +1437,7 @@
     });
   }
   function localSession(system,progress,signal){
-    const worker=new Worker('./local-model.js?v=49');
+    const worker=new Worker('./local-model.js?v=50');
     return {
       destroy(){worker.terminate();},
       prompt(text){
@@ -1429,6 +1556,7 @@
         if(!alive()){model.destroy();return;}
         session=model;
         let proposal=(await session.prompt(original,{signal})).trim();
+        proposal=keepCase(original,proposal);
         if(lang==='fr'){
           const time=/\b([01]?\d|2[0-3])(?:\s*h\s*|:)([0-5]\d)\b/gi;
           const times=Array.from(original.matchAll(time));
@@ -1442,6 +1570,9 @@
         if(!proposal||proposal.length>6000)throw Error();
         output.textContent=proposal;preview.hidden=false;
         if(original===proposal){status.textContent=T('Keine Änderung vorgeschlagen.','Aucune modification proposée.');return;}
+        if(JSON.stringify(uppercaseWords(original).map(w=>w[0]))!==JSON.stringify(uppercaseWords(proposal).map(w=>w[0]))){
+          status.textContent=T('Übernahme gesperrt. Ein Wort in Grossbuchstaben wurde verändert, verschoben oder ergänzt.','Application bloquée. Un mot en majuscules a été modifié, déplacé ou ajouté.');return;
+        }
         if(changedFacts(original,proposal)){
           status.textContent=T('Übernahme gesperrt. Ort, Handlung, Personen, Zahlen, Zitate oder Einschränkungen können abweichen.','Application bloquée. Lieu, action, personnes, chiffres, citations ou réserves à vérifier.');return;
         }
@@ -1522,7 +1653,7 @@
         const state=saved?JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:new Uint8Array(saved.iv)},key,new Uint8Array(saved.data)))):null;
         if(!d.open||!action.isConnected||record!==localStorage.getItem(draftKey))throw Error();
         if(state){
-          ta.value=state.text;people=state.people;vehicles=state.vehicles;objects=state.objects;must=new Set(state.fields);
+          resetAuto();ta.value=state.text;people=state.people;vehicles=state.vehicles;objects=state.objects;must=new Set(state.fields);
           headers.forEach((h,i)=>$(h).value=state.header[i]);
           setLang(state.lang);renderPeople();renderRecords();renderPersonChoice();$('tpl-person').value=state.selected;refreshInfo();
         }
@@ -1537,7 +1668,7 @@
     const c=await caches.open(PR_RELEASE.cache);
     const ok=(await Promise.all(PR_RELEASE.assets.map(path=>c.match(path)))).every(Boolean);
     $('ready').dataset.ok=String(ok);
-    updateReady();
+    updateReady();if(ok)queueCheck(0);
   }).catch(()=>{});
   function updateReady(){
     $('ready').textContent=$('ready').dataset.ok==='true'?T('Offline bereit · DE / FR','Hors ligne · DE / FR'):T('Offline-Dateien werden geprüft …','Vérification des fichiers …');
