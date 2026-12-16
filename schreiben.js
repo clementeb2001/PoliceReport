@@ -317,7 +317,7 @@
     if(e.isComposing)return;
     if((pop.hidden||!popItems.length)&&['Enter','Tab'].includes(e.key) && ta.selectionStart===ta.selectionEnd){
       const old=ta.value;completeTail();
-      if(old!==ta.value){e.preventDefault();closePop();refreshInfo();schedule();queueCheck();return;}
+      if(old!==ta.value){closePop();refreshInfo();schedule();queueCheck();if(e.key==='Tab'){e.preventDefault();return;}}
     }
     if (!pop.hidden) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -652,6 +652,30 @@
       const data = JSON.parse(await f.text());
       const list = Array.isArray(data) ? data : data.templates;
       if (!Array.isArray(list) || !list.every(validT)) throw new Error('bad');
+      const c = !Array.isArray(data) && data.categories;
+      if (c && typeof c === 'object') {
+        for (const x of Array.isArray(c.custom) ? c.custom : [])
+          if (x && /^c-[a-z0-9]{4,12}$/.test(x.id) && typeof x.name === 'string' && x.name.trim() && !cat.custom.some((y) => y.id === x.id))
+            cat.custom.push({ id: x.id, name: x.name.trim().slice(0, 40) });
+        for (const [k, n] of Object.entries(c.renamed || {}))
+          if (ORIG[k] && typeof n === 'string' && n.trim() && !cat.renamed[k]) cat.renamed[k] = n.trim().slice(0, 40);
+        saveCats();
+      }
+      const target = !Array.isArray(data) && ['de', 'fr'].includes(data.lang) ? data.lang : lang;
+      if (target !== lang) {
+        const saved = LS.get(keyFor(target), null);
+        const other = Array.isArray(saved) && saved.every(validT) ? saved : [...(target === 'de' ? deDefaults : frDefaults), ...PRFeatures.smart[target]].map((t) => ({ ...t }));
+        for (const x of list) {
+          const t = norm({ ...x, id: typeof x.id === 'string' && x.id.length <= 64 ? x.id : uid() });
+          const i = other.findIndex((y) => y.id === t.id);
+          if (i < 0) other.push(t);
+          else other[i] = t;
+        }
+        LS.set(keyFor(target), other);
+        renderLibrary();
+        say(list.length + T(' Bausteine für Französisch geladen. Zum Ansehen auf FR wechseln.', ' modèles allemands importés. Passez en DE pour les voir.'));
+        return;
+      }
       for (const x of list) {
         const t = norm({ ...x, id: typeof x.id === 'string' && x.id.length <= 64 ? x.id : uid() });
         const i = templates.findIndex((y) => y.id === t.id);
@@ -827,7 +851,7 @@
       say(T("Kopieren nicht möglich.","Copie impossible."));
     }
   };
-  const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const esc = (s) => s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   function para(text, { bold = false, size = 22, color = '', after = 120 } = {}) {
     const rpr = '<w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/>' + (bold ? '<w:b/>' : '') + (color ? '<w:color w:val="' + color + '"/>' : '') + '<w:sz w:val="' + size + '"/>';
     return '<w:p><w:pPr><w:spacing w:after="' + after + '"/></w:pPr>' + (text ? '<w:r><w:rPr>' + rpr + '</w:rPr><w:t xml:space="preserve">' + esc(text) + '</w:t></w:r>' : '') + '</w:p>';
@@ -1086,7 +1110,7 @@
       fharzeug:'Fahrzeug',fahrzueg:'Fahrzeug',fahrzeugg:'Fahrzeug',polzei:'Polizei',poliziei:'Polizei',
       protokol:'Protokoll',geschriben:'geschrieben',geschriebn:'geschrieben',
       geruffen:'gerufen',iergendwie:'irgendwie',ungefair:'ungefähr',wahrscheindlich:'wahrscheinlich',
-      nähmlich:'nämlich',anschliesssend:'anschliessend'
+      nähmlich:'nämlich',anschliesssend:'anschliessend',anschliesend:'anschliessend'
     })),
     fr:new Map(Object.entries({
       'véhiculle':'véhicule',vehicule:'véhicule',pollice:'police',temoin:'témoin',témion:'témoin',
@@ -1097,7 +1121,8 @@
   function spellingChoice(hit){
     if(!hit||!['GERMAN_SPELLER_RULE','FR_SPELLING_RULE'].includes(hit.rule))return;
     const word=hit.original;
-    if(word.length<4||word.length>48||!canLearn(word))return;
+    // Capitalised words may be names: only suggest them, never replace them automatically.
+    if(word.length<4||word.length>48||!canLearn(word)||/^\p{Lu}/u.test(word))return;
     const lower=word.toLowerCase();
     // Exactly one edit, including adjacent transposition.
     function near(value){
@@ -1437,6 +1462,17 @@
       }
     }
   });
+  // The offline German pack is de-DE. In Switzerland "ss" replaces "ß": convert suggestions and
+  // drop spelling hits that only object to "ss".
+  function swissMatches(matches){
+    return matches.flatMap(m=>{
+      const raw=m.suggestions||[];
+      if(raw.some(x=>x.replace(/ß/g,'ss')===m.original))return [];
+      const suggestions=[...new Set(raw.map(x=>x.replace(/ß/g,'ss')))].filter(x=>x!==m.original);
+      if(raw.length&&!suggestions.length)return [];
+      return [{...m,suggestions}];
+    });
+  }
   function queueCheck(ms=260){
     hideQuick();
     const id=++serial;
@@ -1466,6 +1502,7 @@
         worker.onerror=fail;
         worker.onmessage=({data})=>{
           busy=false;
+          if(!data.error&&lang==='de')data.matches=swissMatches(data.matches);
           if(!data.error&&completeWaiting(data.matches,source))return queueCheck(0);
           if(pending)return queueCheck(0);
           if(id!==serial||source!==ta.value)return;
@@ -1542,7 +1579,7 @@
     });
   }
   function localSession(system,progress,signal){
-    const worker=new Worker('./local-model.js?v=52');
+    const worker=new Worker('./local-model.js?v='+PR_RELEASE.v);
     return {
       destroy(){worker.terminate();},
       prompt(text){
