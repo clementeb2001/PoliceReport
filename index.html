@@ -5,536 +5,128 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="referrer" content="no-referrer" />
     <meta name="google" content="notranslate" />
-    <meta name="theme-color" content="#0c1728" />
+    <meta name="theme-color" content="#0f2742" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'; media-src 'none'; font-src 'self'"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'; media-src 'none'; font-src 'self'"
     />
-    <link rel="icon" type="image/svg+xml" href="icon.svg?v=42" />
+    <link rel="icon" type="image/svg+xml" href="icon.svg?v=43" />
     <link rel="manifest" href="manifest.webmanifest" />
-    <link rel="stylesheet" href="style.css?v=42" />
-    <link rel="stylesheet" href="forms.css?v=42" />
-    <link rel="stylesheet" href="workspace.css?v=42" />
-    <title>PoliceReport Studio · Assistant de rédaction</title>
+    <link rel="stylesheet" href="schreiben.css?v=43" />
+    <title>PoliceReport · Protokoll schreiben</title>
   </head>
-  <body class="studio-shell workspace-next" spellcheck="false" autocorrect="off" autocapitalize="off" translate="no">
-    <header class="topbar">
+  <body translate="no">
+    <header class="top">
       <div class="brand">
-        <span class="mark"><img src="icon.svg?v=42" alt="" /></span>
+        <img src="icon.svg?v=43" alt="" width="34" height="34" />
         <div>
-          <h1>PoliceReport <span class="studio-word">Studio</span><span class="version"> 5.0</span></h1>
-          <p>Assistant de rédaction</p>
+          <h1>PoliceReport</h1>
+          <p>Protokolle schreiben · persönliches Hilfsmittel, nicht für den dienstlichen Einsatz · <span id="version"></span></p>
         </div>
       </div>
-      <div class="header-tools">
-        <span id="offline" class="badge">Mode local</span>
-        <label class="draft-toggle" title="Brouillon local chiffré, 24 h max."
-          ><input type="checkbox" id="draft-toggle" />Enregistrer le brouillon</label
-        ><button class="secondary" id="vault-open" data-de="▣ Vorgangstresor" data-fr="▣ Coffre dossiers">Vorgangstresor</button><button class="secondary" id="reset">Nouveau rapport</button>
-        <details class="settings-menu">
-          <summary><span data-de="Einstellungen" data-fr="Réglages">Einstellungen</span></summary>
-          <div class="settings-menu-items">
-            <button class="secondary" id="theme-toggle">◐ Dunkel</button>
-            <button class="secondary privacy-button" id="open-privacy">Confidentialité</button>
-          </div>
-        </details>
+      <div class="top-actions">
+        <div class="seg" role="group" aria-label="Sprache des Protokolls">
+          <button type="button" id="lang-de" aria-pressed="true">Deutsch</button>
+          <button type="button" id="lang-fr" aria-pressed="false">Français</button>
+        </div>
+        <button type="button" class="ghost" id="new-report">Neues Protokoll</button>
       </div>
     </header>
-    <div class="workspace-intro" role="region" aria-labelledby="intro-title">
-      <div>
-        <div class="eyebrow">ESPACE DE TRAVAIL</div>
-        <h2 id="intro-title">Créer un rapport</h2>
-        <p>De la saisie des faits au texte final, en un seul endroit.</p>
+
+    <section class="head" aria-label="Kopfdaten">
+      <div class="az">
+        <span class="az-label" id="az-label">Aktenzeichen</span>
+        <div class="az-row" role="group" aria-labelledby="az-label">
+          <span>JDA</span>
+          <input id="h-year" inputmode="numeric" maxlength="4" size="4" aria-label="Aktenzeichen Jahr" />
+          <span>/</span>
+          <input id="h-number" inputmode="numeric" maxlength="6" size="7" placeholder="000000" aria-label="Aktenzeichen Nummer (6 Ziffern)" />
+          <span id="h-suffix">-1</span>
+        </div>
       </div>
-      <aside class="warning">
-        <strong>Outil personnel.</strong> Pas pour un usage de service.
-        <button type="button" id="warning-close" class="icon-button" aria-label="Hinweis schliessen / Fermer l'avis">×</button>
-      </aside>
-    </div>
-    <aside class="studio-bar" aria-label="Arbeitsplatz / Espace de travail"><div class="sidebar-heading" data-de="VORGANGSBEARBEITUNG" data-fr="GESTION DU DOSSIER"></div><nav id="studio-nav" aria-label="Arbeitsbereiche"></nav><div class="sidebar-heading sidebar-tools-heading" data-de="WERKZEUGE" data-fr="OUTILS"></div><div class="studio-tools"><button class="secondary" id="guide-toggle">Geführter Assistent</button><button class="secondary" id="layout-toggle">Fokusansicht</button></div><div class="sidebar-bottom"><span class="sidebar-status-dot" aria-hidden="true"></span><span data-de="Lokaler Arbeitsplatz" data-fr="Poste de travail local"></span></div></aside><div class="stage-bar" role="region" aria-labelledby="workspace-stage"><div><span class="eyebrow" data-de="VORGANG · LOKAL" data-fr="DOSSIER · LOCAL"></span><h2 id="workspace-stage"></h2></div><div class="stage-actions"><span class="muted" data-de="Alt + 1–8: Arbeitsbereiche · Alt + F: Suche" data-fr="Alt + 1–8 : espaces · Alt + F : recherche"></span><button class="secondary" id="guide-back" hidden>←</button><button id="guide-next" hidden>→</button></div></div><main class="workspace">
-      <section class="panel library">
-        <div class="panel-top">
-          <span class="step">01</span>
-          <div class="panel-title">
-            <h2>Bibliothèque</h2>
-            <p>Textes réutilisables</p>
-          </div>
-          <button id="new-template" class="small">+ Modèle</button>
+      <label>Datum<input id="h-date" placeholder="TT.MM.JJJJ" autocomplete="off" /></label>
+      <label>Uhrzeit<input id="h-time" placeholder="HH:MM" autocomplete="off" /></label>
+      <label class="grow">Ort<input id="h-place" autocomplete="off" /></label>
+      <label class="grow">Amtierende(r)<input id="h-officer" autocomplete="off" /></label>
+      <button type="button" class="ghost" id="h-now" title="Heutiges Datum und aktuelle Uhrzeit einsetzen">Jetzt</button>
+    </section>
+
+    <main class="main">
+      <aside class="side lib" aria-labelledby="lib-title">
+        <div class="side-head">
+          <h2 id="lib-title">Bausteine</h2>
+          <button type="button" id="tpl-new">+ Neu</button>
         </div>
-        <button class="preset-button" id="open-presets"><span>▤</span> Modèles de rapport</button>
-        <div class="search-wrap">
-          <span aria-hidden="true">⌕</span
-          ><input
-            id="search"
-            placeholder="Rechercher un modèle…"
-            aria-label="Rechercher"
-            autocomplete="off"
-            spellcheck="false"
-            autocorrect="off"
-            autocapitalize="off"
-          />
-        </div>
-        <div class="filter-row">
-          <button id="all-templates" class="filter active">Tous</button
-          ><button id="favorites" class="filter">★ Favoris</button
-          ><select id="category-filter" aria-label="Catégorie"></select>
-        </div>
-        <div id="category-chips" class="filter-row chip-row" role="group" aria-label="Catégorie"></div>
-        <div id="library-count" class="muted"></div>
-        <div id="templates"></div>
-        <details class="library-manage"><summary data-de="Verwalten" data-fr="Gérer">Gérer</summary><div class="library-footer">
-          <button class="secondary" id="import">Importer JSON</button
-          ><button class="secondary" id="import-session" title="Nicht gespeichert / Non enregistré">
-            Importer (session seulement)</button
-          ><input id="file" type="file" accept=".json,application/json" hidden /><button
-            class="secondary"
-            id="export"
-          >
-            Exporter les modèles</button
-          ><button class="secondary" id="restore">Rétablir les modèles standard</button>
-        </div></details>
-      </section>
-      <div class="composer">
-        <section class="panel home-start" data-view="overview" aria-labelledby="home-title">
-          <h2 id="home-title" data-de="Was möchtest du erledigen?" data-fr="Que souhaitez-vous faire ?"></h2>
-          <div class="home-actions">
-            <button id="open-writing" class="home-action home-action-primary">
-              <strong data-de="Protokoll schreiben" data-fr="Rédiger le rapport"></strong>
-              <span data-de="Freitext und Vorlagen im Editor" data-fr="Texte libre et modèles dans l’éditeur"></span>
-            </button>
-            <button id="home-vault" class="home-action secondary">
-              <strong data-de="Vorgang öffnen" data-fr="Ouvrir un dossier"></strong>
-              <span data-de="Gespeicherten Vorgang im Tresor suchen" data-fr="Retrouver un dossier dans le coffre"></span>
-            </button>
-            <button id="home-forms" class="home-action secondary">
-              <strong data-de="Word-Formular ausfüllen" data-fr="Remplir un formulaire Word"></strong>
-              <span data-de="Vorhandene Vorgangsdaten übernehmen" data-fr="Réutiliser les données du dossier"></span>
-            </button>
-          </div>
-        </section>
-        <section class="panel context" data-view="overview">
-          <div class="panel-top">
-            <span class="step">02</span>
-            <div class="panel-title">
-              <h2 data-de="Grunddaten" data-fr="Données de base"></h2>
-              <p data-de="Gelten für den ganzen Vorgang. Nichts wird von selbst in Vorlagen eingesetzt." data-fr="Valables pour tout le dossier. Rien n’est inséré automatiquement dans les modèles."></p>
-            </div>
-          </div>
-          <div class="az-block">
-            <span class="az-title" data-de="Aktenzeichen" data-fr="Numéro de dossier"></span>
-            <div class="az-row">
-              <span aria-hidden="true">JDA</span>
-              <input id="o-year" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="Aktenzeichen Jahr" />
-              <span aria-hidden="true">/</span>
-              <input id="o-number" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="123456" aria-label="Aktenzeichen Nummer (6 Ziffern)" />
-              <span id="o-az" class="muted"></span>
-            </div>
-          </div>
-          <div class="context-fields">
-            <label
-              >Date<input
-                id="context-date"
-                placeholder="JJ.MM.AAAA"
-                autocomplete="off"
-                spellcheck="false"
-                autocorrect="off"
-                autocapitalize="off" /></label
-            ><label
-              >Heure<input
-                id="context-time"
-                placeholder="HH:MM"
-                autocomplete="off"
-                spellcheck="false"
-                autocorrect="off"
-                autocapitalize="off" /></label
-            ><label
-              >Lieu<input
-                id="context-place"
-                autocomplete="off"
-                spellcheck="false"
-                autocorrect="off"
-                autocapitalize="off"
-            /></label>
-          </div>
-          <div class="context-actions"><button class="secondary" id="apply-context">Compléter les champs vides</button><button class="secondary" id="open-report"></button></div>
-        </section>
-        <section class="panel people-panel" data-view="people">
-          <div class="panel-top">
-            <span class="step">03</span>
-            <div class="panel-title">
-              <h2>Personnes</h2>
-              <p>Réutilisez une personne dans les différents passages du rapport.</p>
-            </div>
-            <button id="add-person" class="small">+ Ajouter</button>
-          </div>
-          <div id="people"></div>
-        </section>
-        <section class="panel entity-panel" data-view="vehicles"><div class="panel-top"><div class="panel-title"><h2 data-de="Fahrzeugverwaltung" data-fr="Gestion des véhicules"></h2><p data-de="Fahrzeuge einmal erfassen und in Abschnitten referenzieren." data-fr="Saisissez les véhicules et réutilisez-les dans le rapport."></p></div><button id="vehicles-add" data-de="+ Fahrzeug" data-fr="+ Véhicule"></button></div><div id="vehicles-list"></div></section><section class="panel entity-panel" data-view="objects"><div class="panel-top"><div class="panel-title"><h2 data-de="Gegenstände und Asservate" data-fr="Objets et scellés"></h2><p data-de="Beschreibung, Referenz und Verbleib dokumentieren." data-fr="Documentez la description, la référence et la destination."></p></div><button id="objects-add" data-de="+ Gegenstand" data-fr="+ Objet"></button></div><div id="objects-list"></div><section class="attachments"><div class="panel-top"><div><h2 data-de="Dateianhänge" data-fr="Pièces jointes"></h2><p data-de="Dateien bleiben im Arbeitsspeicher oder im verschlüsselten Vorgangstresor. SHA-256 dokumentiert den Dateiinhalt." data-fr="Les fichiers restent en mémoire ou dans le coffre chiffré. SHA-256 documente le contenu."></p></div><button id="attachment-pick" data-de="+ Dateien" data-fr="+ Fichiers"></button></div><input type="file" id="attachment-input" accept=".pdf,.docx,.txt,.jpg,.jpeg,.png,.webp" multiple hidden><p id="attachment-total" class="muted"></p><p id="attachment-message" role="status"></p><div id="attachment-list"></div></section></section><section class="panel entity-panel" data-view="events"><div class="panel-top"><div class="panel-title"><h2 data-de="Einsatzchronologie" data-fr="Chronologie de l’intervention"></h2><p data-de="Zeitliche Ereignisse erfassen und gezielt übernehmen." data-fr="Saisissez les événements et insérez-les dans le rapport."></p></div><button id="events-add" data-de="+ Ereignis" data-fr="+ Événement"></button></div><button class="secondary small" id="events-sort" data-de="Zeitlich sortieren" data-fr="Trier par heure"></button><div id="events-list" class="timeline"></div></section><section class="panel report" data-view="report">
-          <div class="panel-top">
-            <span class="step">04</span>
-            <div class="panel-title">
-              <h2>Rapport</h2>
-              <p>Ajoutez les passages réellement nécessaires et complétez les champs.</p>
-            </div>
-            <button class="secondary small" id="report-back" data-de="← Zurück zum Schreiben" data-fr="← Retour à la rédaction">← Retour à la rédaction</button>
-            <button class="secondary small" id="add-free">+ Texte libre</button>
-          </div>
-          <div id="report-count" class="muted"></div>
-          <div id="sections"></div>
-        </section>
-      </div>
-      <section class="panel preview">
-        <div class="panel-top">
-          <span class="step">05</span>
-          <div class="panel-title">
-            <h2>Aperçu</h2>
-            <p>Votre texte prêt à copier</p>
-          </div>
-        </div>
-        <div id="checks" class="check-banner" role="status"></div>
-        <details class="audit-box" id="audit-box">
-          <summary id="audit-summary">Contrôle de cohérence</summary>
-          <ul id="audit-list"></ul>
-        </details>
-        <div class="paper" tabindex="0" role="region" aria-label="Berichtsvorschau / Aperçu du rapport"><pre id="preview">Votre texte apparaîtra ici.</pre></div>
-        <div id="stats" class="muted"></div>
-        <div class="export-actions">
-          <button class="proof-launch" id="open-proof">✓ Vérifier la langue</button>
-          <p id="proof-ready" class="proof-note">Chargement des ressources linguistiques locales…</p>
-          <button id="copy">Copier le texte</button>
-          <div class="export-row">
-            <button class="secondary" id="download">Exporter TXT</button
-            ><button class="secondary" id="download-word">Word (RTF)</button>
-          </div><div class="export-row"><button class="secondary" id="download-docx" data-de="Word (DOCX)" data-fr="Word (DOCX)" disabled></button><button class="secondary" id="print-report" data-de="Drucken / PDF" data-fr="Imprimer / PDF" disabled></button></div>
-        </div>
-        <p id="status" class="status" role="status"></p>
-      </section>
-        <div class="forms-view writer-view" data-view="write">
-          <section class="panel writer-editor" aria-labelledby="w-title">
-            <div class="writer-toolbar">
-              <h2 id="w-title" data-de="Protokolltext" data-fr="Texte du rapport">Protokolltext</h2>
-              <button id="w-tpl" class="secondary" data-de="Vorlage einfügen" data-fr="Insérer un modèle">Vorlage einfügen</button>
-              <button id="w-next" class="secondary" data-de="Nächstes Feld" data-fr="Champ suivant">Nächstes Feld</button>
-              <button id="w-finish" data-de="Bericht prüfen" data-fr="Vérifier le rapport">Bericht prüfen</button>
-            </div>
-            <div class="writer-box">
-              <textarea id="w-text" rows="22" aria-label="Protokolltext" spellcheck="false" autocomplete="off"></textarea>
-              <ul id="w-pop" class="w-pop" role="listbox" aria-label="Vorschläge" hidden></ul>
-            </div>
-            <div class="writer-footer">
-              <span id="w-count"></span>
-              <span><kbd>@</kbd> <span data-de="Daten" data-fr="Données"></span> · <kbd>/</kbd> <span data-de="Vorlagen" data-fr="Modèles"></span> · <kbd>Tab</kbd> <span data-de="Offene Felder" data-fr="Champs ouverts"></span></span>
-            </div>
-            <details class="writer-tools">
-              <summary data-de="Textbaustein aus Auswahl erstellen" data-fr="Créer un modèle à partir de la sélection"></summary>
-              <div class="lib-actions">
-                <input id="w-tpl-title" placeholder="Titel der neuen Vorlage" aria-label="Titel der neuen Vorlage" autocomplete="off" />
-                <button id="w-save-tpl" class="small" data-de="Als Sitzungsvorlage speichern" data-fr="Enregistrer pour la session"></button>
-              </div>
-              <button id="w-expand" class="secondary small" data-de="Kürzel durch aktuelle Angaben ersetzen" data-fr="Remplacer les raccourcis par les données actuelles"></button>
-            </details>
-            <p id="w-status" class="status" role="status"></p>
-          </section>
-          <aside class="panel writer-inspector" aria-labelledby="w-side-title">
-            <div class="writer-toolbar">
-              <h2 id="w-side-title" data-de="Einfügen" data-fr="Insérer">Einfügen</h2>
-              <button id="w-new-template" class="secondary small" data-de="+ Eigene Vorlage" data-fr="+ Nouveau modèle"></button>
-            </div>
-            <label for="w-template-search" data-de="Vorlagen suchen" data-fr="Rechercher un modèle"></label>
-            <input id="w-template-search" type="search" autocomplete="off" spellcheck="false" />
-            <div id="w-chips" class="filter-row chip-row" role="group" aria-label="Kategorie"></div>
-            <label for="w-template-person" data-de="Person für die Vorlage" data-fr="Personne pour le modèle"></label>
-            <select id="w-template-person"></select>
-            <div id="w-template-list"></div>
-            <details class="writer-data">
-              <summary data-de="Personen und Vorgangsdaten" data-fr="Personnes et données du dossier"></summary>
-              <div id="w-tokens" class="token-list"></div>
-            </details>
-            <details open class="writer-preview">
-              <summary data-de="Live-Vorschau" data-fr="Aperçu en direct"></summary>
-              <pre id="w-preview" class="akte-out" tabindex="0" role="region" aria-label="Live-Vorschau / Aperçu en direct"></pre>
-            </details>
-          </aside>
-        </div>
-        <div class="forms-view" data-view="forms">
-          <section class="panel" aria-labelledby="lib-title">
-            <div class="panel-top">
-              <span class="step">07</span>
-              <div class="panel-title">
-                <h2 id="lib-title">Formulare</h2>
-                <p>Deine Word-Blankoformulare</p>
-              </div>
-            </div>
-            <div class="lib-actions">
-              <button id="connect" class="small">Ordner verbinden</button>
-              <button id="pick" class="secondary small">Dateien wählen</button>
-              <input id="f-file" type="file" accept=".docx" multiple hidden />
-            </div>
-            <button id="reconnect" class="secondary" hidden></button>
-            <p id="lib-note" class="muted"></p>
-            <div class="search-wrap">
-              <span aria-hidden="true">⌕</span>
-              <input id="f-search" placeholder="Formular suchen…" aria-label="Formular suchen" autocomplete="off" />
-            </div>
-            <div id="library" class="library-list"></div>
-            <h3 class="group-title">Person schnell erfassen</h3>
-            <p class="muted">
-              Personalien einfügen, z. B. «Muster Max, geb. 01.02.1990 in Bern, CH, Hauptstrasse 5, 3000 Bern,
-              079 123 45 67». Gross geschriebener Name (MUSTER Max) wird erkannt.
-            </p>
-            <label>Personalien<textarea id="f-paste" rows="3" autocomplete="off" spellcheck="false"></textarea></label>
-            <div class="lib-actions">
-              <label class="inline-select"
-                >Rolle
-                <select id="f-role">
-                  <option value="">—</option>
-                  <option value="suspect">Beschuldigt</option>
-                  <option value="injured">Geschädigt</option>
-                  <option value="witness">Zeuge / Zeugin</option>
-                  <option value="reporting">Meldend</option>
-                </select></label
-              >
-            </div>
-            <div class="lib-actions">
-              <label class="inline-select"
-                >Reihenfolge
-                <select id="f-order">
-                  <option value="last">Name Vorname</option>
-                  <option value="first">Vorname Name</option>
-                </select></label
-              >
-              <button id="f-paste-add" class="small">Person erfassen</button>
-            </div>
-            <h3 class="group-title">Weitere Angaben</h3>
-            <p class="muted">Datum, Uhrzeit und Ort kommen aus der Übersicht, Personen aus dem Bereich Personen.</p>
-            <div class="data-grid">
-              <label>Dienststelle<input id="f-unit" autocomplete="off" /></label>
-              <label>Protokollnummer<input id="f-reportNo" autocomplete="off" /></label>
-              <label class="wide">Amtierende(r)<input id="f-officer1" autocomplete="off" /></label>
-            </div>
-          </section>
-          <section class="panel fill-panel" aria-labelledby="fill-title">
-            <div class="panel-top">
-              <div class="panel-title">
-                <h2 id="fill-title">Ausfüllen</h2>
-                <p>Erkannte Lücken, automatisch gefüllt</p>
-              </div>
-            </div>
-            <div id="tabs" class="tabs" role="tablist"></div>
-            <div id="fill-body"></div>
-          </section>
-          <section class="panel preview-panel" aria-labelledby="prev-title">
-            <div class="panel-top">
-              <div class="panel-title">
-                <h2 id="prev-title">Vorschau</h2>
-                <p>So wird gedruckt</p>
-              </div>
-            </div>
-            <div class="preview-actions">
-              <button id="print">Drucken</button>
-              <button id="save" class="secondary">Als Word speichern</button>
-              <button id="print-all" class="secondary">Alle drucken</button>
-              <button id="save-all" class="secondary">Alle als ZIP</button>
-            </div>
-            <p id="f-status" class="status" role="status"></p>
-            <div id="f-preview" class="preview-surface"><p class="empty">Wähle links ein Formular aus.</p></div>
-          </section>
-        </div>
-        <div class="forms-view akte-view" data-view="akte">
-          <section class="panel" aria-labelledby="a-bild-title">
-            <div class="panel-top">
-              <div class="panel-title">
-                <h2 id="a-bild-title">Bildakte erstellen</h2>
-                <p>Ein Foto pro A4-Seite. Fotos hierher ziehen oder auswählen.</p>
-              </div>
-            </div>
-            <p class="az-line">Aktenzeichen: <strong id="a-ref"></strong></p>
-            <p id="a-warn" class="muted" role="status"></p>
-            <label>Endung des Aktenzeichens (z. B. 2 für -2)<input id="a-suffix" inputmode="numeric" maxlength="3" autocomplete="off" /></label>
-            <label>Titel (optional, erscheint auf jeder Seite)<input id="a-title" autocomplete="off" placeholder="z. B. Tatort Ladengeschäft" /></label>
-            <label class="check-row"><input id="a-cover" type="checkbox" /> Deckblatt mit Bildverzeichnis</label>
-            <div class="lib-actions">
-              <button id="a-photo-pick" class="small">Fotos wählen</button>
-              <input id="a-photo-file" type="file" accept="image/*" multiple hidden />
-            </div>
-            <div id="a-photo-actions" class="preview-actions" hidden>
-              <button id="a-print">Bildakte drucken</button>
-              <button id="a-word" class="secondary">Als Word speichern</button>
-            </div>
-            <p id="a-status" class="status" role="status"></p>
-          </section>
-          <section class="panel preview-panel" aria-label="Fotos">
-            <div id="a-photos"></div>
-          </section>
-        </div>
-    </main>
-    <div id="print-root" aria-hidden="true"></div>
-    <dialog id="vault-dialog" class="vault-dialog" aria-labelledby="vault-title"><div class="dialog-head"><div><div class="eyebrow" data-de="VERSCHLÜSSELT · NUR LOKAL" data-fr="CHIFFRÉ · LOCAL"></div><h2 id="vault-title" data-de="Vorgangstresor" data-fr="Coffre de dossiers"></h2></div><button id="vault-close" class="secondary" aria-label="Schließen / Fermer">×</button></div><p data-de="Speichere mehrere Vorgänge bewusst verschlüsselt. Ohne Passwort kann der Tresor nicht wiederhergestellt werden." data-fr="Enregistrez plusieurs dossiers de façon chiffrée. Sans mot de passe, le coffre ne peut pas être récupéré."></p><div id="vault-locked"><label><span data-de="Tresorpasswort (mindestens 12 Zeichen)" data-fr="Mot de passe du coffre (12 caractères minimum)"></span><input id="vault-pass" type="password" autocomplete="off" spellcheck="false"></label><div class="actions"><button id="vault-action" data-de="Entsperren / erstellen" data-fr="Déverrouiller / créer"></button><button id="vault-import" class="secondary" data-de="Sicherung wiederherstellen" data-fr="Restaurer sauvegarde"></button><input type="file" id="vault-file" accept=".prvault" hidden></div></div><div id="vault-unlocked" hidden><div class="vault-toolbar"><button id="vault-save" data-de="Aktiven Vorgang speichern" data-fr="Enregistrer le dossier actif"></button><button class="secondary" id="vault-new-copy" data-de="Als neuen Vorgang speichern" data-fr="Enregistrer comme nouveau"></button><button class="secondary" id="vault-backup" data-de="Verschlüsselte Sicherung" data-fr="Sauvegarde chiffrée"></button><button class="secondary" id="vault-lock" data-de="Sperren" data-fr="Verrouiller"></button></div><label><span data-de="Vorgänge suchen" data-fr="Rechercher les dossiers"></span><input id="vault-search" autocomplete="off" spellcheck="false"></label><div id="vault-list"></div></div><p id="vault-status" role="status" class="status"></p></dialog><dialog id="editor" aria-labelledby="editor-title">
-      <form id="template-form" autocomplete="off">
-        <div class="dialog-head">
-          <div>
-            <div class="eyebrow">BIBLIOTHÈQUE</div>
-            <h2 id="editor-title">Modifier le modèle</h2>
-          </div>
-          <button type="button" class="secondary" id="cancel" aria-label="Annuler">×</button>
-        </div>
-        <div class="template-privacy-note">
-          Les modèles sont enregistrés dans ce navigateur. N’y incluez aucune donnée de dossier ni donnée
-          personnelle.
-        </div>
-        <label
-          >Titre<input
-            id="title"
-            required
-            maxlength="100"
-            spellcheck="false"
-            autocorrect="off"
-            autocapitalize="off"
-            autocomplete="off" /></label
-        ><label>Catégorie<select id="template-category"></select></label
-        ><label
-          >Texte<textarea
-            id="body"
-            required
-            rows="9"
-            spellcheck="false"
-            autocorrect="off"
-            autocapitalize="off"
-            autocomplete="off"
-          ></textarea>
+        <label class="sr" for="tpl-search">Bausteine suchen</label>
+        <input id="tpl-search" type="search" placeholder="Bausteine suchen …" autocomplete="off" />
+        <div id="tpl-chips" class="chips" role="group" aria-label="Kategorien"></div>
+        <label class="for-person">Für Person
+          <select id="tpl-person"></select>
         </label>
-        <div id="field-rules" class="field-rules"></div>
-        <p>
-          Utilisez des champs comme {{personne}}, {{lieu}}, {{date}}. Aucun fait n'est ajouté automatiquement.
-        </p>
-        <details class="syntax-help">
-          <summary>Modèles intelligents</summary>
-          <p>Bloc facultatif : <code>[[?Libellé]] texte [[/]]</code></p>
-          <p>
-            Formes grammaticales : <code>[[form:masculin|féminin|pluriel masculin|pluriel féminin]]</code>
-          </p>
-          <p>Les critères sont saisis manuellement ; aucune action ni fait n’est inventé.</p>
+        <p id="tpl-count" class="muted small" role="status"></p>
+        <ul id="tpl-list" class="tpl-list"></ul>
+        <details class="backup">
+          <summary>Sichern &amp; Laden</summary>
+          <p class="muted small">Vorlagen als Datei sichern oder wieder einlesen. Es werden keine Fälle gespeichert.</p>
+          <div class="row">
+            <button type="button" class="ghost" id="tpl-export">Vorlagen sichern</button>
+            <button type="button" class="ghost" id="tpl-import">Vorlagen laden</button>
+          </div>
+          <input type="file" id="tpl-file" accept="application/json,.json" hidden />
         </details>
-        <div class="actions"><button type="submit">Enregistrer</button></div>
-      </form>
-    </dialog>
-    <dialog id="preset-dialog" aria-labelledby="preset-dialog-title" class="wide-dialog">
-      <div class="dialog-head">
-        <div>
-          <div class="eyebrow">BIBLIOTHÈQUE</div>
-          <h2 id="preset-dialog-title">Modèles de rapport</h2>
+      </aside>
+
+      <section class="editor" aria-labelledby="ed-title">
+        <div class="ed-head">
+          <h2 id="ed-title">Protokolltext</h2>
+          <div class="ed-tools">
+            <span id="ed-info" class="muted small" role="status"></span>
+            <button type="button" class="ghost" id="next-field" disabled>Nächstes offenes Feld</button>
+          </div>
         </div>
-        <button type="button" class="secondary" id="close-presets">×</button>
-      </div>
-      <p>
-        Choisissez une structure générique et les passages utiles. Les faits restent à saisir ; les modèles ne
-        constituent pas des exigences légales validées.
-      </p>
-      <div id="preset-list"></div>
-      <div id="preset-details"></div>
-      <div class="actions"><button id="insert-preset">Ajouter les passages sélectionnés</button></div>
-    </dialog>
-    <dialog id="proof-dialog" aria-labelledby="proof-dialog-title" class="proof-dialog">
-      <div class="dialog-head">
-        <div>
-          <div class="eyebrow">CORRECTION LOCALE</div>
-          <h2 id="proof-dialog-title">Orthographe, grammaire et style</h2>
-        </div>
-        <button class="secondary" id="close-proof" type="button">×</button>
-      </div>
-      <p id="proof-disclaimer">
-        Les suggestions sont à vérifier. Aucun texte n’est envoyé à un serveur ; aucune correction n’est
-        appliquée automatiquement.
-      </p>
-      <div class="proof-toolbar">
-        <label
-          >Langue du texte<select id="proof-language">
-            <option value="auto">Automatique (DE / FR)</option>
-            <option value="de">Deutsch</option>
-            <option value="fr">Français</option>
-          </select></label
-        ><button id="run-proof">Vérifier le texte</button
-        ><span class="badge" id="proof-count" role="status"></span>
-      </div>
-      <div class="proof-grid">
-        <div>
-          <label for="proof-text">Texte à corriger</label
-          ><textarea
-            id="proof-text"
+        <div class="ed-wrap">
+          <label class="sr" for="text">Protokolltext</label>
+          <textarea
+            id="text"
+            spellcheck="true"
             autocomplete="off"
-            spellcheck="false"
-            autocorrect="off"
-            autocapitalize="off"
-            rows="16"
+            placeholder="Einfach losschreiben.&#10;@ fügt Personen, Fahrzeuge, Datum, Uhrzeit oder Ort ein.&#10;/ fügt einen Baustein ein.&#10;Tab springt zum nächsten offenen Feld {{…}}."
           ></textarea>
-          <p id="proof-progress" role="status"></p>
+          <ul id="pop" class="pop" role="listbox" aria-label="Vorschläge" hidden></ul>
         </div>
-        <div>
-          <div class="proof-issue-head">Suggestions de correction</div>
-          <div id="proof-results"></div>
+        <div class="ed-foot">
+          <button type="button" id="do-print">Drucken</button>
+          <button type="button" id="do-word">Word-Datei</button>
+          <button type="button" class="ghost" id="do-copy">Kopieren</button>
+          <span id="status" class="muted small" role="status"></span>
         </div>
-      </div>
-      <div class="actions">
-        <button class="secondary" id="cancel-proof">Annuler</button
-        ><button id="accept-proof">Utiliser le texte révisé</button>
-      </div>
-    </dialog>
-    <dialog id="privacy-dialog" aria-labelledby="privacy-dialog-title">
-      <div class="dialog-head">
-        <div>
-          <div class="eyebrow">CONFIDENTIALITÉ</div>
-          <h2 id="privacy-dialog-title">Traitement local</h2>
+      </section>
+
+      <aside class="side data" aria-labelledby="data-title">
+        <div class="side-head">
+          <h2 id="data-title">Personen</h2>
+          <button type="button" id="p-add">+ Person</button>
         </div>
-        <button class="secondary" id="close-privacy" type="button">×</button>
-      </div>
-      <p>
-        Les données du rapport et les personnes restent dans la mémoire de cet onglet et sont effacées
-        lorsqu’on quitte ou recharge la page.
-      </p>
-      <p>
-        Les modèles généraux et favoris sont enregistrés dans le navigateur. Aucun texte saisi n’est envoyé
-        par cette application.
-      </p>
-      <p>
-        Après la mise en cache complète, l’application bloque toutes les requêtes sauf les fichiers statiques
-        exacts de cette version ; les ressources viennent du cache. Le navigateur peut vérifier les mises à
-        jour du programme.
-      </p>
-      <p>
-        Copier et exporter transmet le texte uniquement au presse-papiers ou au fichier local. Les fonctions
-        du système, extensions et synchronisations du navigateur échappent au contrôle de l’application.
-      </p>
-      <p data-de="Der optionale Vorgangstresor speichert Vorgänge und Anhänge passwortgeschützt auf diesem Gerät. Der verschlüsselte Entwurf enthält keine Anhänge. Exporte und Druckdateien sind nicht automatisch verschlüsselt." data-fr="Le coffre facultatif protège les dossiers et pièces jointes par mot de passe sur cet appareil. Le brouillon chiffré ne contient pas les pièces jointes. Les exports et impressions ne sont pas automatiquement chiffrés."></p>
-      <p>
-        Option : le brouillon, activé explicitement, est enregistré chiffré dans ce navigateur pendant 24
-        heures au plus ; il est supprimé en désactivant l’option ou avec « Nouveau rapport ». Ce chiffrement
-        ne protège pas contre une personne qui utilise ce profil de navigateur.
-      </p>
-      <div class="actions"><button class="secondary" id="close-privacy-bottom">Fermer</button></div>
-    </dialog>
-    <footer>
-      <span class="privacy-dot"></span> Traitement dans le navigateur · Les données restent locales. Le coffre et le brouillon sont facultatifs et chiffrés.
-    </footer>
+        <div id="people" class="people"></div>
+        <div class="side-head sub">
+          <h2>Fahrzeuge &amp; Gegenstände</h2>
+        </div>
+        <div id="records" class="records"></div>
+        <div class="row">
+          <button type="button" class="ghost" id="v-add">+ Fahrzeug</button>
+          <button type="button" class="ghost" id="o-add">+ Gegenstand</button>
+        </div>
+        <p class="muted small">Mit <kbd>@</kbd> im Text einfügen. Alles bleibt nur im Arbeitsspeicher und ist beim Schliessen weg.</p>
+      </aside>
+    </main>
+
+    <div id="print-sheet" aria-hidden="true"></div>
+
     <script src="version.js"></script>
-    <script src="features.js?v=42" defer></script>
-    <script src="data.js?v=42" defer></script>
-    <script src="export.js?v=42" defer></script>
-    <script src="app.js?v=42" defer></script>
-    <script src="studio.js?v=42" defer></script>
-    <script src="vendor/jszip.min.js?v=42" defer></script>
-    <script src="vendor/docx-preview.min.js?v=42" defer></script>
-    <script src="docx-forms.js?v=42" defer></script>
-    <script src="forms-data.js?v=42" defer></script>
-    <script src="vault.js?v=42" defer></script>
-    <script src="pro.js?v=42" defer></script>
-    <script src="draft.js?v=42" defer></script>
-    <script src="proof-ui.js?v=42" defer></script>
-    <script src="forms.js?v=42" defer></script>
-    <script src="akte.js?v=42" defer></script>
-    <script src="checks.js?v=42" defer></script>
-    <script src="writer.js?v=42" defer></script>
-    <script src="extras.js?v=42" defer></script>
+    <script src="data.js?v=43"></script>
+    <script src="checks.js?v=43"></script>
+    <script src="features.js?v=43"></script>
+    <script src="vendor/jszip.min.js?v=43"></script>
+    <script src="schreiben.js?v=43"></script>
   </body>
 </html>
-
-
