@@ -286,7 +286,16 @@ test('offline test: keep last', async () => {
     await page.click('#proof');
     await page.waitForFunction(()=>document.querySelector('#results p')||/nicht verfügbar|indisponible/.test(document.querySelector('#results').textContent),null,{timeout:30000});
     assert.ok(await page.locator('#results p').count(),await page.innerText('#results'));
+    const de=language==='de';
+    await page.fill('#text',de?'Der Zeuge haben das Fharzeug gesehen. 31.02.2026':'Les témoins a vu le véhiculle. 31.02.2026');
+    const card=page.locator('.hint').filter({hasText:de?'Fharzeug':'véhiculle'}).first();
+    await card.waitFor({timeout:15000});
+    assert.equal(await card.locator('.suggest').first().textContent(),de?'Fahrzeug':'véhicule');
+    assert.match(await page.innerText('#results'),de?/Ungültiges Datum/:/Date invalide/);
+    await page.getByRole('button',{name:de?'Der Zeuge hat':'Les témoins ont',exact:true}).click();
+    assert.equal(await page.inputValue('#text'),de?'Der Zeuge hat das Fharzeug gesehen. 31.02.2026':'Les témoins ont vu le véhiculle. 31.02.2026');
     await page.keyboard.press('Escape');
+    assert.equal(await page.isVisible('#assistant'),false);
   }
   await page.click('#toggle-focus');
   await page.click('#toggle-focus');

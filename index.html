@@ -10,15 +10,15 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'; media-src 'none'; font-src 'self'"
     />
-    <link rel="icon" type="image/svg+xml" href="icon.svg?v=44" />
+    <link rel="icon" type="image/svg+xml" href="icon.svg?v=45" />
     <link rel="manifest" href="manifest.webmanifest" />
-    <link rel="stylesheet" href="schreiben.css?v=44" />
+    <link rel="stylesheet" href="schreiben.css?v=45" />
     <title>PoliceReport · Protokoll schreiben</title>
   </head>
   <body spellcheck="false" autocorrect="off" translate="no">
     <header class="top">
       <div class="brand">
-        <img src="icon.svg?v=44" alt="" width="34" height="34" />
+        <img src="icon.svg?v=45" alt="" width="34" height="34" />
         <div>
           <h1>PoliceReport</h1>
           <p>Protokolle schreiben · persönliches Hilfsmittel, nicht für den dienstlichen Einsatz · <span id="version"></span></p>
@@ -34,10 +34,11 @@
     </header>
 
     <div role="group" class="modes" aria-label="Ansicht">
+<button id="toggle-head" aria-pressed="false">Kopfdaten</button>
 <button id="toggle-lib" aria-pressed="false">Bausteine</button>
 <button id="toggle-data" aria-pressed="false">Falldaten</button>
 <button id="toggle-focus" aria-pressed="false">Fokus</button>
-<button id="proof">Sprachprüfung</button>
+<button id="proof" aria-controls="assistant" aria-expanded="false">Schreibassistent</button>
 <button id="draft">Entwurf</button>
 <span id="ready" role="status">Offline-Dateien werden geprüft …</span>
 </div><section class="head" aria-label="Kopfdaten">
@@ -109,6 +110,10 @@
         </div>
       </section>
 
+      <aside class="side" id="assistant" hidden aria-labelledby="assistant-title">
+        <div class="side-head"><h2 id="assistant-title">Schreibassistent</h2><button class="ghost" id="close-assistant" aria-label="Schliessen">×</button></div>
+        <div id="results"></div>
+      </aside>
       <aside class="side data" aria-labelledby="data-title">
         <div class="side-head">
           <h2 id="data-title">Personen</h2>
@@ -130,10 +135,10 @@
     <div id="print-sheet" aria-hidden="true"></div>
 
     <script src="version.js"></script>
-    <script src="data.js?v=44"></script>
-    <script src="checks.js?v=44"></script>
-    <script src="features.js?v=44"></script>
-    <script src="vendor/jszip.min.js?v=44"></script>
-    <script src="schreiben.js?v=44"></script>
+    <script src="data.js?v=45"></script>
+    <script src="checks.js?v=45"></script>
+    <script src="features.js?v=45"></script>
+    <script src="vendor/jszip.min.js?v=45"></script>
+    <script src="schreiben.js?v=45"></script>
   </body>
 </html>

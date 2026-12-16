@@ -10,7 +10,7 @@ Live: https://clementeb2001.github.io/PoliceReport/
 - **Bausteine** (links): Klick fügt den Baustein an der Schreibmarke ein, mit Person, Datum, Uhrzeit und Ort. Alphabetisch sortiert, Favoriten oben, eigene Kategorien, Suche.
 - **@** im Text: Personen, Personalien, Datum, Uhrzeit, Ort, Aktenzeichen, Fahrzeuge und Gegenstände einfügen.
 - **Kürzel** wie SUB1, @SUB1, @P1, SUB1.geb, FZG1, GEG1, @AZ, @D, @T, @O und @N mit Leerzeichen, Enter oder Tab abschließen. Ein Punkt kann auch ein Feld einleiten. Nummern bleiben nach Löschungen frei. Ersetzter Text ist eine Momentaufnahme. Änderungen an Stammdaten übernehmen Sie im Text selbst.
-- **Sprachprüfung** prüft auf Knopfdruck im Browser (LingoTweaker, DE/FR). Hinweise prüfen, keine Garantie auf Vollständigkeit.
+- **Schreibassistent** prüft bei geöffnetem Seitenbereich nach einer Schreibpause im Browser (LingoTweaker, DE/FR). Klicke auf eine Fundstelle zum Markieren. Nur ein Klick auf einen Ersatzvorschlag verändert den Text. Stilhinweise und Datumsprüfungen sind regelbasiert. Hinweise prüfen, keine Garantie auf Vollständigkeit.
 - **/** am Zeilenanfang: Baustein per Suche einfügen.
 - **Tab**: springt zum nächsten offenen Feld `{{…}}`.
 - **Männlich/weiblich**: Bausteine werden in der männlichen Form gespeichert. Bei einer weiblichen Person passt die App den Text automatisch an (Zeugin, Dolmetscherin, sie/ihr …), auch auf Französisch.
