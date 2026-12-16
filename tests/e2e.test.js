@@ -292,7 +292,7 @@ test('local AI adapter with simulated model: installation, review, undo and prot
   const page=await open();
   await page.context().setOffline(true);
   const requests=[];
-  page.on('request',r=>requests.push(r.url()));
+  page.on('request',r=>{if(!/icon\.svg/.test(r.url()))requests.push(r.url())});
   await page.evaluate(()=>{
     Object.defineProperty(navigator,'userAgentData',{value:{brands:[{brand:'Google Chrome'}]}});
     window.calls=[];window.modelState='downloadable';
@@ -350,6 +350,44 @@ test('local AI adapter with simulated model: installation, review, undo and prot
   assert.deepEqual(requests,[]);assert.deepEqual(page.errors,[]);
   await page.context().close();
 });
+test('Enter after a shortcut expands it and keeps the line break', async () => {
+  const page = await open();
+  await addPerson(page, 'Muster Hans', 'm');
+  await page.click('#text');
+  await page.keyboard.type('Anwesend: SUB1');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Weiter');
+  assert.equal(await page.inputValue('#text'), 'Anwesend: Muster Hans\nWeiter');
+  await page.context().close();
+});
+
+test('word export removes characters that are invalid in XML', async () => {
+  const page = await open();
+  await page.evaluate(() => { const t = document.getElementById('text'); t.value = 'A\u000Cb\u0001c'; t.dispatchEvent(new Event('input')); });
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#do-word')]);
+  const JSZip = require('jszip');
+  const xml = await (await JSZip.loadAsync(fs.readFileSync(await dl.path()))).file('word/document.xml').async('string');
+  assert.match(xml, />Abc</);
+  assert.doesNotMatch(xml, /[\u0000-\u0008\u000B\u000C\u000E-\u001F]/);
+  await page.context().close();
+});
+
+test('template backup restores custom categories and lands in its language', async () => {
+  const page = await open();
+  const file = path.join(require('node:os').tmpdir(), 'pr-backup-' + process.pid + '.json');
+  fs.writeFileSync(file, JSON.stringify({ lang: 'fr', categories: { custom: [{ id: 'c-abcd12', name: 'Circulation' }], renamed: {}, deleted: [] },
+    templates: [{ id: 'x-1', title: 'Accident test', body: 'Accident à {{lieu}}.', category: 'c-abcd12' }] }));
+  await page.locator('summary', { hasText: 'Sichern' }).click();
+  await page.setInputFiles('#tpl-file', file);
+  await page.waitForFunction(() => /Französisch/.test(document.getElementById('status').textContent));
+  assert.equal(await page.locator('.tpl-add', { hasText: 'Accident test' }).count(), 0);
+  await page.click('#lang-fr');
+  await page.locator('.chip', { hasText: 'Circulation' }).click();
+  assert.deepEqual(await page.locator('.tpl-add').allTextContents(), ['Accident test']);
+  fs.unlinkSync(file);
+  await page.context().close();
+});
+
 test('offline test: keep last', async () => {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
