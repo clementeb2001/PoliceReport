@@ -1633,7 +1633,7 @@
     if (!m) return;
     e.preventDefault();
     const source = ta.value;
-    const quoted = quoteSpans(source).some(([a, b]) => m.start < b && m.end > a);
+    const quoted = !m.allowQuote && quoteSpans(source).some(([a, b]) => m.start < b && m.end > a);
     const choices = quoted ? [] : rankedSuggestions(m).slice(0, 5);
     quick.setAttribute('aria-label', T('Korrekturvorschläge', 'Propositions de correction'));
     quick.replaceChildren(
@@ -1909,7 +1909,7 @@
   }
   function rankedSuggestions(m) {
     const choices = [...new Set(m.suggestions)].filter((x) => x !== m.original);
-    if (!/^\p{L}{2,48}$/u.test(m.original)) return choices;
+    if (m.kind === 'formal' || !/^\p{L}{2,48}$/u.test(m.original)) return choices;
     const a = Array.from(m.original.toLowerCase());
     function score(word) {
       if (word.length > 64) return 100;
@@ -1929,6 +1929,7 @@
       all: T('Alle', 'Tout'),
       grammar: T('Sprache', 'Langue'),
       style: T('Stil', 'Style'),
+      formal: T('Amtsstil', 'Style administratif'),
       facts: T('Daten', 'Données')
     };
     const key = (h) => [h.start, h.original, h.message].join('|');
@@ -2007,7 +2008,7 @@
         }),
         el('p', { text: m.message })
       );
-      const quoted = quotes.some(([a, b]) => m.start < b && m.end >= a);
+      const quoted = !m.allowQuote && quotes.some(([a, b]) => m.start < b && m.end >= a);
       const context = el('div', { class: 'example' });
       const prev = source.slice(Math.max(0, m.start - 35), m.start),
         next = source.slice(m.end, m.end + 35);

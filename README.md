@@ -43,6 +43,7 @@ npm run format
 | `schreiben.js`                             | Bedienung: Editor, Bausteine, Personen, Ausgabe                                         |
 | `data.js`                                  | Standard-Bausteine DE/FR                                                                |
 | `text.js`                                  | Kürzel (SUB1, @D …), weibliche Form, Varianten und optionale Teile (ohne DOM, getestet) |
+| `amtsstil.js`                              | Amtsstil-Assistent: förmliche Wortwahl, Nominalstil, indirekte Rede (ohne KI, getestet) |
 | `hinweise.js`                              | Schreibhinweise (ohne DOM, getestet)                                                    |
 | `schutz.js`                                | Schutzprüfungen für KI und Korrekturen (ohne DOM, getestet)                             |
 | `word.js`                                  | Word-Export                                                                             |

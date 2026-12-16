@@ -80,8 +80,11 @@
       const status = el('p', { id: 'ai-state', role: 'status' });
       const mode = el('select', { id: 'ai-mode' });
       for (const label of [
+        T(
+          'Förmlicher Amtsstil: Nominalstil, Passiv, indirekte Rede im Konjunktiv',
+          'Style administratif formel : forme nominale, passif, discours indirect'
+        ),
         T('Sachlich und professionell', 'Neutre et professionnel'),
-        T('Kürzer und präziser', 'Plus concis et précis'),
         T('Nur Sprachfehler korrigieren', 'Corriger uniquement la langue')
       ])
         mode.append(new Option(label, label));
