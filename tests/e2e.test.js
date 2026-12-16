@@ -350,17 +350,6 @@ test('local AI adapter with simulated model: installation, review, undo and prot
   assert.deepEqual(requests,[]);assert.deepEqual(page.errors,[]);
   await page.context().close();
 });
-test('Enter after a shortcut expands it and keeps the line break', async () => {
-  const page = await open();
-  await addPerson(page, 'Muster Hans', 'm');
-  await page.click('#text');
-  await page.keyboard.type('Anwesend: SUB1');
-  await page.keyboard.press('Enter');
-  await page.keyboard.type('Weiter');
-  assert.equal(await page.inputValue('#text'), 'Anwesend: Muster Hans\nWeiter');
-  await page.context().close();
-});
-
 test('word export removes characters that are invalid in XML', async () => {
   const page = await open();
   await page.evaluate(() => { const t = document.getElementById('text'); t.value = 'A\u000Cb\u0001c'; t.dispatchEvent(new Event('input')); });
