@@ -66,6 +66,7 @@ test('basic report flow: person, context, export', { timeout: 60000 }, async () 
   await page.fill('#context-date', '15.12.2025');
   await page.fill('#context-time', '10:30');
   await page.fill('#context-place', 'Bern');
+  await page.fill('#search', 'Identitätsüberprüfung');
   await add(page).nth(0).click();
   await page.locator('select[data-person]').selectOption({ index: 1 });
   for (const i of await page
@@ -869,6 +870,19 @@ test('writer: template list can be filtered by category', async () => {
   assert.equal(await page.locator('#w-template-list .writer-template').count(), 0);
   await page.click('#w-new-template');
   assert.equal(await page.locator('#template-category option:checked').textContent(), 'Mein Ordner');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('template lists are alphabetical', async () => {
+  const { ctx, page, errors } = await open();
+  const sorted = (a) => [...a].sort((x, y) => x.localeCompare(y, 'de', { sensitivity: 'base', numeric: true }));
+  const lib = await page.locator('#templates .template-item strong').allTextContents();
+  assert.deepEqual(lib, sorted(lib));
+  await nav(page, 'Schreiben');
+  const w = await page.locator('#w-template-list .writer-template strong').allTextContents();
+  assert.ok(w.length > 3);
+  assert.deepEqual(w, sorted(w));
   assert.deepEqual(errors, []);
   await ctx.close();
 });

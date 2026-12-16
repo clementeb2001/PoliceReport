@@ -506,7 +506,12 @@ function renderTemplates() {
   }
   const edit = button(lang === 'de' ? '✎ Kategorien' : '✎ Catégories', openCategoryDialog, 'filter');
   chips.append(edit);
-  visible.sort((a, b) => Number(favourites.has(b.id)) - Number(favourites.has(a.id)));
+  // favourites first, everything else (and each group) alphabetical
+  visible.sort(
+    (a, b) =>
+      Number(favourites.has(b.id)) - Number(favourites.has(a.id)) ||
+      a.title.localeCompare(b.title, lang, { sensitivity: 'base', numeric: true })
+  );
   visible.forEach((t) => {
     const c = el('article', undefined, 'template-item'),
       h = el('div', undefined, 'template-head'),

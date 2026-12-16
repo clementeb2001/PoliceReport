@@ -205,7 +205,8 @@
     const matches = templates.filter(
       (template) =>
         template.title.toLocaleLowerCase().includes(query) && (!wCat || safeCategory(template) === wCat)
-    );
+    
+    ).sort((a, b) => a.title.localeCompare(b.title, lang, { sensitivity: 'base', numeric: true }));
     list.replaceChildren();
     for (const template of matches) {
       const row = document.createElement('button');
