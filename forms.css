@@ -620,7 +620,7 @@ body.dark-theme .w-pop li[aria-selected='true'] { background: #2b6ca5; color: #f
 body.dark-theme .w-pop li:hover { background: #26405c; }
 
 /* Category dialog */
-#cat-dialog { max-width: 460px; width: calc(100% - 32px); border-radius: 14px; border: 1px solid var(--border); padding: 18px; background: var(--surface, #fff); color: var(--ink); }
+#cat-dialog { max-width: 560px; width: calc(100% - 32px); border-radius: 14px; border: 1px solid var(--border); padding: 18px; background: var(--surface, #fff); color: var(--ink); }
 #cat-dialog h2 { margin: 0 0 10px; font-size: 18px; }
 #cat-dialog .cat-list { display: grid; gap: 6px; margin-bottom: 8px; max-height: 50vh; overflow: auto; }
 #cat-dialog .cat-row { display: flex; gap: 6px; align-items: center; }

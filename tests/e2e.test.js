@@ -766,23 +766,36 @@ test('writer: vehicles and objects can be inserted with @', async () => {
   await ctx.close();
 });
 
-test('categories: add, rename, filter and delete', async () => {
+test('categories: add, rename, filter and delete (also built-in ones)', async () => {
   const { ctx, page, errors } = await open();
-  await page.click('.chip-row button:last-child');
+  await page.click('.chip-row button:has-text("✎")');
+  assert.match(await page.locator('#cat-dialog .cat-row input').first().inputValue(), /Allgemein/);
   await page.getByLabel('Neue Kategorie', { exact: true }).fill('Meine Kat');
   await page.keyboard.press('Enter');
-  await page.locator('#cat-dialog .cat-row input').nth(0).fill('Allgemein 2');
-  await page.locator('#cat-dialog .cat-row input').nth(0).press('Tab');
-  assert.ok((await page.locator('#cat-dialog .cat-row input').count()) >= 8);
+  const first = page.locator('#cat-dialog .cat-row input').first();
+  await first.fill('Allgemein 2');
+  await page.getByRole('button', { name: /Kategorie umbenennen/ }).first().click();
   await page.locator('#cat-dialog').getByRole('button', { name: 'Schliessen' }).click();
   assert.ok(await page.locator('#category-chips button', { hasText: 'Meine Kat' }).count());
   assert.ok(await page.locator('#category-chips button', { hasText: 'Allgemein 2' }).count());
   const stored = await page.evaluate(() => localStorage.getItem('policereport.categories.v1'));
   assert.match(stored, /Meine Kat/);
-  await page.click('.chip-row button:last-child');
+  assert.match(stored, /Allgemein 2/);
+  // delete own + built-in category (with confirmation)
+  await page.click('.chip-row button:has-text("✎")');
   await page.getByRole('button', { name: /Kategorie löschen Meine Kat/ }).click();
+  await page.getByRole('button', { name: /Kategorie löschen Identität/ }).click();
   await page.locator('#cat-dialog').getByRole('button', { name: 'Schliessen' }).click();
   assert.equal(await page.locator('#category-chips button', { hasText: 'Meine Kat' }).count(), 0);
+  assert.equal(await page.locator('#category-chips button', { hasText: /^Identität$/ }).count(), 0);
+  assert.match(await page.evaluate(() => localStorage.getItem('policereport.categories.v1')), /"deleted":\["identity"\]/);
+  // templates of a deleted category are still reachable under "Eigene Vorlagen"
+  assert.ok(await page.locator('#templates .template-item').count() >= 1);
+  // restore
+  await page.click('.chip-row button:has-text("✎")');
+  await page.getByRole('button', { name: 'Standardnamen wiederherstellen' }).click();
+  await page.locator('#cat-dialog').getByRole('button', { name: 'Schliessen' }).click();
+  assert.ok(await page.locator('#category-chips button', { hasText: /^Identität$/ }).count());
   assert.deepEqual(errors, []);
   await ctx.close();
 });
