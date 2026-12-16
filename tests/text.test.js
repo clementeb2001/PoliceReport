@@ -1,0 +1,118 @@
+// Unit tests of the DOM-free helpers: text.js, hinweise.js, schutz.js, word.js.
+const test = require('node:test'),
+  assert = require('node:assert/strict');
+const X = require('../text.js'),
+  H = require('../hinweise.js'),
+  G = require('../schutz.js');
+
+test('SUB tokens and data tokens expand', () => {
+  const people = [{ name: 'Max Muster', birth: '01.02.1990' }, { name: 'Anna Beispiel' }];
+  const ctx = { date: '15.12.2026', time: '10:30', place: 'Bern', az: 'JDA 2026/123456-1', officer: 'Kpl Müller' };
+  assert.equal(
+    X.expandTokens('SUB1 (geb. SUB1.geb) traf sub2 am @D um @T in @O, @AZ, @N, SUB3, @{{x}}', people, ctx),
+    'Max Muster (geb. 01.02.1990) traf Anna Beispiel am 15.12.2026 um 10:30 in Bern, JDA 2026/123456-1, Kpl Müller, SUB3, @{{x}}'
+  );
+  assert.equal(X.expandTokens('@P1 / @P1.Name / @P1.Vorname / @P3', people), 'Max Muster / Muster / Max / @P3');
+});
+
+test('grammatical form follows the genders; Anrede and er/sie tokens', () => {
+  const m = { gender: 'm' },
+    f = { gender: 'f' };
+  assert.equal(X.autoGrammar([m]), 'm');
+  assert.equal(X.autoGrammar([f]), 'f');
+  assert.equal(X.autoGrammar([f, f]), 'pf');
+  assert.equal(X.autoGrammar([m, f]), 'p');
+  assert.equal(X.autoGrammar([m, { name: 'x' }]), '');
+  assert.equal(X.autoGrammar([]), '');
+  assert.equal(
+    X.expandTokens('SUB1.Anrede SUB1.Name: SUB1.er', [{ name: 'Anna Beispiel', gender: 'f' }]),
+    'Frau Beispiel: sie'
+  );
+});
+
+test('feminize: masculine template wording becomes feminine, fields and tokens stay untouched', () => {
+  const f = (x, l = 'de') => X.feminize(x, l);
+  assert.equal(
+    f('Der Beschuldigte {{Person}} gab an, er habe sein Handy verloren. Dem Beschuldigten wurde ihm bekannt gegeben.'),
+    'Die Beschuldigte {{Person}} gab an, sie habe ihr Handy verloren. Der Beschuldigten wurde ihr bekannt gegeben.'
+  );
+  assert.equal(f('Herr SUB1.Name, der Zeuge, sagte aus.'), 'Frau SUB1.Name, die Zeugin, sagte aus.');
+  assert.equal(f('Den mutmasslichen Täter sah der Lenker.'), 'Die mutmassliche Täterin sah die Lenkerin.');
+  assert.equal(
+    f('Ein Beschuldigter, einem Geschädigten, des Verdächtigen'),
+    'Eine Beschuldigte, einer Geschädigten, der Verdächtigen'
+  );
+  assert.equal(f('Am @D in @O: der Täter {{Täter}} SUB2.Vorname'), 'Am @D in @O: die Täterin {{Täter}} SUB2.Vorname');
+  assert.equal(f('Die Täter und die Beschuldigten'), 'Die Täter und die Beschuldigten');
+  assert.equal(f('Il a été interpellé. Le prévenu.', 'fr'), 'Elle a été interpellée. La prévenue.');
+});
+
+test('feminize: interpreters, lawyers, doctors, police officers', () => {
+  const f = (x) => X.feminize(x, 'de');
+  assert.equal(
+    f('Der Dolmetscher übersetzte. Dem Dolmetscher wurde gedankt.'),
+    'Die Dolmetscherin übersetzte. Der Dolmetscherin wurde gedankt.'
+  );
+  assert.equal(
+    f('Den Rechtsanwalt und des Arztes, ein Polizist, dem Polizisten'),
+    'Die Rechtsanwältin und der Ärztin, eine Polizistin, der Polizistin'
+  );
+  assert.equal(f('Die Dolmetscher (Mehrzahl)'), 'Die Dolmetscher (Mehrzahl)');
+});
+
+test('optional parts and grammatical forms; no prototype leaks', () => {
+  const s = { body: 'A[[?X]] B[[/]] [[form:m|f|p]]', options: { X: true }, grammar: 'f' };
+  assert.equal(X.activeBody(s), 'A B f');
+  assert.equal(X.activeBody({ ...s, options: {} }), 'A f');
+  assert.match(X.activeBody({ ...s, grammar: '' }), /@grammaticalForm/);
+  assert.equal(X.activeBody({ body: 'a[[?constructor]]b[[/]]' }), 'a');
+  assert.equal(X.activeBody({ body: 'Der Zeuge kam.', grammar: 'f' }), 'Die Zeugin kam.');
+});
+
+test('writing hints: grammar, open fields, invalid dates and times', () => {
+  const msgs = (t, l = 'de') => H.reportHints(t, l).map((h) => h.original + ' | ' + h.message);
+  const de = msgs('Die Zeugen ist gekommen. Am 31.02.2026 um 25:10 sah er {{Ort}}. Er gab an dass er da war.').join(
+    '\n'
+  );
+  for (const re of [/Die Zeugen ist/, /31\.02\.2026/, /25:10/, /\{\{Ort\}\}/, /gab an dass/]) assert.match(de, re);
+  assert.match(msgs('Les témoins a vu la voiture.', 'fr').join('\n'), /Les témoins a/);
+  assert.deepEqual(msgs('Am 15.12.2026 um 10:30 kam der Zeuge.'), []);
+});
+
+test('guard: quotes, words in capitals and changed facts', () => {
+  assert.deepEqual(G.quoteSpans('Er sagte „Hallo“ und «Salut».'), [
+    [9, 16],
+    [21, 28]
+  ]);
+  assert.deepEqual(
+    G.uppercaseWords('MÜLLER bei ACME und Bern').map((m) => m[0]),
+    ['MÜLLER', 'ACME']
+  );
+  assert.equal(G.keepCase('MÜLLER war da.', 'Müller befand sich dort.'), 'MÜLLER befand sich dort.');
+  const changed = (a, b, o = {}) => G.changedFacts(a, b, { lang: 'de', ...o });
+  assert.equal(changed('Wir kamen um 12:30 an.', 'Um 12:30 kamen wir an.'), false);
+  assert.equal(changed('Wir kamen um 12:30 an.', 'Wir kamen um 13:30 an.'), true);
+  assert.equal(changed('Er war nicht da.', 'Er war da.'), true);
+  assert.equal(changed('Muster Hans kam.', 'Hans kam.', { names: ['Muster Hans'] }), true);
+  assert.equal(changed('In Bern war es ruhig.', 'Es war ruhig.', { place: 'Bern' }), true);
+});
+
+test('word: docx is built with header, text and signature', async () => {
+  global.JSZip = require('jszip');
+  const W = require('../word.js');
+  const blob = await W.buildDocx(
+    'Zeile 1\n\nZeile <2> & \u000C',
+    [
+      ['JDA 2026/123456-1', true],
+      ['Bern', false]
+    ],
+    'Amtierende(r): X'
+  );
+  const zip = await global.JSZip.loadAsync(await blob.arrayBuffer());
+  const xml = await zip.file('word/document.xml').async('string');
+  assert.match(
+    xml,
+    /JDA 2026\/123456-1[\s\S]*Bern[\s\S]*Zeile 1[\s\S]*Zeile &lt;2&gt; &amp; <[\s\S]*Amtierende\(r\): X/
+  );
+  assert.doesNotMatch(xml, /\u000C/);
+});
