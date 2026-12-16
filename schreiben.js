@@ -317,7 +317,7 @@
     if(e.isComposing)return;
     if((pop.hidden||!popItems.length)&&['Enter','Tab'].includes(e.key) && ta.selectionStart===ta.selectionEnd){
       const old=ta.value;completeTail();
-      if(old!==ta.value){closePop();refreshInfo();schedule();queueCheck();if(e.key==='Tab'){e.preventDefault();return;}}
+      if(old!==ta.value){e.preventDefault();closePop();refreshInfo();schedule();queueCheck();return;}
     }
     if (!pop.hidden) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -1110,7 +1110,7 @@
       fharzeug:'Fahrzeug',fahrzueg:'Fahrzeug',fahrzeugg:'Fahrzeug',polzei:'Polizei',poliziei:'Polizei',
       protokol:'Protokoll',geschriben:'geschrieben',geschriebn:'geschrieben',
       geruffen:'gerufen',iergendwie:'irgendwie',ungefair:'ungefähr',wahrscheindlich:'wahrscheinlich',
-      nähmlich:'nämlich',anschliesssend:'anschliessend',anschliesend:'anschliessend'
+      nähmlich:'nämlich',anschliesssend:'anschliessend'
     })),
     fr:new Map(Object.entries({
       'véhiculle':'véhicule',vehicule:'véhicule',pollice:'police',temoin:'témoin',témion:'témoin',
@@ -1462,17 +1462,6 @@
       }
     }
   });
-  // The offline German pack is de-DE. In Switzerland "ss" replaces "ß": convert suggestions and
-  // drop spelling hits that only object to "ss".
-  function swissMatches(matches){
-    return matches.flatMap(m=>{
-      const raw=m.suggestions||[];
-      if(raw.some(x=>x.replace(/ß/g,'ss')===m.original))return [];
-      const suggestions=[...new Set(raw.map(x=>x.replace(/ß/g,'ss')))].filter(x=>x!==m.original);
-      if(raw.length&&!suggestions.length)return [];
-      return [{...m,suggestions}];
-    });
-  }
   function queueCheck(ms=260){
     hideQuick();
     const id=++serial;
@@ -1502,7 +1491,6 @@
         worker.onerror=fail;
         worker.onmessage=({data})=>{
           busy=false;
-          if(!data.error&&lang==='de')data.matches=swissMatches(data.matches);
           if(!data.error&&completeWaiting(data.matches,source))return queueCheck(0);
           if(pending)return queueCheck(0);
           if(id!==serial||source!==ta.value)return;
