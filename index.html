@@ -10,17 +10,17 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'; media-src 'none'; font-src 'self'"
     />
-    <link rel="icon" type="image/svg+xml" href="icon.svg?v=41" />
+    <link rel="icon" type="image/svg+xml" href="icon.svg?v=42" />
     <link rel="manifest" href="manifest.webmanifest" />
-    <link rel="stylesheet" href="style.css?v=41" />
-    <link rel="stylesheet" href="forms.css?v=41" />
-    <link rel="stylesheet" href="workspace.css?v=41" />
+    <link rel="stylesheet" href="style.css?v=42" />
+    <link rel="stylesheet" href="forms.css?v=42" />
+    <link rel="stylesheet" href="workspace.css?v=42" />
     <title>PoliceReport Studio · Assistant de rédaction</title>
   </head>
   <body class="studio-shell workspace-next" spellcheck="false" autocorrect="off" autocapitalize="off" translate="no">
     <header class="topbar">
       <div class="brand">
-        <span class="mark"><img src="icon.svg?v=41" alt="" /></span>
+        <span class="mark"><img src="icon.svg?v=42" alt="" /></span>
         <div>
           <h1>PoliceReport <span class="studio-word">Studio</span><span class="version"> 5.0</span></h1>
           <p>Assistant de rédaction</p>
@@ -51,7 +51,7 @@
         <button type="button" id="warning-close" class="icon-button" aria-label="Hinweis schliessen / Fermer l'avis">×</button>
       </aside>
     </div>
-    <aside class="studio-bar" aria-label="Arbeitsplatz / Espace de travail"><div class="sidebar-heading" data-de="VORGANGSBEARBEITUNG" data-fr="GESTION DU DOSSIER"></div><nav id="studio-nav" aria-label="Arbeitsbereiche"></nav><div class="sidebar-heading sidebar-tools-heading" data-de="WERKZEUGE" data-fr="OUTILS"></div><div class="studio-tools"><button class="secondary" id="guide-toggle">Geführter Assistent</button><button class="secondary" id="layout-toggle">Fokusansicht</button></div><div class="sidebar-bottom"><span class="sidebar-status-dot" aria-hidden="true"></span><span data-de="Lokaler Arbeitsplatz" data-fr="Poste de travail local"></span></div></aside><div class="stage-bar" role="region" aria-labelledby="workspace-stage"><div><span class="eyebrow" data-de="VORGANG · LOKAL" data-fr="DOSSIER · LOCAL"></span><h2 id="workspace-stage"></h2></div><div class="stage-actions"><span class="muted" data-de="Alt + 1–9: Arbeitsbereiche · Alt + F: Suche" data-fr="Alt + 1–9 : espaces · Alt + F : recherche"></span><button class="secondary" id="guide-back" hidden>←</button><button id="guide-next" hidden>→</button></div></div><main class="workspace">
+    <aside class="studio-bar" aria-label="Arbeitsplatz / Espace de travail"><div class="sidebar-heading" data-de="VORGANGSBEARBEITUNG" data-fr="GESTION DU DOSSIER"></div><nav id="studio-nav" aria-label="Arbeitsbereiche"></nav><div class="sidebar-heading sidebar-tools-heading" data-de="WERKZEUGE" data-fr="OUTILS"></div><div class="studio-tools"><button class="secondary" id="guide-toggle">Geführter Assistent</button><button class="secondary" id="layout-toggle">Fokusansicht</button></div><div class="sidebar-bottom"><span class="sidebar-status-dot" aria-hidden="true"></span><span data-de="Lokaler Arbeitsplatz" data-fr="Poste de travail local"></span></div></aside><div class="stage-bar" role="region" aria-labelledby="workspace-stage"><div><span class="eyebrow" data-de="VORGANG · LOKAL" data-fr="DOSSIER · LOCAL"></span><h2 id="workspace-stage"></h2></div><div class="stage-actions"><span class="muted" data-de="Alt + 1–8: Arbeitsbereiche · Alt + F: Suche" data-fr="Alt + 1–8 : espaces · Alt + F : recherche"></span><button class="secondary" id="guide-back" hidden>←</button><button id="guide-next" hidden>→</button></div></div><main class="workspace">
       <section class="panel library">
         <div class="panel-top">
           <span class="step">01</span>
@@ -341,74 +341,29 @@
           </section>
         </div>
         <div class="forms-view akte-view" data-view="akte">
-          <section class="panel delikt-panel" aria-labelledby="d-title">
+          <section class="panel" aria-labelledby="a-bild-title">
             <div class="panel-top">
               <div class="panel-title">
-                <h2 id="d-title">Delikt-Paket und Vollständigkeit</h2>
-                <p>Anlagen, Formulare und Textbausteine für das Delikt anlegen und prüfen, was noch fehlt</p>
+                <h2 id="a-bild-title">Bildakte erstellen</h2>
+                <p>Ein Foto pro A4-Seite. Fotos hierher ziehen oder auswählen.</p>
               </div>
             </div>
-            <div class="lib-actions">
-              <select id="d-select" aria-label="Delikt"></select>
-              <button id="d-apply" class="small">Paket anlegen</button>
-              <button id="d-check" class="secondary small">Prüfen</button>
-            </div>
-            <p id="d-status" class="status" role="status"></p>
-            <p id="d-summary" class="muted"></p>
-            <ul id="d-list" class="check-list"></ul>
-          </section>
-          <section class="panel" aria-labelledby="a-title">
-            <div class="panel-top">
-              <div class="panel-title">
-                <h2 id="a-title">Aktenzeichen</h2>
-                <p>JDA Jahr/Nummer-1 = Stammprotokoll, weitere Dokumente -2, -3 …</p>
-              </div>
-            </div>
-            <div class="data-grid">
-              <label>Jahr<input id="a-year" inputmode="numeric" maxlength="4" autocomplete="off" /></label>
-              <label>Nummer (6 Ziffern)<input id="a-number" inputmode="numeric" maxlength="6" autocomplete="off" /></label>
-            </div>
+            <p class="az-line">Aktenzeichen: <strong id="a-ref"></strong></p>
             <p id="a-warn" class="muted" role="status"></p>
-            <h3 class="group-title">Anlagen</h3>
-            <div class="lib-actions">
-              <select id="a-new-type" aria-label="Art der Anlage"></select>
-              <button id="a-add-doc" class="small">+ Anlage</button>
-            </div>
-            <div id="a-docs"></div>
-          </section>
-          <section class="panel" aria-labelledby="a-out-title">
-            <div class="panel-top">
-              <div class="panel-title">
-                <h2 id="a-out-title">Anlagenverzeichnis</h2>
-                <p>Für das Stammprotokoll</p>
-              </div>
-            </div>
-            <pre id="a-out" class="akte-out"></pre>
-            <div class="preview-actions">
-              <button id="a-insert">In den Bericht einfügen</button>
-              <button id="a-copy" class="secondary">Kopieren</button>
-            </div>
-            <p id="a-status" class="status" role="status"></p>
-          </section>
-          <section class="panel preview-panel" aria-labelledby="a-bild-title">
-            <div class="panel-top">
-              <div class="panel-title">
-                <h2 id="a-bild-title">Bildakte</h2>
-                <p>Ein Foto pro Seite, A4</p>
-              </div>
-            </div>
+            <label>Endung des Aktenzeichens (z. B. 2 für -2)<input id="a-suffix" inputmode="numeric" maxlength="3" autocomplete="off" /></label>
+            <label>Titel (optional, erscheint auf jeder Seite)<input id="a-title" autocomplete="off" placeholder="z. B. Tatort Ladengeschäft" /></label>
+            <label class="check-row"><input id="a-cover" type="checkbox" /> Deckblatt mit Bildverzeichnis</label>
             <div class="lib-actions">
               <button id="a-photo-pick" class="small">Fotos wählen</button>
               <input id="a-photo-file" type="file" accept="image/*" multiple hidden />
-              <label class="inline-select"
-                >Aktenzeichen
-                <select id="a-bild-doc"></select></label
-              >
             </div>
             <div id="a-photo-actions" class="preview-actions" hidden>
               <button id="a-print">Bildakte drucken</button>
               <button id="a-word" class="secondary">Als Word speichern</button>
             </div>
+            <p id="a-status" class="status" role="status"></p>
+          </section>
+          <section class="panel preview-panel" aria-label="Fotos">
             <div id="a-photos"></div>
           </section>
         </div>
@@ -561,25 +516,24 @@
       <span class="privacy-dot"></span> Traitement dans le navigateur · Les données restent locales. Le coffre et le brouillon sont facultatifs et chiffrés.
     </footer>
     <script src="version.js"></script>
-    <script src="features.js?v=41" defer></script>
-    <script src="data.js?v=41" defer></script>
-    <script src="export.js?v=41" defer></script>
-    <script src="app.js?v=41" defer></script>
-    <script src="studio.js?v=41" defer></script>
-    <script src="vendor/jszip.min.js?v=41" defer></script>
-    <script src="vendor/docx-preview.min.js?v=41" defer></script>
-    <script src="docx-forms.js?v=41" defer></script>
-    <script src="forms-data.js?v=41" defer></script>
-    <script src="vault.js?v=41" defer></script>
-    <script src="pro.js?v=41" defer></script>
-    <script src="draft.js?v=41" defer></script>
-    <script src="proof-ui.js?v=41" defer></script>
-    <script src="forms.js?v=41" defer></script>
-    <script src="akte.js?v=41" defer></script>
-    <script src="checks.js?v=41" defer></script>
-    <script src="delikt.js?v=41" defer></script>
-    <script src="writer.js?v=41" defer></script>
-    <script src="extras.js?v=41" defer></script>
+    <script src="features.js?v=42" defer></script>
+    <script src="data.js?v=42" defer></script>
+    <script src="export.js?v=42" defer></script>
+    <script src="app.js?v=42" defer></script>
+    <script src="studio.js?v=42" defer></script>
+    <script src="vendor/jszip.min.js?v=42" defer></script>
+    <script src="vendor/docx-preview.min.js?v=42" defer></script>
+    <script src="docx-forms.js?v=42" defer></script>
+    <script src="forms-data.js?v=42" defer></script>
+    <script src="vault.js?v=42" defer></script>
+    <script src="pro.js?v=42" defer></script>
+    <script src="draft.js?v=42" defer></script>
+    <script src="proof-ui.js?v=42" defer></script>
+    <script src="forms.js?v=42" defer></script>
+    <script src="akte.js?v=42" defer></script>
+    <script src="checks.js?v=42" defer></script>
+    <script src="writer.js?v=42" defer></script>
+    <script src="extras.js?v=42" defer></script>
   </body>
 </html>
 

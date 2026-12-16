@@ -55,9 +55,9 @@ Desktop-inspired responsive shell: persistent left navigation with local-only st
 
 Paste free text ("Muster Max, geb. 01.02.1990 in Bern, CH, Hauptstrasse 5, 3000 Bern, 079 …") in the forms workspace and a person is created. Before printing or exporting, the app warns about gaps that are still empty. Starred forms (only their file names, in `localStorage`) and recently used forms are listed first.
 
-### Akte & Bildakte (workspace, Alt + 9)
+### Bildakte (workspace, Alt + 8)
 
-File numbers follow `JDA <year>/<6 digits>-<n>`: `-1` is the Stammprotokoll, enclosures get `-2`, `-3` … in list order (reorder with ↑/↓). The enclosure list can be copied or inserted into the report. The Bildakte takes photos (one per A4 page, EXIF rotation applied, metadata dropped by re-encoding), captions and prints or exports to Word. Photos and numbers live in memory only.
+A dedicated page for the photo file: one photo per A4 page (EXIF rotation applied, metadata dropped by re-encoding), captions, reorder (↑/↓), rotate (⟲/⟳), remove, drag & drop. The file number comes from the overview (`JDA <year>/<6 digits>-<n>`, `-1` = Stammprotokoll); the Bildakte has its own ending (`-2` by default). Optional title, place and date (from the basic data) appear on every page, plus an optional cover page with a photo list. Print or save as Word. Photos live in memory only.
 
 ### Checks, tokens, palette, text size
 
@@ -68,7 +68,6 @@ File numbers follow `JDA <year>/<6 digits>-<n>`: `-1` is the Stammprotokoll, enc
 
 ### Offence packages, completeness, roles, remembered assignments, install
 
-- **Delikt-Paket** (Akte workspace): creates the enclosures, adds matching forms (by keyword in the file name) and a text module for the chosen offence. The packages in `delikt.js` are generic defaults. The completeness list shows what is still missing before hand-over.
 - **Roles** (suspect, injured, witness, reporting): form gaps such as "geschädigte Person" automatically take the person with that role.
 - **Gap assignment**: in the fill panel every gap has a "Zuordnung" menu. The choice is remembered per form (labels only, `localStorage`).
 - **Quick capture** for vehicles and objects, **duplicate people** detection and merge (Ctrl/Cmd + K).

@@ -195,7 +195,7 @@
   const nav = (text) => () =>
     [...document.querySelectorAll('#studio-nav button')].find((b) => b.textContent.includes(text))?.click();
   const commands = () => [
-    ...['Übersicht', 'Personen', 'Fahrzeuge', 'Gegenstände', 'Zeitstrahl', 'Schreiben', 'Bericht', 'Word-Formulare', 'Akte & Bildakte'].map(
+    ...['Übersicht', 'Personen', 'Fahrzeuge', 'Gegenstände', 'Zeitstrahl', 'Schreiben', 'Word-Formulare', 'Bildakte'].map(
       (n, i) => ({ name: 'Gehe zu: ' + n, key: 'Alt + ' + (i + 1), run: nav(n) })
     ),
     { name: 'Bericht kopieren', run: click('copy') },
@@ -205,7 +205,6 @@
     { name: 'Vorgangstresor öffnen', run: click('vault-open') },
     { name: 'Neuer Vorgang (alles löschen)', run: click('reset') },
     { name: 'Doppelte Personen zusammenführen', run: mergeDuplicates },
-    { name: 'Vollständigkeit prüfen (Akte)', run: () => { nav('Akte')(); setTimeout(() => window.PRDelikt?.check(), 50); } },
     { name: 'App installieren', run: installApp },
     { name: 'Schrift grösser', run: () => plus.click() },
     { name: 'Schrift kleiner', run: () => minus.click() },
@@ -214,13 +213,6 @@
       run: () => {
         nav('Word-Formulare')();
         setTimeout(() => $('print')?.click(), 50);
-      }
-    },
-    {
-      name: 'Anlagenverzeichnis in den Bericht einfügen',
-      run: () => {
-        nav('Akte')();
-        setTimeout(() => $('a-insert')?.click(), 50);
       }
     },
     { name: 'Vorlage suchen', key: 'Alt + F', run: () => $('search')?.focus() }
