@@ -38,3 +38,11 @@ Die frühere, grössere Version (Übersicht, Zeitstrahl, Word-Formulare, Bildakt
 - F7 öffnet den Assistenten. Bei geöffnetem Assistenten werden Fundstellen nach einer Schreibpause im Text markiert. Ein Klick in die Markierung zeigt den zugehörigen Hinweis. Mit den Filtern lassen sich Sprache, Stil und Daten einzeln ansehen.
 - Für erkannte Zitate werden keine direkten Ersetzungen angeboten. Die Erkennung basiert auf Anführungszeichen. Hinweise und Zitatgrenzen bleiben zu prüfen. Rückgängig gilt für die letzten übernommenen Vorschläge bis zur nächsten eigenen Eingabe oder bis zum Schließen des Assistenten.
 - Strg+F oder ⌘F durchsucht den Text. Enter springt weiter, Umschalt+Enter zurück. A− und A+ ändern nur die Anzeige.
+
+## Lokale KI ab v47
+
+„KI umformulieren“ nutzt die Prompt API von Google Chrome auf dem Computer. Verfügbarkeit und Sprachen werden vom Browser geprüft. Das Modell wird separat von Chrome verwaltet. Nur bei Bedarf und nach Klick auf „Modell herunterladen“ wird es eingerichtet. Dafür ist eine Internetverbindung erforderlich. Die App übergibt bei der Einrichtung keinen Protokolltext. Der Offline-Status der App umfasst das Modell nicht.
+
+Nach der Einrichtung kann die Verbindung getrennt werden. Mit „Vorschlag erstellen“ wird nur die markierte Passage oder der aktuelle Absatz (maximal 3.000 Zeichen) an die lokale Modellsitzung übergeben. Keine Cloud-Alternative. Ergebnisse erscheinen zuerst zur Kontrolle. Die Prüfung einzelner Zahlen, Namen, Anführungszeichen und Verneinungen ist unvollständig. Sinn, Fakten und Quellen immer am Original prüfen. Der Rückgängig-Pfeil gilt bis zur nächsten eigenen Eingabe oder zum Schließen des Assistenten.
+
+[Chrome Prompt API](https://developer.chrome.com/docs/ai/prompt-api) · [Geräteanforderungen](https://developer.chrome.com/docs/ai/get-started)

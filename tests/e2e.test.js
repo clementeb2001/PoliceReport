@@ -284,6 +284,48 @@ test('search, zoom and compact layout preserve the document',async()=>{
   assert.deepEqual(page.errors,[]);
   await page.context().close();
 });
+test('local AI adapter with simulated model: installation, review, undo and protected facts',async()=>{
+  const page=await open();
+  await page.context().setOffline(true);
+  const requests=[];
+  page.on('request',r=>requests.push(r.url()));
+  await page.evaluate(()=>{
+    Object.defineProperty(navigator,'userAgentData',{value:{brands:[{brand:'Google Chrome'}]}});
+    window.calls=[];window.modelState='downloadable';
+    Object.defineProperty(window,'LanguageModel',{value:{
+      availability:async()=>window.modelState,
+      create:async options=>{
+        window.calls.push(JSON.stringify(options));window.modelState='available';
+        return {destroy(){},async prompt(text){window.calls.push(text);return window.proposal;}};
+      }
+    }});
+  });
+  const doc='Nicht ausgewählt.\nWir kamen um 12:30 an.';
+  await page.fill('#text',doc);
+  await page.click('#rewrite');await page.click('#ai-install');
+  await page.waitForSelector('#ai-run');
+  assert.doesNotMatch(await page.evaluate(()=>JSON.stringify(window.calls)),/12:30|ausgewählt/);
+  await page.evaluate(()=>window.proposal='Ankunft um 13:30.');
+  await page.click('#ai-run');await page.waitForSelector('#ai-output');
+  assert.equal(await page.isVisible('#ai-take'),false);
+  assert.match(await page.innerText('#ai-state'),/gesperrt/);
+  await page.evaluate(()=>window.proposal='Um 12:30 kamen wir an.');
+  await page.click('#ai-run');await page.waitForSelector('#ai-take');
+  assert.equal(await page.inputValue('#text'),doc);
+  assert.equal(await page.evaluate(()=>window.calls.at(-1)),'Wir kamen um 12:30 an.');
+  await page.click('#ai-take');
+  assert.equal(await page.inputValue('#text'),'Nicht ausgewählt.\nUm 12:30 kamen wir an.');
+  await page.click('#undo-ai');assert.equal(await page.inputValue('#text'),doc);
+  await page.click('#lang-fr');await page.fill('#text','Il a dit «bonjour».');
+  await page.click('#rewrite');await page.evaluate(()=>window.proposal='Il a dit «bonsoir».');
+  await page.click('#ai-run');await page.waitForSelector('#ai-output');
+  assert.match(await page.innerText('#ai-state'),/bloquée/);
+  assert.equal(await page.isVisible('#ai-take'),false);
+  await page.keyboard.press('Escape');
+  assert.doesNotMatch(await page.evaluate(()=>JSON.stringify(localStorage)),/12:30|bonjour/);
+  assert.deepEqual(requests,[]);assert.deepEqual(page.errors,[]);
+  await page.context().close();
+});
 test('offline test: keep last', async () => {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
@@ -297,6 +339,10 @@ test('offline test: keep last', async () => {
   await page.waitForSelector('#ready[data-ok=true]',{timeout:8000});
   const requests=[];
   page.on('request',r=>requests.push([r.method(),r.url(),r.postData()]));
+  await page.click('#rewrite');
+  await page.waitForSelector('#ai-state');
+  assert.match(await page.innerText('#ai-state'),/nicht verfügbar/);
+  await page.keyboard.press('Escape');
   for(const [language,sample] of [['de','Das ist ist ein Test.'],['fr','Ceci est est un test.']]){
     await page.click('#lang-'+language);
     await page.fill('#text',sample);
