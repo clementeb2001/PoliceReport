@@ -1276,6 +1276,17 @@
     }
     return JSON.stringify(fixed.sort());
   }
+  function changedFacts(before,after){
+    if(anchors(before)!==anchors(after))return true;
+    const numbers=s=>JSON.stringify(s.match(/\d+(?:[.,:/-]\d+)*/g)||[]);
+    if(numbers(before)!==numbers(after))return true;
+    const terms=lang==='fr'
+      ? [/\b(?:gare|gares)\b/iu,/\barriv\p{L}*/iu,/\barrêt\p{L}*/iu,/\binterpell\p{L}*/iu,/\bquitt\p{L}*/iu,/\btémoin\p{L}*/iu,/\bvictime\p{L}*/iu,/\b(?:suspect|suspects|suspecte|suspectes)\b/iu,/\bbless\p{L}*/iu,/\bpolice\b/iu,/\bdomicile\b/iu,/\bhôpital\b/iu,/\bvéhicule\p{L}*/iu,/\bcommissariat\b/iu]
+      : [/\bbahnhof\p{L}*/iu,/\b(?:ankunft|angekommen|eintrafen|eintraf|eingetroffen|ankam|ankamen)\b/iu,/\b(?:festgenomm\p{L}*|festnahm\p{L}*)/iu,/\bverhaft\p{L}*/iu,/\bzeug\p{L}*/iu,/\bgeschädigt\p{L}*/iu,/\bopfer\p{L}*/iu,/\bverletzt\p{L}*/iu,/\bpolizei\b/iu,/\bwohnung\b/iu,/\bkrankenhaus\b/iu,/\bfahrzeug\p{L}*/iu,/\bbeschuldigt\p{L}*/iu];
+    if(terms.some(re=>re.test(before)!==re.test(after)))return true;
+    const place=ctx().place.toLowerCase();
+    return !!place && before.toLowerCase().includes(place)!==after.toLowerCase().includes(place);
+  }
   const packCache='pr-qwen-05-q4-1';
   async function packReady(){
     if(!navigator.serviceWorker?.controller||!window.caches)return false;
@@ -1299,7 +1310,7 @@
     });
   }
   function localSession(system,progress,signal){
-    const worker=new Worker('./local-model.js?v=48');
+    const worker=new Worker('./local-model.js?v=49');
     return {
       destroy(){worker.terminate();},
       prompt(text){
@@ -1431,8 +1442,8 @@
         if(!proposal||proposal.length>6000)throw Error();
         output.textContent=proposal;preview.hidden=false;
         if(original===proposal){status.textContent=T('Keine Änderung vorgeschlagen.','Aucune modification proposée.');return;}
-        if(anchors(original)!==anchors(proposal)){
-          status.textContent=T('Übernahme gesperrt. Angaben wie Zahlen, Namen, Zitate oder Einschränkungen weichen ab.','Application bloquée. Des données, citations ou réserves ont changé.');return;
+        if(changedFacts(original,proposal)){
+          status.textContent=T('Übernahme gesperrt. Ort, Handlung, Personen, Zahlen, Zitate oder Einschränkungen können abweichen.','Application bloquée. Lieu, action, personnes, chiffres, citations ou réserves à vérifier.');return;
         }
         status.textContent=T('KI kann den Sinn verändern. Prüfe insbesondere Personen, Zeiten, Aussagen und Unsicherheiten.','Le sens peut changer. Vérifiez les personnes, heures, déclarations et incertitudes.');
         take.hidden=false;

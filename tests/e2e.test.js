@@ -327,6 +327,13 @@ test('local AI adapter with simulated model: installation, review, undo and prot
   await page.click('#ai-run');await page.waitForSelector('#ai-take');
   assert.equal(await page.innerText('#ai-output'),'Nous arrivons à 12:30.');
   await page.keyboard.press('Escape');
+  await page.fill('#text','On est arrivé à la gare à 12:30 et on a parlé avec le témoin.');
+  await page.click('#rewrite');
+  await page.evaluate(()=>window.proposal='Nous avons arrêté à 12:30 et avons discuté avec le témoin.');
+  await page.click('#ai-run');await page.waitForSelector('#ai-output');
+  assert.match(await page.innerText('#ai-state'),/bloquée/);
+  assert.equal(await page.isVisible('#ai-take'),false);
+  await page.keyboard.press('Escape');
   assert.doesNotMatch(await page.evaluate(()=>JSON.stringify(localStorage)),/12:30|bonjour/);
   assert.deepEqual(requests,[]);assert.deepEqual(page.errors,[]);
   await page.context().close();
