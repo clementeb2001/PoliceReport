@@ -887,6 +887,39 @@ test('template lists are alphabetical', async () => {
   await ctx.close();
 });
 
+test('masculine templates are converted to the feminine for a female person', { timeout: 60000 }, async () => {
+  const { ctx, page, errors } = await open();
+  await nav(page, 'Personen');
+  for (const [n, g] of [['Anna Beispiel', 'f'], ['Max Muster', 'm']]) {
+    await page.click('#add-person');
+    await page.locator('#people .person-item').last().locator('input').first().fill(n);
+    await page.locator('#people .person-item').last().getByLabel('Geschlecht (für Formen im Text)').selectOption(g);
+  }
+  await page.click('#new-template');
+  await page.fill('#title', 'Maskulin');
+  await page.fill('#body', 'Der Beschuldigte {{Person}} gab an, er habe sein Handy verloren.');
+  await page.click('#template-form button[type=submit]');
+  // writer: female person selected for the template
+  await nav(page, 'Schreiben');
+  await page.fill('#w-template-search', 'Maskulin');
+  await page.locator('#w-template-person').selectOption({ index: 0 });
+  await page.locator('#w-template-list .writer-template').first().click();
+  assert.match(await page.inputValue('#w-text'), /Die Beschuldigte Anna Beispiel gab an, sie habe ihr Handy verloren\./);
+  // male person: unchanged
+  await page.fill('#w-text', '');
+  await page.locator('#w-template-person').selectOption({ index: 1 });
+  await page.locator('#w-template-list .writer-template').first().click();
+  assert.match(await page.inputValue('#w-text'), /Der Beschuldigte Max Muster gab an, er habe sein Handy verloren\./);
+  // report: linked female person
+  await openReport(page);
+  await page.fill('#search', 'Maskulin');
+  await add(page).first().click();
+  await page.locator('#sections select[data-person]').first().selectOption({ index: 1 });
+  assert.match(await page.textContent('#preview'), /Die Beschuldigte Anna Beispiel gab an, sie habe ihr Handy/);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 // keep last: it stops the test server
 test('forms: the page works offline once cached', { timeout: 120000 }, async () => {
   const { ctx, page } = await openForms();

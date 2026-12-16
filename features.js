@@ -6,11 +6,15 @@ window.PRFeatures = (() => {
   const hasVariant = (body) => [...body.matchAll(variants)].length > 0;
   function activeBody(s) {
     const grammar = s.grammar || (typeof window !== 'undefined' && window.PRAutoGrammar ? window.PRAutoGrammar(s) : '');
-    return s.body
+    let out = s.body
       .replace(option, (_, label, content) => (s.options?.[label.trim()] ? content : ''))
       .replace(variants, (_, m, f, p, pf) => ({ m, f, p, pf: pf || p })[grammar] || '{{@grammaticalForm}}')
       .replace(/[ \t]+\n/g, '\n')
       .trim();
+    // templates written in the masculine: convert the wording for a single female person
+    if (grammar === 'f' && !hasVariant(s.body) && typeof window !== 'undefined' && window.PRChecks?.feminize)
+      out = window.PRChecks.feminize(out, s.language || (typeof lang !== 'undefined' ? lang : 'de'));
+    return out;
   }
   const smart = {
     de: [
