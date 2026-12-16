@@ -39,10 +39,40 @@ Die frühere, grössere Version (Übersicht, Zeitstrahl, Word-Formulare, Bildakt
 - Für erkannte Zitate werden keine direkten Ersetzungen angeboten. Die Erkennung basiert auf Anführungszeichen. Hinweise und Zitatgrenzen bleiben zu prüfen. Rückgängig gilt für die letzten übernommenen Vorschläge bis zur nächsten eigenen Eingabe oder bis zum Schließen des Assistenten.
 - Strg+F oder ⌘F durchsucht den Text. Enter springt weiter, Umschalt+Enter zurück. A− und A+ ändern nur die Anzeige.
 
-## Lokale KI ab v47
+## Lokale KI ab v48
 
-„KI umformulieren“ nutzt die Prompt API von Google Chrome auf dem Computer. Verfügbarkeit und Sprachen werden vom Browser geprüft. Das Modell wird separat von Chrome verwaltet. Nur bei Bedarf und nach Klick auf „Modell herunterladen“ wird es eingerichtet. Dafür ist eine Internetverbindung erforderlich. Die App übergibt bei der Einrichtung keinen Protokolltext. Der Offline-Status der App umfasst das Modell nicht.
+1. PoliceReport über den Weblink öffnen und auf „Offline bereit“ warten. Wenn nötig einmal neu laden.
+2. Unter „KI umformulieren“ die Schaltfläche „Offline-KI laden“ wählen. Fenster bis zur Bestätigung geöffnet lassen. Dabei lädt der Browser einmalig ca. 494 MB. Nur bei zulässigen Downloads fortfahren. Es ist keine Installation eines Programms erforderlich.
+3. Netzwerk trennen, die App im selben Browserprofil öffnen und einen Absatz oder eine Auswahl prüfen lassen. Der Status der App allein bestätigt nicht die Verfügbarkeit des Modells. Die KI-Dateien lassen sich im KI-Dialog löschen.
 
-Nach der Einrichtung kann die Verbindung getrennt werden. Mit „Vorschlag erstellen“ wird nur die markierte Passage oder der aktuelle Absatz (maximal 3.000 Zeichen) an die lokale Modellsitzung übergeben. Keine Cloud-Alternative. Ergebnisse erscheinen zuerst zur Kontrolle. Die Prüfung einzelner Zahlen, Namen, Anführungszeichen und Verneinungen ist unvollständig. Sinn, Fakten und Quellen immer am Original prüfen. Der Rückgängig-Pfeil gilt bis zur nächsten eigenen Eingabe oder zum Schließen des Assistenten.
+Voraussetzungen sind ein aktueller Desktopbrowser mit Service Worker, Cache Storage, WebAssembly SIMD und verschachtelten Workern, ausreichend Arbeitsspeicher und freier lokaler Speicher. Die KI läuft auf dem Prozessor. Geschwindigkeit und Verfügbarkeit hängen vom Gerät ab. Beim Löschen der Websitedaten oder bei Speicherbereinigung muss das Paket erneut geladen werden. Ohne aktive Offline-Steuerung kann in einem kompatiblen Google Chrome noch der bisherige Gemini-Nano-Modus erscheinen. Der Dialog benennt das aktive Modell.
 
-[Chrome Prompt API](https://developer.chrome.com/docs/ai/prompt-api) · [Geräteanforderungen](https://developer.chrome.com/docs/ai/get-started)
+Für das optionale Modell lädt der Service Worker ausschließlich feste Dateien von Hugging Face (inklusive Dateiserver) und jsDelivr. Wie bei jedem Download können Anbieter Verbindungsdaten wie die IP-Adresse sehen. Das Protokoll ist kein Teil dieser Anfragen. Die App prüft die heruntergeladenen Dateien per SHA-256 und hält sie getrennt vom Programmcache. Die Textverarbeitung mit dem eingebauten Modell läuft in einem separaten Worker, dessen Verbindungsrichtlinie ausschließlich lokale Blob-URLs zulässt. Es gibt keinen Online-Inferenzdienst.
+
+Der KI-Dialog verwendet die Auswahl oder den aktuellen Absatz. Kurze Absätze eignen sich am besten. Vorschläge vor Übernahme Satz für Satz mit dem Original abgleichen. Die Prüfung einzelner Zahlen, Namen, Anführungszeichen und Verneinungen ist unvollständig. Ein kleines Modell kann Sachverhalte verändern, erfinden oder auslassen. Kein Ersatz für eine dienstliche Freigabe.
+
+Modell: [Qwen2.5-0.5B-Instruct GGUF Q4_K_M](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF) unter [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0). Laufzeit: [wllama 2.3.7](https://github.com/ngxson/wllama) mit [llama.cpp](https://github.com/ggml-org/llama.cpp).
+
+### wllama
+
+MIT License
+
+Copyright (c) 2024 Xuan Son NGUYEN
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

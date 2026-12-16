@@ -322,6 +322,11 @@ test('local AI adapter with simulated model: installation, review, undo and prot
   assert.match(await page.innerText('#ai-state'),/bloquée/);
   assert.equal(await page.isVisible('#ai-take'),false);
   await page.keyboard.press('Escape');
+  await page.fill('#text','Arrivée à 12:30.');
+  await page.click('#rewrite');await page.evaluate(()=>window.proposal='Nous arrivons à 12h30.');
+  await page.click('#ai-run');await page.waitForSelector('#ai-take');
+  assert.equal(await page.innerText('#ai-output'),'Nous arrivons à 12:30.');
+  await page.keyboard.press('Escape');
   assert.doesNotMatch(await page.evaluate(()=>JSON.stringify(localStorage)),/12:30|bonjour/);
   assert.deepEqual(requests,[]);assert.deepEqual(page.errors,[]);
   await page.context().close();
@@ -341,7 +346,10 @@ test('offline test: keep last', async () => {
   page.on('request',r=>requests.push([r.method(),r.url(),r.postData()]));
   await page.click('#rewrite');
   await page.waitForSelector('#ai-state');
-  assert.match(await page.innerText('#ai-state'),/nicht verfügbar/);
+  await page.waitForSelector('#ai-install');
+  assert.match(await page.innerText('#ai-install'),/494 MB/);
+  assert.equal(await page.isVisible('#ai-run'),false);
+  assert.equal(requests.length,0);
   await page.keyboard.press('Escape');
   for(const [language,sample] of [['de','Das ist ist ein Test.'],['fr','Ceci est est un test.']]){
     await page.click('#lang-'+language);
