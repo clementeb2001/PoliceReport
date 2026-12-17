@@ -21,6 +21,13 @@ Live: https://clementeb2001.github.io/PoliceReport/
 
 Unter «Sichern & Laden» legst du einmal eine Sicherungsdatei fest, zum Beispiel in deinem Dokumente-Ordner. Danach schreibt die App jede Änderung an Bausteinen, Favoriten und Kategorien automatisch in diese Datei (Chrome und Edge). Nach einem Browser-Neustart fragt der Browser bei der ersten Änderung einmal nach («Jetzt sichern»). Sind keine eigenen Bausteine im Browser vorhanden (zum Beispiel nach dem Löschen der Browserdaten), bietet die App an, die Sicherung wieder zu laden. In anderen Browsern zeigt die App ungesicherte Änderungen an und sichert per Download.
 
+## Auf dem Handy
+
+- Unter 640 px Breite gehört der Bildschirm dem Text: Kopfdaten, Bausteine und Falldaten öffnen sich erst auf Antippen (immer nur ein Fenster).
+- Die Vorschlagsliste für `@` und `/` erscheint direkt unter der Schreibmarke, damit sie nicht unter der Bildschirmtastatur liegt.
+- Einmal online öffnen und warten, bis «Offline bereit» erscheint (rund 36 MB Sprachdateien). Danach funktioniert alles ohne Netz.
+- Die erste Sprachprüfung nach dem Start braucht einige Sekunden, danach geht es schnell. Fehlen die Sprachdateien, bleiben Amtsstil- und Datenhinweise trotzdem verfügbar.
+
 ## Datenschutz
 
 Einmal online laden und auf „Offline bereit · DE / FR“ warten. Die App lädt feste Programmdateien und prüft auf Updates. Sie versendet keine Falldaten. Bei Bedarf anschließend die Netzwerkverbindung trennen. Browser-Erweiterungen, Systemdienste, Zwischenablage, Ausdrucke und exportierte Dateien liegen außerhalb der App.

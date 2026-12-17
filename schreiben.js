@@ -271,7 +271,10 @@
           class: 'none',
           text:
             popKind === '@'
-              ? T('Nichts gefunden. Personen rechts anlegen.', 'Aucun résultat. Ajoutez une personne à droite.')
+              ? T(
+                  'Nichts gefunden. Personen unter «Falldaten» anlegen.',
+                  'Aucun résultat. Ajoutez une personne sous « Données ».'
+                )
               : T('Kein Baustein gefunden.', 'Aucun modèle trouvé.')
         })
       );
@@ -285,8 +288,63 @@
       pop.append(li);
     });
     pop.hidden = false;
+    placePop();
     ta.setAttribute('aria-activedescendant', 'pop-' + popIndex);
     pop.children[popIndex]?.scrollIntoView?.({ block: 'nearest' });
+  }
+  // Vorschlagsliste direkt unter der Schreibmarke (auf dem Handy sonst unter der Tastatur)
+  function caretOffset() {
+    const cs = getComputedStyle(ta);
+    const mirror = document.createElement('div');
+    for (const p of [
+      'boxSizing',
+      'width',
+      'paddingTop',
+      'paddingRight',
+      'paddingBottom',
+      'paddingLeft',
+      'borderTopWidth',
+      'borderRightWidth',
+      'borderBottomWidth',
+      'borderLeftWidth',
+      'fontFamily',
+      'fontSize',
+      'fontWeight',
+      'fontStyle',
+      'letterSpacing',
+      'lineHeight',
+      'textTransform',
+      'wordSpacing',
+      'textIndent',
+      'tabSize'
+    ])
+      mirror.style[p] = cs[p];
+    Object.assign(mirror.style, {
+      position: 'absolute',
+      visibility: 'hidden',
+      whiteSpace: 'pre-wrap',
+      overflowWrap: 'break-word',
+      top: '0',
+      left: '-9999px'
+    });
+    mirror.textContent = ta.value.slice(0, ta.selectionStart);
+    const mark = document.createElement('span');
+    mark.textContent = '\u200b';
+    mirror.append(mark);
+    document.body.append(mirror);
+    const top = mark.offsetTop - ta.scrollTop;
+    const line = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.6;
+    mirror.remove();
+    return { top, line };
+  }
+  function placePop() {
+    const { top, line } = caretOffset();
+    const below = ta.offsetTop + Math.max(0, top) + line + 4;
+    pop.style.bottom = 'auto';
+    pop.style.top = below + 'px';
+    const room = (window.visualViewport?.height ?? innerHeight) + (window.visualViewport?.offsetTop ?? 0);
+    const above = ta.offsetTop + top - pop.offsetHeight - 4;
+    if (pop.getBoundingClientRect().bottom > room && above >= 0) pop.style.top = above + 'px';
   }
   let popKind = '@';
   function updatePop() {
@@ -1381,19 +1439,37 @@
       queueCheck();
     }
   });
+  // Ansichtsknöpfe: «gedrückt» heißt sichtbar (Kopfdaten, Bausteine, Falldaten) bzw. Fokus an
+  const narrow = () => matchMedia('(max-width: 640px)').matches;
+  function syncModes() {
+    const c = document.body.classList;
+    $('toggle-head').setAttribute('aria-pressed', String(!c.contains('compact-head')));
+    $('toggle-lib').setAttribute('aria-pressed', String(!c.contains('hide-lib') && !c.contains('hide-focus')));
+    $('toggle-data').setAttribute('aria-pressed', String(!c.contains('hide-data') && !c.contains('hide-focus')));
+    $('toggle-focus').setAttribute('aria-pressed', String(c.contains('hide-focus')));
+  }
+  // Auf dem Handy: nur das gewählte Fenster zeigen und dorthin scrollen, ohne die Tastatur zu öffnen
+  function showPanel(name) {
+    const panel = document.querySelector(name === 'lib' ? '.lib' : '.data');
+    if (narrow() && panel && !document.body.classList.contains('hide-' + name))
+      requestAnimationFrame(() => panel.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+    else ta.focus({ preventScroll: narrow() });
+  }
   for (const name of ['lib', 'data', 'focus']) {
     const b = $('toggle-' + name);
     b.onclick = () => {
       if (name !== 'focus' && (!assistant.hidden || document.body.classList.contains('hide-focus'))) {
         closeAssistant();
         document.body.classList.remove('hide-focus', 'hide-' + name);
-        $('toggle-focus').setAttribute('aria-pressed', 'false');
-        b.setAttribute('aria-pressed', 'false');
+        syncModes();
+        showPanel(name);
         return;
       }
-      const active = document.body.classList.toggle('hide-' + name);
-      b.setAttribute('aria-pressed', String(active));
-      ta.focus();
+      if (name !== 'focus' && narrow()) document.body.classList.add('hide-' + (name === 'lib' ? 'data' : 'lib'));
+      document.body.classList.toggle('hide-' + name);
+      syncModes();
+      if (name === 'focus') ta.focus();
+      else showPanel(name);
     };
   }
   document.addEventListener('keydown', (e) => {
@@ -2123,6 +2199,20 @@
           'Prüfung nicht verfügbar. Offline-Dateien prüfen.',
           'Correction indisponible. Vérifiez les fichiers hors ligne.'
         );
+        // Ohne Sprachprüfung bleiben Amtsstil-, Stil- und Datenhinweise trotzdem verfügbar
+        if (id !== serial || source !== ta.value) return;
+        const hints = reportHints(source, lang);
+        if (!hints.length) return;
+        drawHints(source, hints);
+        results.prepend(
+          el('p', {
+            class: 'muted',
+            text: T(
+              'Rechtschreibprüfung nicht verfügbar (Offline-Dateien fehlen). Amtsstil- und Datenhinweise:',
+              'Correction orthographique indisponible (fichiers hors ligne manquants). Conseils de style et de données :'
+            )
+          })
+        );
       };
       try {
         worker ??= new Worker('./proof-worker.js', { type: 'module' });
@@ -2156,7 +2246,8 @@
   });
   $('toggle-head').onclick = () => {
     const hidden = document.body.classList.toggle('compact-head');
-    $('toggle-head').setAttribute('aria-pressed', String(hidden));
+    syncModes();
+    if (!hidden && narrow()) scrollTo({ top: 0, behavior: 'smooth' });
   };
   $('proof').onclick = () => {
     if (!assistant.hidden) return closeAssistant();
@@ -2256,6 +2347,10 @@
   renderPeople();
   renderRecords();
   setLang(lang);
+  // Handy: der Text bekommt den ganzen Bildschirm, Kopfdaten/Bausteine/Falldaten auf Abruf
+  if (narrow()) document.body.classList.add('compact-head', 'hide-lib', 'hide-data');
+  else ta.focus();
+  syncModes();
   renderPersonChoice();
   refreshInfo();
 

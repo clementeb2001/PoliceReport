@@ -143,3 +143,41 @@ test('amtsstil: formal suggestions, indirect speech and no shortening hints', ()
   assert.ok(fr.some((h) => h.suggestions.includes('a déclaré qu’il était rentré chez lui.')));
   assert.ok(fr.some((h) => h.suggestions.includes('Il a été procédé au contrôle du conducteur')));
 });
+
+test('amtsstil: extended vocabulary, passive forms and no false alarms', () => {
+  const A = require('../amtsstil.js');
+  const first = (t, lang = 'de') => Object.fromEntries(A.amtsHints(t, lang).map((h) => [h.original, h.suggestions[0]]));
+  const de = first(
+    'Anschließend durchsuchten wir das Fahrzeug. Wir stellten das Messer sicher. Ich nahm ihn fest. ' +
+      'Wir trafen um 22.10 Uhr vor Ort ein. Er roch stark nach Alkohol. Er ist rumgelaufen.'
+  );
+  assert.equal(
+    de['Anschließend durchsuchten wir das Fahrzeug'],
+    'Anschließend wurde das Fahrzeug einer Durchsuchung unterzogen'
+  );
+  assert.equal(de['Wir stellten das Messer sicher'], 'Das Messer wurde sichergestellt');
+  assert.equal(de['Ich nahm ihn fest'], 'Er wurde festgenommen');
+  assert.equal(de['Wir trafen um 22.10 Uhr vor Ort ein'], 'Die Patrouille traf um 22.10 Uhr vor Ort ein');
+  assert.equal(de['Er roch stark nach Alkohol'], 'Bei ihm wurde starker Alkoholgeruch wahrgenommen');
+  assert.equal(de.rumgelaufen, 'herumgelaufen');
+  const speech = first('Er sagte: „Ich rief die Polizei an.“ Der Mann erklärte: „Ich sah, dass er wegrannte.“');
+  assert.equal(speech['sagte: „Ich rief die Polizei an.“'], 'gab an, er habe die Polizei angerufen.');
+  assert.equal(speech['erklärte: „Ich sah, dass er wegrannte.“'], 'erklärte, er habe gesehen, dass er wegrannte.');
+  // Namen in Großbuchstaben, Farben, Rausch, Heim und förmlicher Text bleiben unmarkiert
+  for (const t of [
+    'AUTO-SERVICE MÜLLER war geschlossen.',
+    'Das Fahrzeug war blau.',
+    'Er stand unter Rausch.',
+    'Sie lebt in einem Heim.',
+    'Vor Ort wurde der Lenker angetroffen und einer Kontrolle unterzogen. Er gab an, er habe die Vorfahrt übersehen.'
+  ])
+    assert.deepEqual(A.amtsHints(t, 'de'), [], t);
+  const fr = first(
+    'Il a dit : « Je n’ai rien fait. » On l’a menotté. Ensuite, nous avons interpellé l’individu.',
+    'fr'
+  );
+  assert.equal(fr['a dit : « Je n’ai rien fait. »'], 'a déclaré qu’il n’avait rien fait.');
+  assert.equal(fr['On l’a menotté'], 'Il a été procédé à son menottage');
+  assert.equal(fr['nous avons interpellé l’individu'], 'il a été procédé à l’interpellation de l’individu');
+  assert.deepEqual(A.amtsHints('Ci-joint le rapport.', 'fr'), []);
+});

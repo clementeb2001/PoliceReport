@@ -1451,3 +1451,52 @@ body.reviewing #assistant {
 .ed-tools {
   flex-wrap: wrap;
 }
+
+/* Handy und Tablet: ganze Breite, zweizeiliges Menü, fingergerechte Tasten */
+@media (max-width: 640px) {
+  .top .modes {
+    flex-wrap: wrap;
+    overflow: visible;
+    white-space: normal;
+    gap: 4px;
+  }
+  .top .modes button {
+    flex: 1 1 calc(33.333% - 4px);
+    justify-content: center;
+    text-align: center;
+    padding: 8px 4px;
+    min-width: 0;
+  }
+  .ed-wrap {
+    min-height: 0;
+  }
+  .compact-head #text,
+  .compact-head .ed-wrap #text {
+    min-height: max(240px, calc(100dvh - 360px));
+  }
+}
+@media (pointer: coarse) {
+  button,
+  select,
+  summary,
+  .pop li {
+    min-height: 40px;
+  }
+  #smaller,
+  #larger,
+  #find,
+  #lang-de,
+  #lang-fr {
+    min-width: 40px;
+  }
+  /* iOS vergrößert sonst die Seite beim Antippen eines Feldes */
+  input,
+  select,
+  textarea {
+    font-size: max(16px, 1em);
+  }
+  .pop li {
+    display: flex;
+    align-items: center;
+  }
+}

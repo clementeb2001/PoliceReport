@@ -578,6 +578,46 @@ test('without own templates the app offers to restore a backup (both languages)'
   await page.context().close();
 });
 
+test('phone layout: full-width editor, panels on demand, @ list under the caret', async () => {
+  const { devices } = require('playwright');
+  const { defaultBrowserType, ...phone } = devices['Pixel 7'];
+  const ctx = await browser.newContext({ ...phone, serviceWorkers: 'block' });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(base);
+  assert.equal(await page.isVisible('.head'), false);
+  assert.equal(await page.isVisible('.lib'), false);
+  assert.equal(await page.isVisible('.data'), false);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+  for (const id of ['toggle-head', 'toggle-lib', 'toggle-data', 'toggle-focus', 'proof', 'draft'])
+    assert.ok(await page.locator('#' + id).isVisible(), id);
+  await page.tap('#toggle-data');
+  assert.equal(await page.getAttribute('#toggle-data', 'aria-pressed'), 'true');
+  assert.equal(await page.isVisible('.data'), true);
+  await addPerson(page, 'Muster Hans');
+  await page.tap('#toggle-lib');
+  assert.equal(await page.isVisible('.lib'), true);
+  assert.equal(await page.isVisible('.data'), false);
+  await page.tap('#toggle-lib');
+  await page.tap('#text');
+  await page.keyboard.type('Am Einsatzort wurde @Mu');
+  const pop = await page.locator('#pop').boundingBox();
+  const field = await page.locator('#text').boundingBox();
+  assert.ok(pop.y < field.y + 120, 'list sits under the first line');
+  await page.locator('#pop li').first().tap();
+  assert.equal(await page.inputValue('#text'), 'Am Einsatzort wurde Muster Hans');
+  const small = await page.evaluate(() =>
+    [...document.querySelectorAll('.modes button, #smaller, #larger, #find')]
+      .filter((b) => b.offsetParent)
+      .filter((b) => b.getBoundingClientRect().height < 40)
+      .map((b) => b.id)
+  );
+  assert.deepEqual(small, []);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('offline test: keep last', async () => {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
