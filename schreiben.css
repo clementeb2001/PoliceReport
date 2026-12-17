@@ -1500,3 +1500,31 @@ body.reviewing #assistant {
     align-items: center;
   }
 }
+
+@media screen {
+  .desk,.docs,.desk .actions{display:flex;align-items:center;gap:4px;min-width:0}
+  .desk{border-bottom:1px solid var(--line);background:var(--card);padding:5px 14px;gap:12px;flex-wrap:wrap}
+  .docs{flex:auto;overflow:auto;max-width:100%}
+  .desk .actions{flex-wrap:wrap}
+  .desk button{white-space:nowrap;flex:none;max-width:220px;overflow:hidden;text-overflow:ellipsis;background:transparent;color:var(--muted);border:1px solid transparent;padding:6px 10px;font-size:13px}
+  .desk button:hover,.docs [aria-pressed=true]{background:var(--soft);color:var(--ink)}
+  .docs [aria-pressed=true]{box-shadow:inset 0 -2px var(--accent)}
+  #check-report{color:var(--accent);border-color:var(--line)}
+  .hide-focus .desk{display:none}
+  #completion{position:absolute;bottom:6px;left:5%;right:5%;z-index:3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;background:var(--soft);color:var(--ink);border:1px solid var(--accent);border-radius:8px;padding:7px 12px}
+  dialog pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);padding:16px;font:inherit;line-height:1.6}
+  dialog button{margin:3px}
+  dialog .issue{display:block;width:98%;text-align:left;background:var(--soft);color:var(--ink)}
+  dialog .change-line{display:flex;align-items:center;gap:10px;overflow-wrap:anywhere}
+  .change-line input{width:auto}
+  @media(max-width:640px){.desk{padding:3px 6px;gap:3px}.desk button{font-size:12px;padding:5px}}
+}
+
+@media screen and (min-width:1051px) {
+  body:not(.hide-focus) .side{max-height:calc(100dvh - 238px)}
+  body.compact-head:not(.hide-focus) .side{max-height:calc(100dvh - 166px)}
+  body:not(.hide-focus) .ed-wrap #text{min-height:max(315px,calc(100dvh - 350px))}
+  body.compact-head:not(.hide-focus) .ed-wrap #text{min-height:max(315px,calc(100dvh - 278px))}
+  body.hide-data:not(.hide-lib,.reviewing,.hide-focus) .main{grid-template-columns:clamp(258px,21vw,310px) minmax(0,1fr)}
+}
+#marks .formal{text-decoration-color:var(--accent)}

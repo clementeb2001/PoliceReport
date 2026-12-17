@@ -46,6 +46,8 @@
     const terms =
       lang === 'fr'
         ? [
+            /\bappel\p{L}*/iu,
+            /\b(?:joindre|joint|contact\p{L}*|répond\p{L}*)/iu,
             /\b(?:gare|gares)\b/iu,
             /\barriv\p{L}*/iu,
             /\barrêt\p{L}*/iu,
@@ -62,6 +64,8 @@
             /\bcommissariat\b/iu
           ]
         : [
+            /\b(?:rief|riefen|anruf\p{L}*|angerufen|telefoniert)\b/iu,
+            /\b(?:kontakt\p{L}*|erreicht|gespräch\p{L}*|abgenommen)\b/iu,
             /\bbahnhof\p{L}*/iu,
             /\b(?:ankunft|angekommen|eintrafen|eintraf|eingetroffen|ankam|ankamen)\b/iu,
             /\b(?:festgenomm\p{L}*|festnahm\p{L}*)/iu,

@@ -121,7 +121,6 @@
     ['gab Bescheid|sagte Bescheid', ['informierte', 'setzte in Kenntnis']],
     ['gaben Bescheid|sagten Bescheid', ['informierten', 'setzten in Kenntnis']],
     ['rief die Polizei|holte die Polizei', ['verständigte die Polizei', 'alarmierte die Polizei']],
-    ['riefen die Polizei|holten die Polizei', ['verständigten die Polizei', 'alarmierten die Polizei']],
     ['hat die Polizei gerufen|hat die Polizei geholt', ['verständigte die Polizei']],
     // Kurzformen
     ['drauf', ['darauf']],
@@ -713,14 +712,9 @@
         (m) => ['Mit ' + m[1].trim() + ' wurde ein Gespräch geführt'],
         'Nominalstil:'
       );
-      const DAT = { den: 'dem', die: 'der', das: 'dem', ihn: 'ihm', sie: 'ihr', einen: 'einem', eine: 'einer' };
-      phrase(
-        rx(S + 'Wir riefen ((?:\\p{L}+\\s?){1,5}?) an(?=[.,;])'),
-        (m) => [
-          'Mit ' + m[1].trim().replace(/^(\p{L}+)/u, (a) => DAT[a] || a) + ' wurde telefonisch Kontakt aufgenommen'
-        ],
-        'Nominalstil:'
-      );
+      // A call alone does not establish that anyone answered.
+      for (const m of source.matchAll(rx(S + '(?:Wir riefen|Ich rief) [^.!?\\n]{1,70}? an(?=[.,;])')))
+        add(m, 'Anruf: Falls bekannt, Ergebnis gesondert angeben. Anruf und Gespräch unterscheiden.', []);
       phrase(
         rx(S + 'Wir (sagten|erklärten|teilten) (ihm|ihr|ihnen)(?: mit)?(?=[,.;])'),
         (m) => [upper(m[3] || m[2]) + ' wurde ' + (m[1] === 'erklärten' ? 'erläutert' : 'mitgeteilt')],
@@ -795,7 +789,7 @@
       phrase(rx(NL + '(?:[Oo]n a|[Nn]ous avons) fait (un|une) (\\p{L}+)' + NR), (m) => [
         'il a été procédé à ' + m[1] + ' ' + m[2]
       ]);
-      phrase(rx(NL + '(?:[Oo]n a|[Nn]ous avons) (?:appelé|prévenu|avisé) (le|la|les|l’) ?(\\p{L}+)' + NR), (m) => [
+      phrase(rx(NL + '(?:[Oo]n a|[Nn]ous avons) (?:prévenu|avisé) (le|la|les|l’) ?(\\p{L}+)' + NR), (m) => [
         'avis a été donné ' + { le: 'au ', la: 'à la ', les: 'aux ', 'l’': 'à l’' }[m[1]] + m[2]
       ]);
       phrase(rx(NL + "(Il|Elle) sentait (fortement )?l[’']alcool" + NR), (m) => [

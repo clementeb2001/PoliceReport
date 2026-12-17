@@ -7,15 +7,25 @@ Live: https://clementeb2001.github.io/PoliceReport/
 ## So arbeitest du
 
 - Die App startet auf Deutsch im Textfeld. Fokus blendet die Seitenleisten und Kopfdaten aus, Esc beendet den Fokus. Einfach losschreiben.
-- **Bausteine** (links): Klick fügt den Baustein an der Schreibmarke ein, mit Person, Datum, Uhrzeit und Ort. Alphabetisch sortiert, Favoriten oben, eigene Kategorien, Suche.
+- **Bausteine** (links): Klick fügt den Baustein an der Schreibmarke ein, mit Person, Datum, Uhrzeit und Ort. Favoriten zuerst, dann häufig genutzte Bausteine im aktuellen Fall, danach alphabetisch.
 - **@** im Text: Personen, Personalien, Datum, Uhrzeit, Ort, Aktenzeichen, Fahrzeuge und Gegenstände einfügen.
-- **Kürzel** wie SUB1, @SUB1, @P1, SUB1.geb, FZG1, GEG1, @AZ, @D, @T, @O und @N mit Leerzeichen, Enter oder Tab abschließen. Ein Punkt kann auch ein Feld einleiten. Nummern bleiben nach Löschungen frei. Ersetzter Text ist eine Momentaufnahme. Änderungen an Stammdaten übernehmen Sie im Text selbst.
+- **Kürzel** wie SUB1, @SUB1, @P1, SUB1.geb, FZG1, GEG1, @AZ, @D, @T, @O und @N mit Leerzeichen, Enter oder Tab abschließen. Ein Punkt kann auch ein Feld einleiten. Nummern bleiben nach Löschungen frei. Ersetzter Text ist eine Momentaufnahme. Wenn du einen vollständigen Namen änderst, kannst du passende Stellen in allen Dokumenten prüfen und einzeln aktualisieren. Zitate bleiben geschützt. Einzelne Namensbestandteile und andere Daten bitte von Hand prüfen.
 - **Schreibassistent** prüft auch bei geschlossener Seitenleiste während des Schreibens im Browser (LingoTweaker, DE/FR). Klicke auf eine Fundstelle zum Markieren. Ein Klick oder Rechtsklick auf ein markiertes Wort öffnet die Vorschläge. Mit Alt+Pfeil nach unten, den Pfeiltasten und Enter geht es auch per Tastatur. „Immer ersetzen“ merkt sich den gezeigten Ersatz für genau diese Schreibweise in der aktuellen Sprache bis zu einem neuen Protokoll, zum Zurücksetzen oder zum Schließen. Die Regel bleibt im Arbeitsspeicher. Wörter in Großbuchstaben sind von Wortkorrekturen ausgenommen. Bei der KI-Übernahme wird die Großschreibung wiederhergestellt oder eine abweichende Folge solcher Wörter blockiert. Stilhinweise und Datumsprüfungen sind regelbasiert. Hinweise prüfen, keine Garantie auf Vollständigkeit.
 - **/** am Zeilenanfang: Baustein per Suche einfügen.
 - **Tab**: springt zum nächsten offenen Feld `{{…}}`.
 - **Männlich/weiblich**: Bausteine werden in der männlichen Form gespeichert. Bei einer weiblichen Person passt die App den Text automatisch an (Zeugin, Dolmetscherin, sie/ihr …), auch auf Französisch.
 - **Kopfdaten**: Aktenzeichen `JDA JAHR/NNNNNN-1`, Datum, Uhrzeit, Ort, Amtierende(r). Pro Baustein lässt sich festlegen, welche Felder automatisch aus den Kopfdaten kommen und welche Pflichtfelder sind.
 - **Ausgabe**: Drucken, Word-Datei (.docx) oder Kopieren. Offene Felder werden vorher gemeldet.
+
+## Schreibwerkzeuge ab v59
+
+- Unter **Falldaten** erfasst du Personen. Gib den Nachnamen zuerst ein. Trenne mehrteilige Nachnamen mit einem Komma vom Vornamen. Für die erste Person liefern `SUB1.N` den Nachnamen, `.V` den Vornamen, `.P` die Personalien, `.R` die Rolle, `.A` die Anschrift und `.G` das Geburtsdatum.
+- Vergib beim Bearbeiten eines Bausteins ein Kürzel wie `;anf`. Drücke im Text danach die Leertaste. Tippst du stattdessen den Beginn des Bausteins am Zeilenanfang, übernimmt Tab die angebotene Fortsetzung. Esc verwirft den Vorschlag.
+- **+ Dokument** erzeugt einen weiteren Text für denselben Fall. Kopfdaten, Personen, Fahrzeuge und Gegenstände gelten für alle Dokumente. Klicke den aktiven Reiter erneut an, um ihn umzubenennen oder zu löschen. Die Ausgabe betrifft nur den aktiven Text.
+- **Verlauf** enthält bis zu zwölf Textstände pro Dokument. Die Wiederherstellung verändert keine Kopfdaten oder Personen. Nur der passwortgeschützte Entwurf bewahrt Dokumente und Verlauf über einen Neustart hinweg.
+- **Wörterbuch** nimmt eigene Fachwörter auf. Es liegt wie die Bausteine unverschlüsselt im Browser. Keine Personen- oder Falldaten eintragen. Prüfe neue Bausteine trotz automatischer Ersetzungen manuell. Bereits gespeicherte Vorlagen und Sicherungsdateien werden nicht rückwirkend bereinigt.
+- **Abschlusskontrolle** zeigt die Druckvorschau, offene Felder und auffällige Zeitfolgen. Ein Klick führt zur jeweiligen Stelle. Ungültige Kopfdaten sperren die Ausgabe bis zur Korrektur. Ein Tageswechsel kann eine rückläufige Uhrzeit erklären.
+- Die lokale Sprachprüfung nutzt unveränderte Textzeilen erneut. Das optionale KI-Modell bleibt nach einer erfolgreichen Antwort bis zu 90 Sekunden im Arbeitsspeicher. Prüfe jeden Vorschlag auf inhaltliche Änderungen.
 
 ## Bausteine sichern
 

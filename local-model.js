@@ -1,9 +1,11 @@
 'use strict';
-// A fresh dedicated worker for each passage. Only cached assets and blob URLs.
+// Keep weights warm between requests. Clear the model context after each passage.
+let warm;
 self.document = { baseURI: self.location.href };
 self.onmessage = async ({ data: { system, text } }) => {
   let stage = 'cache';
   try {
+    if(!warm){
     const cache = await caches.open('pr-qwen-05-q4-1');
     async function read(name) {
       const response = await cache.match(new URL('./_local/' + name, self.location.href).href);
@@ -36,6 +38,9 @@ self.onmessage = async ({ data: { system, text } }) => {
     );
     stage = 'load';
     await engine.loadModel([weights], { n_ctx: 2048, n_threads: 1, n_batch: 128 });
+    warm=engine;
+    }
+    const engine=warm;
     stage = 'inference';
     if (text.includes('<|')) throw Error();
     const prompt =
@@ -56,6 +61,7 @@ self.onmessage = async ({ data: { system, text } }) => {
       }
     });
     if (generated === limit || !result.trim() || result.includes('<|')) throw Error();
+    await engine.kvClear();
     postMessage({ result });
   } catch {
     postMessage({ error: stage });

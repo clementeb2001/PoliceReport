@@ -97,6 +97,7 @@
     return {
       id: typeof t.id === 'string' ? t.id : uid(),
       title: t.title,
+      ...(/^[a-z0-9_-]{1,24}$/.test(t.shortcut||'')?{shortcut:t.shortcut}:{}),
       body: t.body,
       category: safeCat(t),
       ...(Object.keys(r).length ? { rules: r } : {})
@@ -180,7 +181,7 @@
     const m = /\{\{[^{}]+\}\}/.exec(slice);
     if (m) ta.setSelectionRange(from + m.index, from + m.index + m[0].length);
   }
-  function templateText(t, person, index) {
+  function templateText(t, person, index,commit=true) {
     const options = new Proxy({}, { get: () => true });
     const grammar = PRText.autoGrammar([person]) || 'm';
     let body = PRText.activeBody({ body: t.body, options, grammar, language: lang });
@@ -188,7 +189,7 @@
     const c = ctx();
     body = body.replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (m, f) => {
       const k = K(f);
-      if (t.rules?.[k] === 'must') must.add(k);
+      if (commit&&t.rules?.[k] === 'must') must.add(k);
       if (t.rules?.[k] === 'auto') {
         if (['datum', 'date'].includes(k)) return c.date ? '@D' : m;
         if (['uhrzeit', 'heure'].includes(k)) return c.time ? '@T' : m;
@@ -216,7 +217,7 @@
   function insertTemplate(t, from = ta.selectionStart, to = ta.selectionEnd) {
     const sel = $('tpl-person').value;
     const index = people.findIndex((p) => p?.id === sel);
-    const text = templateText(t, people[index], index);
+    usedTemplate(t);const text = templateText(t, people[index], index);
     const before = ta.value.slice(0, from);
     const sep = !before.trim() ? '' : before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
     insertAt(sep + text, from, to);
@@ -390,23 +391,25 @@
   }
   ta.addEventListener('input', (e) => {
     const beforeExpansion = ta.value;
-    expandTyped(e);
+    if(!shortcut(e))expandTyped(e);
     if (beforeExpansion !== ta.value) expandedInputs.add(e);
     popIndex = 0;
     updatePop();
-    refreshInfo();
+    refreshInfo();suggest();
   });
-  ta.addEventListener('click', updatePop);
+  ta.addEventListener('click',()=>{updatePop();suggest();});
   let hideSuggestions;
   ta.addEventListener('focus', () => clearTimeout(hideSuggestions));
   ta.addEventListener('blur', () => {
-    clearTimeout(hideSuggestions);
+    strip.hidden=true;clearTimeout(hideSuggestions);
     hideSuggestions = setTimeout(() => {
       if (document.activeElement !== ta) closePop();
     }, 120);
   });
   ta.addEventListener('keydown', (e) => {
     if (e.isComposing) return;
+    if(e.key==='Tab'&&!e.shiftKey&&acceptSuggestion()){e.preventDefault();return;}
+    if(['Escape','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End'].includes(e.key))strip.hidden=true;
     if ((pop.hidden || !popItems.length) && ['Enter', 'Tab'].includes(e.key) && ta.selectionStart === ta.selectionEnd) {
       const old = ta.value;
       completeTail();
@@ -477,7 +480,7 @@
   let activeCat = '';
   let search = '';
   const sortedTemplates = () =>
-    [...templates].sort((a, b) => favourites.has(b.id) - favourites.has(a.id) || stringsAlike(a.title, b.title));
+    [...templates].sort((a, b) => favourites.has(b.id) - favourites.has(a.id) || (counts.get(b.id)||0)-(counts.get(a.id)||0) || stringsAlike(a.title, b.title));
   function renderChips() {
     const box = $('tpl-chips');
     box.replaceChildren();
@@ -510,7 +513,7 @@
     renderChips();
     const q = search.toLowerCase();
     const list = sortedTemplates().filter(
-      (t) => (!activeCat || t.category === activeCat) && (!q || (t.title + ' ' + t.body).toLowerCase().includes(q))
+      (t) => (!activeCat || t.category === activeCat) && (!q || (t.title + ' ' + t.body+' ;'+(t.shortcut||'')).toLowerCase().includes(q))
     );
     const ul = $('tpl-list');
     ul.replaceChildren();
@@ -524,7 +527,7 @@
             type: 'button',
             class: 'tpl-add',
             title: T('In den Text einfügen', 'Insérer dans le texte'),
-            text: t.title,
+            text: t.title+(t.shortcut?'   · ;'+t.shortcut:''),
             onclick: () => {
               const pos = ta.selectionStart ?? ta.value.length;
               insertTemplate(t, ta.value ? pos : 0, ta.value ? ta.selectionEnd : 0);
@@ -585,8 +588,10 @@
   function openEditor(t, draft) {
     const isNew = !t;
     const d = dialog('tpl-dialog', T('Baustein bearbeiten', 'Modifier le modèle'));
+    d.onclose=()=>{if(!d.open)d.replaceChildren();};
     const rules = { ...(t?.rules || {}) };
     const title = el('input', { id: 'e-title', maxlength: '100', value: t?.title || draft?.title || '' });
+    const shortcutBox=el('input',{id:'e-code',placeholder:';anf',value:t?.shortcut?';'+t.shortcut:'',maxlength:25});
     const category = el('select', { id: 'e-cat' });
     for (const id of catIds()) category.append(new Option(catName(id), id));
     category.value = t ? t.category : activeCat && catIds().includes(activeCat) ? activeCat : 'custom';
@@ -650,6 +655,16 @@
             err.textContent = T('Titel und Text werden gebraucht.', 'Titre et texte obligatoires.');
             return;
           }
+          const code=shortcutBox.value.trim().replace(/^;/,'').toLowerCase();
+          if(code){
+            if(!/^[a-z0-9_-]{1,24}$/.test(code)||templates.some(x=>x.id!==next.id&&x.shortcut===code)){
+              err.textContent=T('Ungültiges oder belegtes Kürzel.','Raccourci incorrect ou déjà utilisé.');return;
+            }
+            next.shortcut=code;
+          }
+          if([next.title,next.body,code].some(sensitive)){
+            err.textContent=T('Mögliche Falldaten. Bitte durch neutrale Felder ersetzen.','Données possibles du dossier. Remplacez-les par des champs neutres.');return;
+          }
           if (isNew) templates.push(next);
           else templates[templates.findIndex((x) => x.id === t.id)] = next;
           d.close();
@@ -682,6 +697,7 @@
         text: isNew ? T('Neuer Baustein', 'Nouveau modèle') : T('Baustein bearbeiten', 'Modifier le modèle')
       }),
       el('label', {}, T('Titel', 'Titre'), title),
+      el('label',{},T('Kürzel + Leertaste (optional)','Raccourci + espace (facultatif)'),shortcutBox),
       el('label', {}, T('Kategorie', 'Catégorie'), category),
       el('label', {}, T('Text', 'Texte'), body),
       el('p', {
@@ -713,39 +729,35 @@
       if (value.length >= 2) pairs.push([value, field]);
     };
     let n = 0;
-    const persons = people.filter((p) => p && p.name.trim());
+    const persons = people.filter(Boolean);
     for (const p of persons) {
-      const nameParts = p.name.trim().split(/\s+/);
-      if (
-        !source.includes(p.name.trim()) &&
-        !nameParts.some(
-          (x) => x.length > 2 && new RegExp('(?<![\\p{L}])' + escRx(x) + '(?![\\p{L}])', 'u').test(source)
-        )
-      )
-        continue;
+      const nameParts = p.name.trim().split(/[,\s]+/);
       n++;
       const suffix = n > 1 ? ' ' + n : '';
       if (personalia(p) !== p.name.trim()) add(personalia(p), T('Personalien', 'Identité') + suffix);
       add(p.name, T('Person', 'Personne') + suffix);
-      for (const x of nameParts) if (x.length > 2) add(x, T('Person', 'Personne') + suffix);
+      for (const x of nameParts) if (x.length >= 2) add(x, T('Person', 'Personne') + suffix);
       add(p.birth, T('Geburtsdatum', 'Date de naissance') + suffix);
       add(p.address, T('Anschrift', 'Adresse') + suffix);
       add(p.contact, T('Telefon', 'Téléphone') + suffix);
     }
+    for(const {old} of previousNames)for(const part of [old,...old.split(/\s+/)])add(part,T('Früherer Name','Ancien nom'));
+    add(val('h-number'),T('Aktenzeichen','Référence'));
     add(c.az, T('Aktenzeichen', 'Référence'));
     add(c.date, T('Datum', 'Date'));
     add(c.time, T('Uhrzeit', 'Heure'));
     add(c.place, T('Ort', 'Lieu'));
     add(c.officer, T('Amtierende(r)', 'Agent(e)'));
+    for(const token of c.officer.split(/[,\s]+/))if(token.length>2)add(token,T('Amtierende(r)','Agent(e)'));
     vehicles.filter(Boolean).forEach((v, i) => add(v.text, T('Fahrzeug', 'Véhicule') + (i ? ' ' + (i + 1) : '')));
     objects.filter(Boolean).forEach((o, i) => add(o.text, T('Gegenstand', 'Objet') + (i ? ' ' + (i + 1) : '')));
     pairs.sort((a, b) => b[0].length - a[0].length);
     let body = expand(source);
     const done = [];
     for (const [value, field] of pairs) {
-      const rx = new RegExp('(?<![\\p{L}\\p{N}])' + escRx(value) + '(?![\\p{L}\\p{N}])', 'gu');
+      const rx = new RegExp('(?<![\\p{L}\\p{N}])' + escRx(value) + '(?![\\p{L}\\p{N}])', 'giu');
       if (!rx.test(body)) continue;
-      body = body.replace(rx, '{{' + field + '}}');
+      body = body.split(/(\{\{[^{}]+\}\})/g).map((s,i)=>i%2?s:s.replace(rx,'{{'+field+'}}')).join('');
       // a full name followed by its own name part ("{{Person}} {{Person}}") collapses to one field
       body = body.split('{{' + field + '}} {{' + field + '}}').join('{{' + field + '}}');
       done.push('«' + value + '» → {{' + field + '}}');
@@ -811,6 +823,7 @@
         const rename = () => {
           const n = input.value.trim();
           if (!n || n === catName(id)) return;
+          if(sensitive(n))return alert(T('Bitte ohne Falldaten.','Sans données de dossier.'));
           if (ORIG[id]) cat.renamed[id] = n;
           else cat.custom.find((c) => c.id === id).name = n;
           saveCats();
@@ -870,6 +883,7 @@
       const addIt = () => {
         const n = add.value.trim();
         if (!n) return;
+        if(sensitive(n))return alert(T('Bitte ohne Falldaten.','Sans données de dossier.'));
         cat.custom.push({ id: 'c-' + Math.random().toString(36).slice(2, 8), name: n });
         saveCats();
         renderLibrary();
@@ -946,6 +960,9 @@
     const langs = Object.keys(byLang).filter((l) => ['de', 'fr'].includes(l) && Array.isArray(byLang[l]));
     if (!langs.length || !langs.every((l) => byLang[l].every(validT))) throw new Error('bad');
     const c = !Array.isArray(data) && data.categories;
+    if(langs.some(l=>byLang[l].some(x=>[x.title,x.body,x.shortcut].some(v=>typeof v==='string'&&sensitive(v))))||
+       (Array.isArray(c?.custom)&&c.custom.some(x=>typeof x?.name==='string'&&sensitive(x.name)))||
+       Object.values(c?.renamed||{}).some(v=>typeof v==='string'&&sensitive(v)))throw Error('privacy');
     if (c && typeof c === 'object') {
       for (const x of Array.isArray(c.custom) ? c.custom : [])
         if (
@@ -1034,6 +1051,8 @@
           label,
           el('input', {
             value: p[key],
+            onfocus:e=>{e.target.dataset.old=p[key].trim();},
+            onchange:e=>{if(key==='name')nameChanged(p,e.target.dataset.old);},
             autocomplete: 'off',
             ...extra,
             oninput: (e) => {
@@ -1069,6 +1088,7 @@
               onclick: () => {
                 if (p.name.trim() && !confirm('SUB' + (i + 1) + ' (' + p.name + T(') entfernen?', ') retirer ?')))
                   return;
+                if(p.name.trim())previousNames.push({id:p.id,old:p.name.trim(),next:''});
                 people[i] = null;
                 renderPeople();
                 renderPersonChoice();
@@ -1080,7 +1100,7 @@
           field(T('Rolle', 'Rôle'), 'role', {
             placeholder: T('z. B. Beschuldigter, Zeuge, Dolmetscher', 'Ex. prévenu, témoin, interprète')
           }),
-          field(T('Geburtsdatum', 'Date de naissance'), 'birth'),
+          field(T('Geburtsdatum', 'Date de naissance'), 'birth',{id:'p-birth-'+i}),
           field(T('Anschrift', 'Adresse'), 'address'),
           field(T('Telefon / Kontakt', 'Téléphone / contact'), 'contact')
         )
@@ -1185,6 +1205,7 @@
     return msgs;
   }
   function checkedOutput() {
+    if(invalidHeader().length){reviewReport();return null;}
     const text = finalText();
     if (!text) {
       say(T('Es gibt noch keinen Text.', 'Le texte est vide.'));
@@ -1245,6 +1266,7 @@
     resetAuto();
     closeAssistant(true);
     stopDraft();
+    resetWorkspace();
     closePop();
     popItems = [];
     pop.replaceChildren();
@@ -1347,7 +1369,7 @@
       if (captions[orig]) translateUI.push(() => node.setAttribute(key, T(orig, captions[orig])));
     }
   }
-  const hint = ta.placeholder;
+  const hint = ta.placeholder+'\n\nSUB1.N Nachname · .V Vorname · .R Rolle · .P Personalien\n.G Geburtsdatum · .A Anschrift · ;Kürzel + Leertaste';
   function setLang(l) {
     closeAssistant(true);
     lang = l;
@@ -1361,7 +1383,7 @@
     translateUI.forEach((fn) => fn());
     ta.placeholder = T(
       hint,
-      'Commencez à écrire …\n\n@ pour les données  ·  / pour les modèles  ·  Tab pour les champs'
+      'Commencez à écrire …\n\n@ pour les données  ·  / pour les modèles  ·  Tab pour les champs\n\nSUB1.N nom · .V prénom · .R rôle · .P identité\n.G naissance · .A adresse · ;raccourci + espace'
     );
     $('draft').textContent = draft?.active() ? T('Entwurf aktiv', 'Sauvegarde active') : T('Entwurf', 'Brouillon');
     queueCheck(0);
@@ -1372,6 +1394,7 @@
     renderPersonChoice();
     closePop();
     loadTemplates();
+    strip.hidden=true;renderDesk();
     renderLibrary();
     backup?.refresh();
   }
@@ -1386,15 +1409,21 @@
 
   // Numbered slots are never reassigned during a report.
   const tokenRx =
-    /(?<![\p{L}\p{N}_@])(?:@?(?:SUB|FZG|GEG)\d+|@P\d+|@(?:AZ|D|T|O|N))(?:(?:\.(?:Name|Vorname|geb|adr|tel|Anrede|er|Personalien)))?(?![\p{L}\p{N}_])/giu;
+    /(?<![\p{L}\p{N}_@])(?:@?(?:SUB|FZG|GEG)\d+|@P\d+|@(?:AZ|D|T|O|N))(?:(?:\.(?:Name|Vorname|geb|adr|tel|Anrede|er|Personalien|N|V|P|R|A|G)))?(?![\p{L}\p{N}_])/giu;
   function resolveToken(raw) {
-    const [key, part] = raw.toUpperCase().replace(/^@/, '').split('.');
+    let [key, part] = raw.toUpperCase().replace(/^@/, '').split('.');
     const n = Number(key.match(/\d+$/)?.[0]) - 1;
     if (!Number.isInteger(n))
       return part ? raw : ctx()[{ AZ: 'az', D: 'date', T: 'time', O: 'place', N: 'officer' }[key]] || raw;
     if (/^(FZG|GEG)/.test(key)) return part ? raw : (key.startsWith('FZG') ? vehicles : objects)[n]?.text.trim() || raw;
     const p = people[n];
     if (!p) return raw;
+    part=({N:'NAME',V:'VORNAME',P:'PERSONALIEN',A:'ADR',G:'GEB'})[part]||part;
+    if(part==='R')return p.role||raw;
+    if(part==='NAME'||part==='VORNAME'){
+      const name=p.name.trim(),i=name.includes(',')?name.indexOf(','):name.search(/\s/);
+      return (part==='NAME'?(i<0?name:name.slice(0,i)):(i<0?'':name.slice(i+1).trim()))||raw;
+    }
     if (part === 'PERSONALIEN') return personalia(p) || raw;
     if (lang === 'fr' && p.gender && ['ER', 'ANREDE'].includes(part))
       return part === 'ER' ? (p.gender === 'f' ? 'elle' : 'il') : p.gender === 'f' ? 'Madame' : 'Monsieur';
@@ -1594,7 +1623,7 @@
     if (candidates.length === 1) return candidates[0];
   }
   function protectedAt(index, word) {
-    if (!canLearn(word) || word.slice(1) !== word.slice(1).toLowerCase()) return true;
+    if (knownWord(word)|| !canLearn(word) || word.slice(1) !== word.slice(1).toLowerCase()) return true;
     const left = ta.value.slice(0, index);
     if (
       /(?:\S*[@/:\\]|\{\{[^{}]*|\b(?:Herr|Frau|Monsieur|Madame|Firma|Société)\s+)$/iu.test(left) ||
@@ -1958,7 +1987,7 @@
     queueCheck(0);
   };
 
-  function closeAssistant(reset = false) {
+  function closeAssistant(reset = false, reuse=false) {
     assistant.hidden = true;
     filter = 'all';
     results.replaceChildren();
@@ -1978,8 +2007,7 @@
     $('reset-ignore').disabled = true;
     clearTimeout(delay);
     serial++;
-    worker?.terminate();
-    worker = null;
+    if(!reuse){worker?.terminate();worker = null;}
     busy = pending = false;
     ignored.clear();
   }
@@ -2024,7 +2052,7 @@
           return false;
         if (
           !h.kind &&
-          names.has(h.original.toLocaleLowerCase(lang)) &&
+          (knownWord(h.original)||names.has(h.original.toLocaleLowerCase(lang))) &&
           /spell|typo|orthograph|rechtschreib|morfologik/i.test(h.rule + ' ' + h.category)
         )
           return false;
@@ -2219,6 +2247,7 @@
         busy = true;
         worker.onerror = fail;
         worker.onmessage = ({ data }) => {
+          if(data.id!==id)return;
           busy = false;
           if (!data.error && completeWaiting(data.matches, source)) return queueCheck(0);
           if (pending) return queueCheck(0);
@@ -2245,6 +2274,7 @@
     queueCheck(e.isComposing ? 900 : /[\s.,;:!?]$/u.test(e.data || '') ? 0 : 260);
   });
   $('toggle-head').onclick = () => {
+    headerPinned=true;
     const hidden = document.body.classList.toggle('compact-head');
     syncModes();
     if (!hidden && narrow()) scrollTo({ top: 0, behavior: 'smooth' });
@@ -2280,9 +2310,298 @@
   });
   $('undo-ai').onclick = () => $('undo-fix').click();
 
+
+  // Documents share case data. No document text goes into template storage.
+  const blankDoc=(title='')=>({title,text:'',fields:[],pos:0,versions:[],language:lang});
+  let docs=[blankDoc()],current=0,previousNames=[],historyTimer,headerPinned=false;
+  const counts=new Map();
+  const bar=el('section',{class:'desk',id:'desk'});
+  const tabs=el('div',{class:'docs',id:'docs'});
+  const tools=el('div',{class:'actions'});
+  const strip=el('div',{id:'completion',hidden:'',role:'status'});
+
+  document.querySelector('.main').before(bar);bar.append(tabs,tools);
+  document.querySelector('.ed-wrap').append(strip);
+  function button(id,label,fn){
+    return el('button',{id,type:'button',text:label,onclick:fn});
+  }
+  function panel(id,title){
+    const d=dialog(id,title);
+    d.append(el('h2',{text:title}));
+    d.onclose=()=>{if(!d.open)d.replaceChildren();};
+    return d;
+  }
+  function finishPanel(d){
+    d.append(button('dismiss-'+d.id,T('Schliessen','Fermer'),()=>d.close()));
+    d.showModal();
+  }
+  function capture(){
+    const doc=docs[current];
+    Object.assign(doc,{text:ta.value,fields:[...must],pos:ta.selectionStart,language:lang});
+    return doc;
+  }
+  function checkpoint(force=false){
+    const doc=capture(), list=doc.versions;
+    if(!doc.text.trim()||list[0]?.text===doc.text)return;
+    if(!force&&list.length&&Date.now()-list[0].at<30000)return;
+    list.unshift({text:doc.text,at:Date.now(),fields:doc.fields});
+    if(list.length>12)list.length=12;
+    schedule();
+  }
+  function loadDoc(n){
+    clearTimeout(historyTimer);
+    current=n;
+    const doc=docs[n];
+    closePop();strip.hidden=true;proposed=null;$('print-sheet').replaceChildren();
+    ta.value=doc.text;must=new Set(doc.fields);
+    ta.setSelectionRange(doc.pos,doc.pos);
+    if(doc.language!==lang)setLang(doc.language);
+    else {closeAssistant(true,true);refreshInfo();queueCheck(0);}
+    renderDesk();ta.focus();schedule();
+  }
+  function historyPanel(){
+    const d=panel('versions',T('Textverlauf','Historique du texte'));
+    d.append(el('p',{class:'muted',text:T('Bis zu 12 Textstände. Dauerhaft nur im verschlüsselten Entwurf. Falldaten bleiben aktuell.','12 versions maximum. Persistance uniquement dans le brouillon chiffré. Les données restent actuelles.')}));
+    d.append(button('checkpoint',T('Stand sichern','Conserver cette version'),()=>{checkpoint(true);d.close();}));
+    for(const v of docs[current].versions){
+      if(v.text===ta.value)continue;
+      const item=el('details',{},el('summary',{text:new Date(v.at).toLocaleString(lang)+' · '+v.text.slice(0,55)}),el('pre',{text:v.text}));
+      item.append(el('button',{text:T('Wiederherstellen','Restaurer'),onclick:()=>{
+        checkpoint(true);Object.assign(docs[current],{text:v.text,fields:v.fields,pos:v.text.length});
+        d.close();loadDoc(current);
+      }}));d.append(item);
+    }
+    finishPanel(d);
+  }
+  function manageDocument(add){
+    const d=panel('document',add?T('Dokument im selben Fall','Document du même dossier'):T('Dokument bearbeiten','Modifier le document'));
+    const title=el('input',{id:'doc-title',maxlength:60,autocomplete:'off',value:add?'':docs[current].title});
+    title.oninput=()=>title.setCustomValidity('');
+    d.append(el('label',{},T('Dokumentname','Nom du document'),title));
+    for(const name of (lang==='de'?['Protokoll','Zeugenvernehmung','Beschuldigtenvernehmung','Ergänzungsbericht']:['Rapport','Audition de témoin','Audition du suspect','Rapport complémentaire']))
+      d.append(el('button',{class:'ghost',text:name,onclick:()=>{title.value=name;}}));
+    d.append(el('p',{class:'muted',text:T('Gemeinsame Kopfdaten und Personen. Die Ausgabe enthält das aktive Dokument.','En-tête et personnes partagés. Export du document actif.')}));
+    d.append(button('doc-ok',add?T('Anlegen','Créer'):T('Umbenennen','Renommer'),()=>{
+      if(!title.value.trim()||docs.some((d,i)=>(add||i!==current)&&(d.title||T('Protokoll','Rapport')).toLowerCase()===title.value.trim().toLowerCase())){
+        title.setCustomValidity(T('Bitte einen eindeutigen Namen wählen.','Choisissez un nom unique.'));title.reportValidity();return;
+      }
+      checkpoint(true);
+      if(add)docs.push(blankDoc(title.value.trim()));else docs[current].title=title.value.trim();
+      d.close();loadDoc(add?docs.length-1:current);
+    }));
+    if(!add&&docs.length>1)d.append(button('doc-remove',T('Dokument löschen','Supprimer le document'),()=>{
+      if(!confirm(T('Dokument samt Verlauf löschen?','Supprimer le document et son historique ?')))return;
+      docs.splice(current,1);d.close();loadDoc(Math.max(0,current-1));
+    }));
+    finishPanel(d);title.focus();
+  }
+  function renderDesk(){
+    bar.setAttribute('aria-label',T('Dokumente und Prüfung','Documents et vérification'));
+    tabs.replaceChildren(...docs.map((doc,n)=>el('button',{text:doc.title||T('Protokoll','Rapport'),'aria-pressed':String(n===current),title:n===current?T('Umbenennen oder löschen','Renommer ou supprimer'):doc.title,onclick:()=>{
+      if(n===current)return manageDocument(false);
+      checkpoint(true);loadDoc(n);
+    }})),button('doc-add',T('+ Dokument','+ Document'),()=>manageDocument(true)));
+    tools.replaceChildren(button('history',T('Verlauf','Historique'),historyPanel),
+      button('lexicon',T('Wörterbuch','Lexique'),dictionaryPanel),
+      button('check-report',T('Abschlusskontrolle','Vérification'),reviewReport));
+    if(previousNames.some(link=>docs.some(d=>namePattern(link.old).test(d.text))))tools.prepend(button('links',T('Namen prüfen','Vérifier les noms'),linksPanel));
+  }
+  function resetWorkspace(){
+    for(const id of ['tpl-dialog','review','versions','rename-links','document','dictionary','cat-dialog'])$(id)?.replaceChildren();
+    strip.textContent='';proposed=null;
+    clearTimeout(historyTimer);window.dispatchEvent(new Event('pr-reset'));
+    docs=[blankDoc()];current=0;previousNames=[];counts.clear();strip.hidden=true;renderDesk();
+    headerPinned=false;
+  }
+  ta.addEventListener('input',()=>{
+    clearTimeout(historyTimer);
+    historyTimer=setTimeout(()=>checkpoint(false),1600);
+  });
+  const dictionary=new Set(['Lëtzebuerg','Esch-sur-Alzette','Dudelange','Differdange','Schifflange','Gasperich','Kirchberg','Mersch','Luxembourg','Howald','Bonnevoie','Ettelbruck','Grevenmacher','Düdelingen','Bettembourg','CITA','CGDIS','JDA','Procès-verbal','Dienststelle','Einsatzort','Personalien','Streifenwagen','Tatörtlichkeit','Alkoholtest','Sachverhaltsaufnahme','Verkehrskontrolle','Personenkontrolle','Polizeikommissariat','Atemalkoholtest','Dienstfahrzeug','commissariat','patrouille','éthylotest'].map(v=>v.toLowerCase()));
+  let ownWords=LS.get('pr.lexicon',[]);
+  if(!Array.isArray(ownWords))ownWords=[];
+  const knownWord=s=>dictionary.has(s.toLowerCase())||ownWords.includes(s.toLowerCase());
+  function dictionaryPanel(){
+    const d=panel('dictionary',T('Polizeiwörterbuch','Lexique de police'));
+    const box=el('textarea',{id:'terms',rows:8,spellcheck:'false'});
+    box.value=ownWords.join('\n');
+    d.append(el('p',{text:T('Eigene Fachbegriffe, ein Wort pro Zeile. Lokal unverschlüsselt, keine Namen oder Falldaten eintragen.','Un terme par ligne. Stockage local non chiffré. Aucun nom ni donnée de dossier.')}),
+      el('label',{},T('Eigene Begriffe','Termes personnels'),box),
+      el('details',{},el('summary',{text:T('Grundwortschatz','Termes inclus')}),el('p',{text:[...dictionary].sort().join(', ')})),
+      button('save-words',T('Übernehmen','Appliquer'),()=>{
+        const list=[...new Set(box.value.toLowerCase().split(/\s+/).filter(Boolean))];
+        if(list.some(x=>!/^[\p{L}’'-]{2,60}$/u.test(x)||sensitive(x)))return alert(T('Bitte nur Fachwörter ohne Falldaten eingeben.','Termes sans données de dossier uniquement.'));
+        if(!LS.set('pr.lexicon',list))return say(T('Speichern fehlgeschlagen','Échec de sauvegarde'));
+        ownWords=list;d.close();queueCheck(0);
+      }));
+    finishPanel(d);
+  }
+  function sensitive(value){
+    const plain=value.replace(tokenRx,' ');
+    return makeTemplate(plain.replace(/[{}]/g,' ')).body!==plain.replace(/[{}]/g,' ')||/\b(?:\d{2}[./-]\d{2}[./-]\d{4}|\d{6,})\b|[^\s@]+@[^\s@]+\.[^\s@]+/u.test(plain);
+  }
+  function nameChanged(p,old){
+    const next=p.name.trim();
+    if(!old||old===next)return;
+    capture();
+    previousNames=previousNames.filter(x=>x.id!==p.id||(x.old!==next&&x.old!==old));
+    for(const link of previousNames)if(link.id===p.id)link.next=next;
+    previousNames.push({id:p.id,old,next});
+    renderDesk();schedule();
+    if(docs.some(doc=>namePattern(old).test(doc.text))&&!document.querySelector('dialog[open]'))linksPanel();
+  }
+  const namePattern=name=>new RegExp('(?<![\\p{L}\\p{N}])'+escRx(name)+'(?![\\p{L}\\p{N}])','giu');
+  function linksPanel(){
+    capture();
+    const d=panel('rename-links',T('Geänderte Namen','Noms modifiés'));
+    const choices=[];
+    d.append(el('p',{class:'muted',text:T('Nur markierte Stellen werden geändert. Zitate bleiben unverändert.','Seules les occurrences cochées seront modifiées. Les citations sont protégées.')}));
+    for(const link of previousNames){
+      docs.forEach((doc,i)=>{
+        const quotes=quoteSpans(doc.text);
+        for(const m of doc.text.matchAll(namePattern(link.old))){
+          const check=el('input',{type:'checkbox'});
+          check.disabled=!link.next||quotes.some(([a,b])=>m.index>=a&&m.index<b);
+          check.checked=!check.disabled&&!people.some(p=>p&&p.id!==link.id&&p.name.trim().toLowerCase()===link.old.toLowerCase());
+          const detail=doc.text.slice(Math.max(0,m.index-24),m.index+m[0].length+24);
+          d.append(el('label',{class:'change-line'},check,(doc.title||T('Protokoll','Rapport'))+' · '+detail+' → '+link.next));
+          choices.push({i,at:m.index,old:m[0],value:link.next,check});
+        }
+      });
+    }
+    d.append(button('apply-links',T('Auswahl aktualisieren','Actualiser la sélection'),()=>{
+      checkpoint(true);
+      const saved=new Set();
+      for(const x of choices.sort((a,b)=>b.at-a.at)){
+        if(x.check.checked&&!x.check.disabled){
+          const doc=docs[x.i];
+          if(doc.text.slice(x.at,x.at+x.old.length)!==x.old)continue;
+          if(x.i!==current&&!saved.has(x.i)&&doc.versions[0]?.text!==doc.text){
+            saved.add(x.i);
+            doc.versions.unshift({text:doc.text,fields:doc.fields,at:Date.now()});doc.versions.length=Math.min(12,doc.versions.length);
+          }
+          doc.text=doc.text.slice(0,x.at)+x.value+doc.text.slice(x.at+x.old.length);
+        }
+      }
+      previousNames=previousNames.filter(x=>x.old!==x.next);
+      d.close();loadDoc(current);
+    }));
+    finishPanel(d);
+  }
+
+  function invalidHeader(){
+    const errors=[];
+    const d=val('h-date'),t=val('h-time'),n=val('h-number'),y=val('h-year');
+    if(n&&!azNumberOk())errors.push(['h-number',T('Aktenzeichen: sechs Ziffern erforderlich','Référence : six chiffres requis')]);
+    if((n||y)&&!/^[12]\d{3}$/.test(y))errors.push(['h-year',T('Jahr prüfen','Vérifier l’année')]);
+    if(d){
+      const m=/^(\d{1,2})([./])(\d{1,2})\2(\d{4})$/.exec(d);
+      const date=m&&new Date(Date.UTC(+m[4],m[3]-1,+m[1]));
+      if(!m||date.getUTCDate()!==+m[1]||date.getUTCMonth()+1!==+m[3]||date.getUTCFullYear()!==+m[4])
+        errors.push(['h-date',T('Ungültiges Datum','Date invalide')]);
+    }
+    if(t&&!/^(?:[01]?\d|2[0-3]):[0-5]\d$/.test(t))errors.push(['h-time',T('Ungültige Uhrzeit','Heure invalide')]);
+    return errors;
+  }
+  function reviewReport(){
+    const d=panel('review',T('Abschlusskontrolle','Vérification finale'));
+    capture();const issues=invalidHeader(),text=finalText();
+    const jump=(title,fn)=>d.append(el('button',{class:'issue',text:title,onclick:()=>{d.close();fn();}}));
+    for(const [id,message] of issues)jump(message,()=>{
+      document.body.classList.remove('hide-focus','compact-head');syncModes();$(id).focus();
+    });
+    let count=issues.length;
+    const here=(title,start,end)=>{count++;jump(title,()=>reveal(start,end));};
+    people.forEach((p,i)=>{
+      if(p?.birth&&reportHints(p.birth,lang).some(h=>h.kind==='facts')){
+        count++;jump('SUB'+(i+1)+T(' · Geburtsdatum prüfen',' · Vérifier la date de naissance'),()=>{
+          closeAssistant();document.body.classList.remove('hide-focus','hide-data');syncModes();$('p-birth-'+i).focus();
+        });
+      }
+      if(p&&people.some((q,k)=>k<i&&q&&q.name.trim()&&q.name.trim().toLowerCase()===p.name.trim().toLowerCase())){
+        count++;jump('SUB'+(i+1)+T(' · Gleicher Name, Identität prüfen',' · Homonyme, vérifier l’identité'),()=>{
+          closeAssistant();document.body.classList.remove('hide-focus','hide-data');syncModes();$('p-name-'+i).focus();
+        });
+      }
+      if(p&&!p.name.trim()){count++;jump('SUB'+(i+1)+T(' · Name fehlt',' · Nom manquant'),()=>{
+        closeAssistant();document.body.classList.remove('hide-focus','hide-data');syncModes();$('p-name-'+i).focus();
+      });}
+    });
+    for(const x of previousNames){
+      const m=namePattern(x.old).exec(ta.value);
+      if(m){count++;jump(T('Früherer Name: ','Ancien nom : ')+x.old,linksPanel);}
+    }
+    for(const m of ta.value.matchAll(/\{\{[^{}]+\}\}/g))here((must.has(K(m[0].slice(2,-2)))?T('Pflichtfeld · ','Obligatoire · '):'')+m[0],m.index,m.index+m[0].length);
+    for(const m of ta.value.matchAll(tokenRx))if(resolveToken(m[0])===m[0])here(m[0],m.index,m.index+m[0].length);
+    let time=-1;
+    for(const m of ta.value.matchAll(/\b([01]?\d|2[0-3])[:h]([0-5]\d)\b/g)){
+      const now=+m[1]*60+Number(m[2]);
+      if(now<time)here(T('Zeitfolge oder Tageswechsel prüfen: ','Chronologie ou changement de jour : ')+m[0],m.index,m.index+m[0].length);
+      time=now;
+    }
+    for(const h of reportHints(ta.value,lang).filter(h=>h.kind==='facts'&&!h.original.startsWith('{{')))here(h.message,h.start,h.end);
+    if(!count&&text)d.append(el('p',{text:T('Keine offenen Felder oder erkannten Datenfehler.','Aucun champ ouvert ou problème de données détecté.')}));
+    if(!ta.value.trim())d.append(el('p',{text:T('Der Text ist noch leer.','Le texte est encore vide.')}));
+    d.append(button('review-language',T('Sprachhinweise öffnen','Voir les remarques')+' · '+liveHits.length,()=>{
+      d.close();if(assistant.hidden)$('proof').click();
+    }),el('h3',{text:T('Druckvorschau','Aperçu avant impression')}),
+    el('pre',{id:'preview',text:[...headerLines().map(row=>row[0]),'',text,'',signLine()].join('\n')}));
+    if(text&&!issues.length)for(const id of ['do-word','do-print','do-copy'])
+      d.append(button('review-'+id,$(id).textContent.trim(),()=>{d.close();$(id).click();}));
+    finishPanel(d);
+  }
+
+  // Completion is derived from local templates. Do not change mandatory fields before acceptance.
+  let proposed=null;
+  function suggest(){
+    proposed=null;strip.hidden=true;
+    if(ta.selectionStart!==ta.selectionEnd||!pop.hidden)return;
+    const before=ta.value.slice(0,ta.selectionStart),prefix=before.split('\n').pop();
+    if(prefix.length>500||prefix.trim().length<5||ta.value.slice(ta.selectionStart).split('\n')[0].trim())return;
+    const p=people.findIndex(x=>x?.id===$('tpl-person').value);
+    for(const t of sortedTemplates()){
+      if(!t.body.includes('{{')&&!t.body.includes('[[')&&!t.body.toLowerCase().startsWith(prefix.toLowerCase()))continue;
+      const candidate=templateText(t,people[p],p,false);
+      if(candidate.length<=prefix.length||!candidate.toLowerCase().startsWith(prefix.toLowerCase()))continue;
+      proposed={t,prefix,candidate,at:ta.selectionStart};
+      strip.textContent='Tab  →  '+candidate.slice(prefix.length, prefix.length+110);
+      strip.hidden=false;break;
+    }
+  }
+  function acceptSuggestion(){
+    if(!proposed||strip.hidden||ta.selectionStart!==proposed.at||ta.selectionStart!==ta.selectionEnd)return false;
+    const {t,prefix,at}=proposed;
+    if(!templates.includes(t)||!ta.value.slice(0,at).endsWith(prefix))return false;
+    const p=people.findIndex(x=>x?.id===$('tpl-person').value);
+    if(templateText(t,people[p],p,false)!==proposed.candidate)return false;
+    const rest=templateText(t,people[p],p).slice(prefix.length);
+    proposed=null;strip.hidden=true;usedTemplate(t);
+    insertAt(rest,at,at);selectFirstField(at,at+rest.length);return true;
+  }
+  strip.onmousedown=e=>{e.preventDefault();acceptSuggestion();};
+  function usedTemplate(t){counts.set(t.id,(counts.get(t.id)||0)+1);renderLibrary();}
+  function shortcut(e){
+    if(e.data!==' '||e.isComposing||e.inputType!=='insertText'||applying)return false;
+    const pos=ta.selectionStart;
+    const m=ta.value.slice(0,pos).match(/(?<!\S);([a-z0-9_-]{1,24}) $/i);
+    if(!m||quoteSpans(ta.value).some(([a,b])=>m.index>=a&&m.index<b))return false;
+    const found=templates.filter(t=>t.shortcut===m[1].toLowerCase());
+    if(found.length!==1)return false;
+    const p=people.findIndex(x=>x?.id===$('tpl-person').value);
+    const body=templateText(found[0],people[p],p);
+    usedTemplate(found[0]);ta.setRangeText(body+' ',m.index,pos,'end');
+    selectFirstField(m.index,m.index+body.length);return true;
+  }
+  document.querySelector('.head').addEventListener('focusout',()=>{
+    setTimeout(()=>{
+      if(headerPinned||narrow()||!val('h-number')||!val('h-date')||!val('h-time')||!val('h-place')||invalidHeader().length)return;
+      if(document.activeElement===ta){document.body.classList.add('compact-head');syncModes();}
+    },0);
+  });
+
   const dirty = () =>
     !!(
-      ta.value.trim() ||
+      ta.value.trim() || docs.some((doc,i)=>i!==current&&doc.text.trim()) ||
       people.some(Boolean) ||
       vehicles.some(Boolean) ||
       objects.some(Boolean) ||
@@ -2297,6 +2616,7 @@
     say,
     dirty,
     state: () => ({
+      workspace:{docs:docs.map((d,i)=>i===current?{...d,text:ta.value,fields:[...must],language:lang,pos:ta.selectionStart}:d),current,previousNames},
       text: ta.value,
       people,
       vehicles,
@@ -2308,6 +2628,8 @@
     }),
     restore(state) {
       resetAuto();
+      resetWorkspace();
+      if(state.workspace)({docs,current,previousNames}=state.workspace);
       ta.value = state.text;
       people = state.people;
       vehicles = state.vehicles;
@@ -2329,7 +2651,13 @@
         const ok = (await Promise.all(PR_RELEASE.assets.map((path) => c.match(path)))).every(Boolean);
         $('ready').dataset.ok = String(ok);
         updateReady();
-        if (ok) queueCheck(0);
+        if(ok){
+          if(!ta.value.trim()&&!worker){
+            worker=new Worker('./proof-worker.js',{type:'module'});
+            worker.postMessage({type:'check',language:lang,text:' ',id:-1});
+          }
+          queueCheck(0);
+        }
       })
       .catch(() => {});
   function updateReady() {
@@ -2349,7 +2677,7 @@
   setLang(lang);
   // Handy: der Text bekommt den ganzen Bildschirm, Kopfdaten/Bausteine/Falldaten auf Abruf
   if (narrow()) document.body.classList.add('compact-head', 'hide-lib', 'hide-data');
-  else ta.focus();
+  else {document.body.classList.add('hide-data');ta.focus();}
   syncModes();
   renderPersonChoice();
   refreshInfo();

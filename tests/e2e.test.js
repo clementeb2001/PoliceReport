@@ -48,6 +48,7 @@ async function open() {
   return page;
 }
 const addPerson = async (page, name, gender, extra = {}) => {
+  if(!await page.isVisible('#p-add'))await page.click('#toggle-data');
   await page.click('#p-add');
   const i = (await page.locator('.person').count()) - 1;
   const box = page.locator('.person').nth(i);
@@ -506,10 +507,7 @@ test('own text becomes a template with case data turned into fields', async () =
   await template(page, 'Kontrolle eigen').click();
   assert.match(await page.inputValue('#text'), /wurde Muster Hans \(geb\./);
   await page.fill('#text', 'In Bern sprach Muster Hans.');
-  await page
-    .getByRole('button', { name: 'Abbrechen' })
-    .click()
-    .catch(() => {});
+
   await page.click('#to-template');
   assert.equal(await page.inputValue('#e-body'), 'In {{Ort}} sprach {{Person}}.');
   await page.context().close();
@@ -618,6 +616,82 @@ test('phone layout: full-width editor, panels on demand, @ list under the caret'
   await ctx.close();
 });
 
+
+test('review blocks invalid output and locates errors',async()=>{
+ const p=await open();p.setDefaultTimeout(4000);
+ await p.fill('#h-number','12345');await p.fill('#h-date','31.02.2026');await p.fill('#h-time','27:89');
+ await p.fill('#text','10:15 Test. 09:00 {{Ort}}. SUB9');
+ await p.click('#do-print');
+ assert.equal(await p.innerText('#print-sheet'),'');
+ assert.match(await p.innerText('#review'),/Aktenzeichen.*Datum.*Uhrzeit.*Zeitfolge/s);
+ await p.locator('#review .issue').filter({hasText:'Datum'}).first().click();
+ assert.equal(await p.evaluate(()=>document.activeElement.id),'h-date');
+ await p.fill('#h-date','29.02.2028');await p.fill('#h-time','23:59');await p.fill('#h-number','123456');
+ await p.click('#check-report');assert.match(await p.innerText('#preview'),/29.02.2028/);
+ assert.equal(await p.isVisible('#review-do-word'),true);
+ assert.deepEqual(p.errors,[]);await p.context().close();
+});
+test('template privacy, shortcuts, Tab and custom terms',async()=>{
+ const p=await open();p.setDefaultTimeout(5000);
+ await addPerson(p,'Muster Alpha','m',{Geburtsdatum:'01.02.1991',Rolle:'Zeuge',Anschrift:'Testweg'});
+ await p.fill('#text','MUSTER wurde am 01.02.1991 geboren.');await p.click('#to-template');
+ assert.equal(await p.inputValue('#e-body'),'{{Person}} wurde am {{Geburtsdatum}} geboren.');
+ await p.fill('#e-title','Neutral');await p.fill('#e-body','MUSTER erschien.');
+ const save=p.getByRole('button',{name:'Speichern',exact:true});await save.click();
+ assert.match(await p.innerText('#tpl-dialog'),/Mögliche Falldaten/);
+ await p.fill('#e-code',';anf');await p.fill('#e-body','Bei Dienstbeginn erschien {{Person}}.');await save.click();
+ assert.doesNotMatch(await p.evaluate(()=>JSON.stringify(localStorage)),/MUSTER|01\.02\.1991/);
+ await p.fill('#text','');await p.keyboard.type(';anf ');assert.equal(await p.inputValue('#text'),'Bei Dienstbeginn erschien Muster Alpha. ');
+ await p.fill('#text','Bei Dienst');await p.keyboard.press('Tab');assert.equal(await p.inputValue('#text'),'Bei Dienstbeginn erschien Muster Alpha.');
+ await p.fill('#text','');await p.keyboard.type('SUB1.N SUB1.V SUB1.R SUB1.A SUB1.G SUB1.P ');
+ assert.match(await p.inputValue('#text'),/^Muster Alpha Zeuge Testweg 01.02.1991 Muster Alpha, geb\./);
+ await p.click('#lexicon');await p.fill('#terms','Fharzeug');await p.click('#save-words');await p.fill('#text','Fharzeug');await p.keyboard.press('Space');assert.equal(await p.inputValue('#text'),'Fharzeug ');
+ assert.deepEqual(p.errors,[]);await p.context().close();
+});
+test('document changes, quote protection, encrypted history and reset',async()=>{
+ const p=await open();p.setDefaultTimeout(5000);
+ await addPerson(p,'Muster Alpha');await p.fill('#text','Muster Alpha. „Muster Alpha.“');
+ await p.click('#doc-add');await p.fill('#doc-title','Zweites');await p.click('#doc-ok');
+ await p.fill('#text','SUB1');assert.equal(await p.inputValue('#text'),'Muster Alpha');
+ await p.fill('#p-name-0','Muster Beta');await p.keyboard.press('Tab');await p.click('#apply-links');
+ assert.equal(await p.inputValue('#text'),'Muster Beta');
+ await p.click('#docs button');assert.equal(await p.inputValue('#text'),'Muster Beta. „Muster Alpha.“');
+ await p.click('#draft');await p.fill('#password','Fiktiver-Test-456');await p.click('#unlock');
+ await p.waitForFunction(()=>document.querySelector('#draft').textContent.includes('gesichert'));
+ assert.doesNotMatch(await p.evaluate(()=>JSON.stringify(localStorage)),/Muster|Alpha|Beta|Zweites/);
+ await p.reload();await p.click('#draft');await p.fill('#password','Fiktiver-Test-456');await p.click('#unlock');
+ await p.getByText('Zweites',{exact:true}).click();assert.equal(await p.inputValue('#text'),'Muster Beta');
+ await p.click('#history');await p.click('#versions summary');await p.click('#versions details button');assert.equal(await p.inputValue('#text'),'Muster Alpha');
+ await p.click('#new-report');assert.equal(await p.inputValue('#text'),'');assert.equal(await p.locator('#docs [aria-pressed]').count(),1);
+ assert.deepEqual(p.errors,[]);await p.context().close();
+});
+test('no implication of a successful call',()=>{
+ const a=require('../amtsstil.js'),g=require('../schutz.js');
+ const t='Wir riefen den Zeugen an. Er nahm nicht ab.';
+ assert.doesNotMatch(JSON.stringify(a.amtsHints(t,'de')),/Kontakt aufgenommen/);
+ assert.ok(g.changedFacts(t,'Wir nahmen Kontakt mit dem Zeugen auf. Er nahm nicht ab.',{lang:'de'}));
+});
+
+test('online writing and local checks do not transmit case content',async()=>{
+  const ctx=await browser.newContext();
+  const p=await ctx.newPage();
+  await p.goto(base);await p.waitForSelector('#ready[data-ok=true]');await p.reload();
+  await p.waitForSelector('#ready[data-ok=true]');
+  const requests=[];
+  ctx.on('request',r=>requests.push([r.method(),r.url(),r.postData(),JSON.stringify(r.headers())]));
+  p.on('websocket',s=>requests.push(['ws',s.url()]));
+  await addPerson(p,'FiktivkennungXQ Alpha');
+  await p.fill('#text','SUB1 erschien um 10:15.');
+  await p.click('#doc-add');await p.fill('#doc-title','Zweitschrift');await p.click('#doc-ok');
+  await p.fill('#text','FiktivkennungXQ');await p.click('#check-report');await p.keyboard.press('Escape');
+  await p.click('#history');await p.click('#checkpoint');await p.waitForTimeout(600);
+  assert.doesNotMatch(JSON.stringify(requests),/FiktivkennungXQ|Zweitschrift/);
+  for(const [method,url,body] of requests){
+    assert.equal(method,'GET');assert.equal(body,null);assert.ok(url.startsWith(base)&&!url.includes('?Fiktiv'));
+  }
+  assert.doesNotMatch(await p.evaluate(()=>JSON.stringify(localStorage)),/FiktivkennungXQ|Zweitschrift/);
+  await ctx.close();
+});
 test('offline test: keep last', async () => {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();

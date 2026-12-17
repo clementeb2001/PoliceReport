@@ -36,18 +36,27 @@
         navigator.serviceWorker.controller.postMessage('prepare-local-model', [channel.port2]);
       });
     }
+    let idleWorker,expiry;
+    function discard(){clearTimeout(expiry);idleWorker?.terminate();idleWorker=null;}
+    window.addEventListener('pagehide',discard);
+    window.addEventListener('pr-reset',discard);
     function localSession(system, progress, signal) {
-      const worker = new Worker('./local-model.js?v=' + PR_RELEASE.v);
+      clearTimeout(expiry);
+      let reusable=false;
+      const worker = idleWorker || new Worker('./local-model.js?v=' + PR_RELEASE.v);
+      idleWorker=null;
       return {
         destroy() {
-          worker.terminate();
+          worker.onmessage=worker.onerror=null;
+          if(!reusable){worker.terminate();return;}
+          idleWorker=worker;expiry=setTimeout(discard,90000);
         },
         prompt(text) {
           return new Promise((resolve, reject) => {
             const finish = (error, result) => {
               clearTimeout(timer);
               if (error) reject(new Error(error));
-              else resolve(result);
+              else {reusable=true;resolve(result);}
             };
             const timer = setTimeout(() => finish('timeout'), 300000);
             signal.addEventListener('abort', () => finish('closed'), { once: true });
@@ -119,7 +128,7 @@
           )
         )
           return;
-        await caches.delete(packCache);
+        discard();await caches.delete(packCache);
         d.close();
       };
       const valid = original.length > 0 && original.length <= 3000;

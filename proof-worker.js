@@ -83,6 +83,7 @@ function matchText(text, base, lang, e) {
     })
     .filter(Boolean);
 }
+let paragraphs = new Map();
 let queue = Promise.resolve();
 self.onmessage = ({ data }) => {
   queue = queue.then(() => handle(data)).catch(() => {});
@@ -92,6 +93,7 @@ async function handle(data) {
   let { id, text, language, fallback } = data;
   try {
     await initialize();
+    const next=new Map();
     const matches = [],
       counts = {},
       segments =
@@ -100,7 +102,7 @@ async function handle(data) {
               text: m[0],
               start: m.index
             }))
-          : [{ text, start: 0 }];
+          : Array.from(text.matchAll(/[^\n]+/g),m=>({text:m[0],start:m.index}));
     for (const s of segments) {
       let lang = language;
       if (lang === 'auto') {
@@ -109,8 +111,12 @@ async function handle(data) {
       }
       const e = await engine(lang);
       counts[lang] = e.active_rule_count();
-      matches.push(...matchText(s.text, s.start, lang, e));
+      const key=lang+'|'+s.text;
+      const list=next.get(key)||paragraphs.get(key)||matchText(s.text,0,lang,e);
+      next.set(key,list);
+      for(const m of list)matches.push({...m,start:m.start+s.start,end:m.end+s.start});
     }
+    paragraphs=next;
     matches.sort((a, b) => a.start - b.start || a.end - b.end);
     self.postMessage({ id, matches, counts });
   } catch (e) {
