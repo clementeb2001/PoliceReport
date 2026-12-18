@@ -210,3 +210,31 @@ test('handover frames: round trip, checksum and shape check', async () => {
   assert.equal(U.valid({ text: 1 }), false);
   assert.equal(U.valid(state), true);
 });
+
+test('handover file: only the paired device opens it, tampering is detected', async () => {
+  const U = require('../uebergabe.js');
+  const state = {
+    text: 'Bericht für den Laptop',
+    people: [],
+    vehicles: [],
+    objects: [],
+    lang: 'de',
+    fields: [],
+    header: []
+  };
+  const p = U.newPair();
+  assert.deepEqual(U.pairCode(p.code).raw, p.raw);
+  assert.equal(U.pairCode('PRK1|x|y'), null);
+  const mine = await U.pairKey(p.id, p.raw),
+    other = U.newPair();
+  const file = await U.seal(state, mine);
+  assert.doesNotMatch(file, /Bericht für/);
+  assert.deepEqual(await U.unseal(file, await U.pairKey(p.id, p.raw)), state);
+  await assert.rejects(U.unseal(file, await U.pairKey(other.id, other.raw)), /pair/);
+  await assert.rejects(U.unseal(file, await U.pairKey(p.id, other.raw)), /broken/);
+  await assert.rejects(U.unseal(file, null), /pair/);
+  await assert.rejects(U.unseal('hallo', mine), /format/);
+  const line = file.split('\n')[1];
+  const bad = file.replace(line, line.slice(0, -4) + (line.endsWith('AAAA') ? 'BBBB' : 'AAAA'));
+  await assert.rejects(U.unseal(bad, mine), /broken/);
+});
