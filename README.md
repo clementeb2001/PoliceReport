@@ -4,7 +4,7 @@ Persönliches Hilfsmittel zum **schnellen Schreiben von Protokollen** (Deutsch u
 
 Live: https://clementeb2001.github.io/PoliceReport/
 
-## Neuer Schreibplatz ab Version 2.0 (v60)
+## Neuer Schreibplatz ab Version 2.0 (ab v60)
 
 Der Bericht bleibt ein Klartextdokument. Die linke Leiste öffnet Kopfdaten, Bausteine, Falldaten, Fokus und Prüfung. Auf großen Bildschirmen zeigt ein kurzer Mauszeigerstopp die geschlossene Seitenleiste an. Klicken hält sie offen. Über das Mond- oder Sonnensymbol wechselst du zwischen heller und dunkler Darstellung.
 

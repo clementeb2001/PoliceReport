@@ -1735,6 +1735,9 @@
           e.clientX >= r.left - 1 && e.clientX <= r.right + 1 && e.clientY >= r.top - 3 && e.clientY <= r.bottom + 5
       );
     });
+    if(!target&&!keyboard&&ta.selectionStart===ta.selectionEnd&&marksList.some(n=>pos>+n.dataset.start&&pos<+n.dataset.end)){
+      return openQuick(e,true);
+    }
     if (!target) {
       hideQuick();
       return;
@@ -1825,11 +1828,13 @@
   document.addEventListener(
     'scroll',
     (e) => {
-      if (e.target===ta||e.target===document) hideQuick();
+      if(e.target===ta)hideQuick();
     },
     true
   );
   window.addEventListener('resize', hideQuick);
+  window.addEventListener('wheel',e=>{if(!quick.contains(e.target))hideQuick();},{passive:true});
+  window.addEventListener('touchmove',e=>{if(!quick.contains(e.target))hideQuick();},{passive:true});
 
   function clearFixes() {
     $('undo-ai').hidden = true;

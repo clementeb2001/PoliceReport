@@ -276,7 +276,7 @@ test('axe finds no violations (light and dark)', async () => {
   await page.evaluate(axe);
   const r = await page.evaluate(() => axe.run(document, { runOnly: ['wcag2a', 'wcag2aa'] }));
   assert.deepEqual(
-    r.violations.map((v) => v.id),
+    r.violations.map(v=>[v.id,v.nodes.map(n=>[n.target,n.failureSummary])]),
     []
   );
   await page.context().close();
