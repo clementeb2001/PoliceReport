@@ -172,16 +172,30 @@
       for (let i = start; i < end; i++) if (unquoted[i] !== '\n') unquoted[i] = ' ';
     const body = unquoted.join('').replace(/\{\{[^{}\n]+\}\}/gu, (m) => ' '.repeat(m.length));
     function completeness(trigger, detail, message) {
-      if (detail.test(body)) return;
-      for (const m of body.matchAll(trigger)) {
+      const seen = new Set();
+      const anchors = [...body.matchAll(trigger)];
+      for (const [i, m] of anchors.entries()) {
+        const pos = m.index;
+        const prior = anchors[i-1], next = anchors[i+1];
+        const from = Math.max(body.lastIndexOf('\n', pos) + 1, pos - 450,
+          prior ? prior.index + prior[0].length : 0);
+        const fragment = body.slice(from, pos);
+        const start = from + Math.max(fragment.lastIndexOf('. '), fragment.lastIndexOf('! '), fragment.lastIndexOf('? ')) + 1;
+        const end = Math.min(next?.index ?? body.length, pos + 500);
+        const contextAfter = body.slice(pos, end).split(/\n\s*\n/u)[0].split(/\n/).slice(0,2).join('\n');
+        const section = body.slice(start, pos) + contextAfter;
+        if (detail.test(section)) continue;
+        const key = m[0].toLowerCase() + '|' + section.trim().split(/[.!?\n]/)[0].trim();
+        if (seen.has(key)) continue;
         const before = body.slice(Math.max(0, m.index - 90), m.index);
         const after = body.slice(m.index + m[0].length, m.index + m[0].length + 45);
         const context = (before.split(/[.!?\n;]/).pop() || '') + m[0] + (after.split(/[.!?\n;]/)[0] || '');
         // Avoid obvious negated, planned or hypothetical measures. Ambiguity is
         // still possible; a hint is never evidence that a measure occurred.
         if (lang === 'de'
-          ? /\b(?:nicht|kein(?:e[nmrs]?)?|weder|gegebenenfalls|würde[n]?|soll(?:te[n]?)?)\b/iu.test(context)
-          : /\b(?:aucun(?:e|es|s)?|jamais|pas|sans|éventuellement|pourrait|devrait)\b/iu.test(context)) continue;
+          ? /\b(?:nicht(?! nur)|niemals|kein(?:e[nmrs]?)?|weder|gegebenenfalls|würde[n]?|soll(?:te[n]?)?)\b/iu.test(context)
+          : /\b(?:nullement|aucun(?:e|es|s)?|jamais|pas|sans|éventuellement|pourrait|devrait)\b/iu.test(context)) continue;
+        seen.add(key);
         hits.push({
           original: source.slice(m.index, m.index + m[0].length),
           start: m.index,
@@ -191,7 +205,7 @@
           advisory: true,
           suggestions: []
         });
-        break;
+        if (seen.size >= 12) break;
       }
     }
     if (lang === 'de') {
@@ -202,7 +216,7 @@
       );
       completeness(
         /\b(?:Diebstahl|Ladendiebstahl|entwendet(?:e[nrms]?)?|gestohlen(?:e[nrms]?)?)\b/giu,
-        /(?:\d[\d.,\s]*\s*(?:€|EUR\b|Euro\b)|\b(?:Warenwert|Schadenswert|Kaufpreis|Wert)\b[^.!?\n]{0,40}\b(?:unbekannt|nicht bekannt|nicht feststellbar|nicht bezifferbar|offen|nicht ermittelbar)\b)/iu,
+        /(?:\d[\d., \u00a0]{0,20}(?:€|EUR\b|Euro\b)|\b(?:Warenwert|Schadenswert|Kaufpreis|Wert)\b[^.!?\n]{0,40}\b(?:unbekannt|nicht bekannt|nicht feststellbar|nicht bezifferbar|offen|nicht ermittelbar)\b)/iu,
         'Mögliche Lücke: Ist der Wert der entwendeten Gegenstände angegeben oder als unbekannt dokumentiert?'
       );
       completeness(
@@ -223,7 +237,7 @@
       );
       completeness(
         /(?<!\p{L})(?:vol à l[’']étalage|vol|dérobé(?:e|s|es)?|volé(?:e|s|es)?)(?!\p{L})/giu,
-        /(?:\d[\d.,\s]*\s*(?:€|EUR\b|euros?\b)|\b(?:valeur|montant|prix)\b[^.!?\n]{0,45}(?:inconnu(?:e)?|indéterminé(?:e)?|non (?:déterminé|chiffré|communiqué)(?:e)?))/iu,
+        /(?:\d[\d., \u00a0]{0,20}(?:€|EUR\b|euros?\b)|\b(?:valeur|montant|prix)\b[^.!?\n]{0,45}(?:inconnu(?:e)?|indéterminé(?:e)?|non (?:déterminé|chiffré|communiqué)(?:e)?))/iu,
         'Information à vérifier : la valeur des objets dérobés est-elle indiquée ou signalée comme inconnue ?'
       );
       completeness(
@@ -238,6 +252,33 @@
       );
     }
 
+    // Compare explicit references only. Never infer that two unrelated prices refer to one object.
+    const amounts = new Map();
+    for (const m of body.matchAll(/\b(GEG\d+|objet\s+n[°º]?\s*\d+|Gegenstand\s+(?:Nr\.\s*)?\d+)\s*[:–-]?\s*(?:(?:Wert|valeur)\s*[:=]?\s*)?(\d+(?:[.,]\d{1,2})?)\s*(?:€|EUR\b|euros?\b)/giu)) {
+      const key = m[1].toLowerCase().replace(/\s/g, '');
+      const amount = Number(m[2].replace(',', '.'));
+      if (amounts.has(key) && amounts.get(key) !== amount) {
+        hits.push({ start:m.index, end:m.index+m[0].length, original:m[0], kind:'facts', advisory:true, suggestions:[],
+          message:T('Unterschiedliche Beträge zum selben Gegenstand. Betrag prüfen.', 'Montants différents pour le même objet. Vérifier la valeur.') });
+      } else amounts.set(key, amount);
+    }
+    // Only compare explicitly labelled times for the same numbered event.
+    const times = new Map();
+    for (const m of body.matchAll(/(?:Eintreffen|Ankunft|Arrivée|Départ|Abfahrt)\s+(?:Nr\.?\s*|n°\s*)?\d+\s*[:–-]\s*([01]?\d|2[0-3])[:h]([0-5]\d)/giu)) {
+      const key = m[0].split(/[:–-]/)[0].trim().toLowerCase();
+      const minute = Number(m[1])*60+Number(m[2]);
+      if (times.has(key) && times.get(key)!==minute)
+        hits.push({start:m.index,end:m.index+m[0].length,original:m[0],kind:'facts',advisory:true,suggestions:[],
+          message:T('Abweichende Uhrzeiten für denselben Eintrag. Zeit und Tag prüfen.', 'Heures différentes pour la même entrée. Vérifier le jour et l’heure.')});
+      else times.set(key,minute);
+    }
+    for (const m of body.matchAll(/(?:^|\n)(\d{1,3})[ \t]+(?:Gegenstände|objets)[ \t]*:[ \t]*((?:\n[ \t]*(?:[-•]|\d+[.)])[ \t]+[^\n]+)+)/giu)) {
+      const count=m[2].split('\n').length-1;
+      if (Number(m[1])===count) continue;
+      const start=m.index+(m[0].startsWith('\n')?1:0);
+      hits.push({start,end:start+m[1].length,original:m[1],kind:'facts',advisory:true,suggestions:[],
+        message:T('Anzahl prüfen. Erkannte Listenpunkte: ', 'Vérifier le nombre. Éléments de liste détectés : ')+count});
+    }
     const amts = typeof module !== 'undefined' && module.exports ? require('./amtsstil.js') : root.PRAmts;
     const base = hits.slice();
     if (amts)

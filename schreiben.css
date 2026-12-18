@@ -2233,3 +2233,23 @@ body.reviewing #assistant {
   gap: 8px;
   margin: 6px 0 4px;
 }
+
+/* Shared typography keeps the editor and its underline overlay aligned. */
+@media screen {
+  body .ed-wrap #text, body .ed-wrap #marks, body.reviewing .ed-wrap #text {
+    font-family: var(--face, Arial), sans-serif;
+    line-height: var(--spacing, 1.77);
+  }
+  .v3-preview {display:block;white-space:pre-wrap;overflow-wrap:anywhere;max-height:9em;overflow:auto;font:normal 14px/1.45 system-ui;padding:.45em 0;opacity:.92}
+  .pop kbd {float:right;font-size:.85em}
+  .commandbar button[hidden] {display:none}
+  dialog .v3-toggle {display:flex;align-items:center;gap:10px;margin:9px 0}
+  .v3-toggle input {width:auto;flex:none;margin:0}
+  #options3 select,#draft-slot {display:block;width:100%;margin:4px 0 12px}
+  #options3, #word-parts {width:min(490px,94vw);max-height:85dvh;overflow:auto}
+}
+@media screen and (min-width:1100px) {
+  body.hide-data:not(.hide-lib,.reviewing,.hide-focus) .main {grid-template-columns:var(--rail,280px) minmax(0,1fr)}
+  body.hide-lib:not(.hide-data,.reviewing,.hide-focus) .main {grid-template-columns:minmax(0,1fr) var(--rail,280px)}
+  body:not(.hide-data,.hide-lib,.reviewing,.hide-focus) .main {grid-template-columns:min(var(--rail),24vw) minmax(0,1fr) min(var(--rail),24vw)}
+}

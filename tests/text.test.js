@@ -266,3 +266,21 @@ test('advisory completeness checks in German and French never suggest replacemen
   assert.equal(hints('Die Ware wurde gestohlen. Die Ware wurde gestohlen.').length, 1);
   assert.equal(hints('Wir trafen am Einsatzort ein.').length, 0);
 });
+
+test('3.0: separate incomplete measures and compare amounts only under explicit references', () => {
+  const hints = (s,l='de') => H.reportHints(s,l).filter(x=>x.advisory);
+  const a = 'Das Telefon wurde beschlagnahmt und übergeben.\nDer Schlüssel wurde beschlagnahmt.';
+  assert.deepEqual(hints(a).map(x=>x.start),[a.lastIndexOf('beschlagnahmt')]);
+  assert.equal(hints('Le téléphone a été saisi et déposé.\nLe sac a été saisi.', 'fr').length,1);
+  assert.equal(hints('GEG1: 20 €. GEG1: 25 €').length,1);
+  assert.equal(hints('GEG1: 20 €. GEG2: 25 €').length,0);
+  assert.equal(hints('GEG1: 20 €. GEG1: 20,00 EUR').length,0);
+});
+
+test('3.0: explicit event identifiers and numbered object lists', () => {
+  const hints = (s,l='de') => H.reportHints(s,l).filter(x=>x.advisory);
+  assert.equal(hints('Ankunft 1: 13:15. Ankunft 1: 13:45.').length,1);
+  assert.equal(hints('Ankunft 1: 13:15. Ankunft 2: 13:45.').length,0);
+  assert.equal(hints('3 Gegenstände:\n- A\n- B').length,1);
+  assert.equal(hints('2 objets :\n1. A\n2. B','fr').length,0);
+});

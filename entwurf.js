@@ -4,7 +4,9 @@
 (function (root) {
   function attach(app) {
     const { $, el, T, dialog, ta, say, dirty } = app;
-    const draftKey = 'pr.encrypted.1';
+    let slot = 1;
+    const storageKey = n => 'pr.encrypted.' + n;
+    let draftKey = storageKey(slot);
     const enc = new TextEncoder();
     let activeKey = null,
       salt = null,
@@ -27,6 +29,7 @@
       seq++;
       activeKey = null;
       baseline = null;
+      $('draft').title = '';
       $('draft').textContent = T('Entwurf', 'Brouillon');
     }
     async function saveDraft(id) {
@@ -36,11 +39,15 @@
         const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, activeKey, enc.encode(snapshot()));
         if (id !== seq) return;
         if (localStorage.getItem(draftKey) !== baseline) throw Error();
-        const blob = JSON.stringify({ s: [...salt], iv: [...iv], data: [...new Uint8Array(data)] });
+        const blob = JSON.stringify({ at: Date.now(), s: [...salt], iv: [...iv], data: [...new Uint8Array(data)] });
         localStorage.setItem(draftKey, blob);
         baseline = blob;
+        await app.protect();
+        if (id !== seq) return;
         $('draft').textContent = T('Entwurf gesichert', 'Brouillon enregistré');
+        $('draft').title = T('Platz ', 'Emplacement ') + slot + ' · ' + new Date().toLocaleTimeString();
       } catch {
+        if (id !== seq) return;
         stopDraft();
         $('draft').textContent = T('Sicherung fehlgeschlagen', 'Échec de sauvegarde');
       }
@@ -56,10 +63,28 @@
       document.addEventListener(event, (e) => {
         if (e.target.closest('.head,.data,#text,#tpl-person,#lang-de,#lang-fr')) schedule();
       });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && activeKey) saveDraft(++seq);
+    });
     $('draft').onclick = () => {
       const d = dialog('draft-dialog', T('Entwurf', 'Brouillon'));
       let record;
+      const picker = el('select', { id: 'draft-slot' });
+      const refreshSlots = () => {
+        picker.replaceChildren();
+        for (let n = 1; n <= 5; n++) {
+          const raw = localStorage.getItem(storageKey(n));
+          let at;
+          try { at = JSON.parse(raw)?.at; } catch {}
+          const label = !raw ? T('frei', 'libre') : at ? new Date(at).toLocaleString(langCode()) : T('belegt', 'occupé');
+          picker.append(new Option(n + ' · ' + label, n));
+        }
+        picker.value = slot;
+        picker.disabled = !!activeKey;
+      };
+      const langCode = () => T('de', 'fr');
       try {
+        refreshSlots();
         record = localStorage.getItem(draftKey);
       } catch {
         return say(T('Speicher gesperrt.', 'Stockage bloqué.'));
@@ -79,25 +104,41 @@
         el('h2', { text: T('Lokaler Entwurf', 'Brouillon local') }),
         el('p', {
           text: T(
-            'Ein verschlüsselter Speicherplatz in diesem Browser. Mindestens 12 Zeichen. Ohne Passwort ist keine Wiederherstellung möglich.',
-            'Un brouillon chiffré dans ce navigateur. Au moins 12 caractères. Restauration impossible sans mot de passe.'
+            'Fünf getrennte, verschlüsselte Entwürfe. Zum Wechseln die aktive Sicherung beenden. Mindestens 12 Zeichen. Ohne Passwort ist keine Wiederherstellung möglich.',
+            'Cinq brouillons chiffrés. Arrêtez la sauvegarde active pour changer. Au moins 12 caractères. Restauration impossible sans mot de passe.'
           )
         }),
+        el('label', {}, T('Speicherplatz', 'Emplacement'), picker),
         note
       );
+      d.append(el('p', {class:'muted small', text:T(
+        'Ohne Passwort öffnet dieser Browser die letzte Sitzung automatisch. Nach erfolgreicher Passwortsicherung bleibt diese Wiederherstellung bis zum nächsten neuen Protokoll aus. Nach „Sicherung beenden“ sind weitere Änderungen ungesichert.',
+        'Sans mot de passe, ce navigateur rouvre la dernière session. Après une sauvegarde par mot de passe, cette restauration est suspendue jusqu’au prochain nouveau rapport. Après l’arrêt, les changements ne sont plus enregistrés.'
+      )}));
       if (!activeKey) d.append(el('label', {}, T('Passwort', 'Mot de passe'), pass), action);
       else
         d.append(
           el('button', {
             text: T('Sicherung beenden', 'Arrêter la sauvegarde'),
-            onclick: () => {
+            onclick: async () => {
+              if (activeKey) await saveDraft(++seq);
+              if (!activeKey) return d.close();
               stopDraft();
               d.close();
             }
           })
         );
-      if (record)
-        d.append(
+      picker.onchange = () => {
+        if (activeKey || action.disabled) return;
+        slot = Number(picker.value);
+        draftKey = storageKey(slot);
+        record = localStorage.getItem(draftKey);
+        pass.value = '';
+        note.textContent = '';
+        action.textContent = record ? T('Wiederherstellen', 'Restaurer') : T('Automatisch sichern', 'Sauvegarde automatique');
+        erase.hidden = !record;
+      };
+      const erase = 
           el('button', {
             id: 'erase',
             class: 'ghost',
@@ -112,8 +153,9 @@
                 d.close();
               }
             }
-          })
-        );
+          });
+      erase.hidden = !record;
+      d.append(erase);
       d.append(el('button', { class: 'ghost', text: T('Schließen', 'Fermer'), onclick: () => d.close() }));
       d.onclose = () => {
         pass.value = '';
@@ -125,7 +167,7 @@
           return;
         }
         if (record && dirty() && !confirm(T('Aktuelle Eingaben ersetzen?', 'Remplacer le contenu actuel ?'))) return;
-        action.disabled = true;
+        picker.disabled = erase.disabled = action.disabled = true;
         try {
           const saved = JSON.parse(record);
           const s = saved ? new Uint8Array(saved.s) : crypto.getRandomValues(new Uint8Array(16));
@@ -151,7 +193,7 @@
           await saveDraft(++seq);
         } catch {
           note.textContent = T('Passwort oder Entwurf prüfen.', 'Vérifiez le mot de passe ou le brouillon.');
-          action.disabled = false;
+          picker.disabled = erase.disabled = action.disabled = false;
         }
       };
       d.showModal();
