@@ -965,6 +965,61 @@ test('handover: QR codes from one device restore the report on the other', async
   await receiver.context().close();
 });
 
+test('handover file: pair once by QR, then the file opens only on the paired device', async () => {
+  const fakeCamera = (page, img) =>
+    page.evaluate((src) => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 560;
+      const ctx = c.getContext('2d');
+      const pic = Object.assign(new Image(), { src });
+      setInterval(() => pic.complete && ctx.drawImage(pic, 0, 0), 100);
+      const stream = c.captureStream(10);
+      navigator.mediaDevices.getUserMedia = async () => stream;
+    }, img);
+  const phone = await open(),
+    laptop = await open(),
+    stranger = await open();
+  await laptop.click('#handover');
+  await laptop.click('#handover-pair');
+  await laptop.click('#handover-pair-show');
+  await laptop.waitForSelector('#handover-qr');
+  const code = await laptop.evaluate(() => document.querySelector('#handover-qr').toDataURL());
+  await fakeCamera(phone, code);
+  await phone.click('#handover');
+  await phone.click('#handover-pair');
+  await phone.click('#handover-pair-scan');
+  await phone.waitForSelector('text=Die Geräte sind gekoppelt', { timeout: 15000 });
+  await phone.keyboard.press('Escape');
+  await laptop.keyboard.press('Escape');
+
+  await phone.fill('#text', 'Vertraulicher Bericht vom Handy');
+  await phone.click('#handover');
+  await phone.click('#handover-file-send');
+  const [download] = await Promise.all([phone.waitForEvent('download'), phone.click('#handover-save')]);
+  const file = await download.path();
+  assert.match(download.suggestedFilename(), /^PoliceReport-Uebergabe-.*\.txt$/);
+  assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /Vertraulich/);
+
+  for (const [page, ok] of [
+    [laptop, true],
+    [stranger, false]
+  ]) {
+    await page.click('#handover');
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('#handover-file-open')]);
+    await chooser.setFiles(file);
+    if (ok)
+      await page.waitForFunction(() => document.querySelector('#text').value === 'Vertraulicher Bericht vom Handy');
+    else {
+      await page.waitForSelector('text=nicht von einem gekoppelten Gerät');
+      assert.equal(await page.inputValue('#text'), '');
+    }
+  }
+  for (const page of [phone, laptop, stranger]) {
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  }
+});
+
 test('offline test: keep last', async () => {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
