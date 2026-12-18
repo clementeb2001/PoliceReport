@@ -24,6 +24,10 @@
     }
   };
   let lang = 'de';
+  const prefs = { face:'Arial', spacing:'1.77', width:280, size:17, clean:false, rich:false, learn:false, hidden:[], ...LS.get('pr.view3',{}) };
+  const usage = new Map();
+  for (const pair of [].concat(LS.get('pr.frequency3',[]))) if (Array.isArray(pair) && Number.isSafeInteger(pair[1])) usage.set(pair[0],pair[1]);
+  const frequency = t => prefs.learn ? usage.get(lang+'|'+t.id) || 0 : 0;
   const T = (de, fr) => (lang === 'de' ? de : fr);
 
   // ---------- Zustand (nur Arbeitsspeicher) ----------
@@ -264,6 +268,30 @@
     );
     return out;
   }
+  const fold = value => value.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replaceAll('ß','ss');
+  function closePrefix(word, q) {
+    if (q.length < 4 || q.length > 40 || word.length < q.length-1) return false;
+    let i = 0;
+    while (i < q.length && word[i] === q[i]) i++;
+    if (i === q.length) return true;
+    return word.slice(i+1).startsWith(q.slice(i+1)) || word.slice(i).startsWith(q.slice(i+1)) ||
+      word.slice(i+1).startsWith(q.slice(i)) ||
+      (word[i] === q[i+1] && word[i+1] === q[i] && word.slice(i+2).startsWith(q.slice(i+2)));
+  }
+  function searchRank(t, query) {
+    const q = fold(query.trim()).replace(/^;/,'');
+    if (!q) return 0;
+    const title = fold(t.title), code = t.shortcut || '';
+    if (code === q || title === q) return 0;
+    if (title.startsWith(q) || code.startsWith(q)) return 1;
+    if (title.includes(q)) return 2;
+    if (fold(t.body).includes(q)) return 3;
+    return [code,...title.split(/[^\p{L}\d]+/u)].some(w=>closePrefix(w,q)) ? 4 : Infinity;
+  }
+  function searchItems(items, q, get) {
+    return items.map(x=>[x,searchRank(get(x),q)]).filter(x=>Number.isFinite(x[1]))
+      .sort((a,b)=>a[1]-b[1]).map(x=>x[0]);
+  }
   function slashItems() {
     return relevant().map((t) => ({ label: t.title, template: t }));
   }
@@ -285,6 +313,14 @@
     }
     popItems.slice(0, 40).forEach((it, i) => {
       const li = el('li', { role: 'option', id: 'pop-' + i, 'aria-selected': String(i === popIndex), text: it.label });
+      if (it.template) {
+        if (it.template.shortcut) li.append(el('kbd',{text:' ;'+it.template.shortcut}));
+        if (i===popIndex) {
+          const preview=el('span',{class:'v3-preview',text:it.template.body});
+          
+          li.append(preview);
+        }
+      }
       li.onmousedown = (e) => {
         e.preventDefault();
         choose(i);
@@ -357,7 +393,7 @@
     let m = /(?:^|[\s(])@([^\s@]{0,24})$/.exec(before);
     let kind = '@';
     if (!m) {
-      m = /(?:^|\n)\/([^\s/]{0,24})$/.exec(before);
+      m = /(?:^|\s)\/([^\s/]{0,40})$/.exec(before);
       kind = '/';
     }
     if (!m) return closePop();
@@ -365,8 +401,9 @@
     popKind = kind;
     popStart = pos - q.length - 1;
     const base = kind === '@' ? atItems() : slashItems();
-    popItems = base.filter((it) => !q || it.label.toLowerCase().includes(q));
-    if (q) {
+    popItems = kind === '/' ? searchItems(base,q,it=>it.template) : base.filter((it) => !q || it.label.toLowerCase().includes(q));
+    if (kind === '/') popIndex = 0;
+    if (q && kind === '@') {
       const rank = (it) => (it.label.toLowerCase().startsWith(q) ? 0 : 1);
       popItems.sort((a, b) => rank(a) - rank(b));
       const key = '@' + q,
@@ -496,7 +533,7 @@
       (a, b) =>
         favourites.has(b.id) - favourites.has(a.id) ||
         (counts.get(b.id) || 0) - (counts.get(a.id) || 0) ||
-        stringsAlike(a.title, b.title)
+        frequency(b) - frequency(a) || stringsAlike(a.title, b.title)
     );
   function renderChips() {
     const box = $('tpl-chips');
@@ -529,11 +566,7 @@
   function renderLibrary() {
     renderChips();
     const q = search.toLowerCase();
-    const list = sortedTemplates().filter(
-      (t) =>
-        (!activeCat || t.category === activeCat) &&
-        (!q || (t.title + ' ' + t.body + ' ;' + (t.shortcut || '')).toLowerCase().includes(q))
-    );
+    const list = searchItems(sortedTemplates().filter(t=>!activeCat || t.category===activeCat),q,t=>t);
     const ul = $('tpl-list');
     ul.replaceChildren();
     for (const t of list) {
@@ -1278,7 +1311,13 @@
     const text = checkedOutput();
     if (text === null) return;
     try {
-      await navigator.clipboard.writeText(text);
+      const plain = prefs.clean ? text.replace(/[ \t]+$/gm,'').replace(/\n{3,}/g,'\n\n') : text;
+      if (prefs.rich && navigator.clipboard.write && window.ClipboardItem) {
+        const node=el('div',{text:plain});
+        Object.assign(node.style,{whiteSpace:'pre-wrap',fontFamily:prefs.face,lineHeight:prefs.spacing});
+        await navigator.clipboard.write([new ClipboardItem({'text/plain':new Blob([plain],{type:'text/plain'}),
+          'text/html':new Blob([node.outerHTML],{type:'text/html'})})]);
+      } else await navigator.clipboard.writeText(plain);
       say(T('Text kopiert.', 'Texte copié.'));
     } catch {
       say(T('Kopieren nicht möglich.', 'Copie impossible.'));
@@ -1297,7 +1336,7 @@
       place: ctx().place
     });
   const signLine = () => (ctx().officer ? T('Amtierende(r): ', 'Agent(e) : ') + ctx().officer : '');
-  const buildDocx = (text) => PRWord.buildDocx(text, headerLines(), signLine());
+  const buildDocx = (text) => PRWord.buildDocx(text, headerLines(), signLine(), prefs);
   $('do-word').onclick = async () => {
     const text = checkedOutput();
     if (text === null) return;
@@ -1407,8 +1446,8 @@
     '+ Fahrzeug': '+ Véhicule',
     '+ Gegenstand': '+ Objet',
     Mit: 'Utiliser',
-    'im Text einfügen. Nur mit aktivierter Entwurfssicherung bleiben Falldaten verschlüsselt erhalten.':
-      'pour insérer des données. Seule la sauvegarde activée conserve un brouillon chiffré.',
+    'im Text einfügen. Die letzte Sitzung wird ohne Passwort automatisch wieder geöffnet, sofern kein Passwortmodus aktiv ist.':
+      'pour insérer des données. La dernière session se rouvre automatiquement sauf en mode avec mot de passe.',
     'Protokolle schreiben · persönliches Hilfsmittel, nicht für den dienstlichen Einsatz ·':
       'Rédaction · outil personnel, hors usage professionnel ·',
     'TT.MM.JJJJ': 'JJ.MM.AAAA'
@@ -1435,7 +1474,7 @@
     $('lang-fr').setAttribute('aria-pressed', String(l === 'fr'));
     ta.setAttribute('lang', l);
     document.documentElement.lang = l;
-    document.title = T('PoliceReport 2.0 · Protokoll schreiben', 'PoliceReport 2.0 · Rédiger un rapport');
+    document.title = T('PoliceReport 3.0 · Protokoll schreiben', 'PoliceReport 3.0 · Rédiger un rapport');
     translateUI.forEach((fn) => fn());
     ta.placeholder = T(
       'Hier losschreiben …\n\n@ Falldaten   ·   / Bausteine   ·   Tab Ergänzung   ·   F7 Prüfung',
@@ -1956,7 +1995,7 @@
     marks.replaceChildren(fragment);
     syncMarks();
   }
-  let fontSize = 17,
+  let fontSize = prefs.size,
     applying = false;
   for (const [id, diff] of [
     ['larger', 1],
@@ -1964,6 +2003,7 @@
   ]) {
     $(id).onclick = () => {
       fontSize = Math.max(14, Math.min(26, fontSize + diff));
+      prefs.size=fontSize; LS.set('pr.view3',prefs);
       document.body.style.setProperty('--size', fontSize + 'px');
       $('smaller').disabled = fontSize === 14;
       $('larger').disabled = fontSize === 26;
@@ -2923,7 +2963,7 @@
       );
     for (const m of ta.value.matchAll(tokenRx))
       if (resolveToken(m[0]) === m[0]) here(m[0], m.index, m.index + m[0].length);
-    for (const h of reportHints(ta.value, lang).filter((h) => h.kind === 'facts' && !h.original.startsWith('{{')))
+    for (const h of reportHints(ta.value, lang).filter((h) => h.kind === 'facts' && !ignored.has([h.start,h.original,h.message].join('|')) && !h.original.startsWith('{{')))
       here(h.message, h.start, h.end);
     if (!count && text)
       d.append(
@@ -3013,6 +3053,10 @@
     acceptSuggestion();
   };
   function usedTemplate(t) {
+    if (prefs.learn) {
+      usage.set(lang+'|'+t.id,frequency(t)+1);
+      LS.set('pr.frequency3',[...usage]);
+    }
     counts.set(t.id, (counts.get(t.id) || 0) + 1);
     renderLibrary();
   }
@@ -3105,6 +3149,102 @@
     return b;
   }
   document.querySelector('.ed-head').prepend(palette);
+  function applyView() {
+    const css = document.body.style;
+    css.setProperty('--size',fontSize+'px');
+    css.setProperty('--face',prefs.face);
+    css.setProperty('--spacing',prefs.spacing);
+    css.setProperty('--rail',prefs.width+'px');
+    for (const b of palette.children) b.hidden = b.id !== 'view3' && prefs.hidden.includes(b.id);
+    syncMarks();
+  }
+  function viewSettings() {
+    const d = panel('options3',T('Schreibplatz und Ausgabe','Rédaction et export'));
+    const save = () => {
+      if (!LS.set('pr.view3',prefs)) say(T('Ansicht nur für diese Sitzung geändert.', 'Réglages temporaires.'));
+      applyView();
+    };
+    function choice(key,label,values) {
+      const field=el('select',{id:'opt-'+key});
+      for (const v of values) field.append(new Option(v,v));
+      field.value=prefs[key];
+      field.onchange=()=>{prefs[key]=field.value; save();};
+      d.append(el('label',{},label,field));
+    }
+    function toggle(label,checked,change) {
+      const input=el('input',{type:'checkbox'});
+      input.checked=checked;
+      input.onchange=()=>{change(input.checked);save();};
+      d.append(el('label',{class:'v3-toggle'},input,label));
+    }
+    choice('face',T('Schrift · Editor und Word','Police · rédaction et Word'),['Arial','Calibri','Georgia','Verdana','Courier New']);
+    choice('spacing',T('Zeilenabstand','Interligne'),['1.25','1.5','1.77','2']);
+    choice('width',T('Breite der Seitenleisten (Pixel)','Largeur des panneaux (pixels)'),[240,280,320,360]);
+    toggle(T('Leere Zeilen beim Kopieren begrenzen','Limiter les lignes vides à la copie'), prefs.clean,v=>prefs.clean=v);
+    toggle(T('Mit Schriftformat kopieren','Copier avec mise en forme'),prefs.rich,v=>prefs.rich=v);
+    toggle(T('Bausteinhäufigkeit lokal merken','Mémoriser la fréquence des modèles'),prefs.learn,v=>{
+      prefs.learn=v;
+      if (!v) {usage.clear(); LS.set('pr.frequency3',[]);}
+      renderLibrary();
+    });
+    d.append(el('h3',{text:T('Werkzeugleiste','Barre d’outils')}));
+    for (const b of [...palette.children].filter(b=>b.id!=='view3')) {
+      toggle(b.title||b.textContent,!b.hidden,v=>{
+        prefs.hidden=prefs.hidden.filter(id=>id!==b.id);
+        if (!v) prefs.hidden.push(b.id);
+      });
+    }
+    finishPanel(d);
+  }
+  const wordPicker = el('input',{type:'file',accept:'.docx,.dotx,.dotm',hidden:''});
+  $('tpl-file').after(wordPicker,button('word-import','Word QuickParts',()=>wordPicker.click()));
+  wordPicker.onchange=async()=>{
+    const file=wordPicker.files[0];
+    wordPicker.value='';
+    if(!file) return;
+    try {
+      if (file.size>12*1024*1024) throw Error();
+      const zip=await JSZip.loadAsync(file);
+      const entry=zip.file('word/glossary/document.xml');
+      if(!entry) return say(T('Keine eingebetteten Word-Bausteine gefunden.', 'Aucun bloc Word intégré.'));
+      // Read only glossary XML. Never execute macros or follow document links.
+      const xml=await new Promise((resolve,reject)=>{
+        let size=0, parts=[];
+        const stream=entry.internalStream('uint8array');
+        stream.on('data',chunk=>{
+          size+=chunk.length;
+          if(size>4*1024*1024){stream.pause(); reject(Error());return;}
+          parts.push(chunk);
+        }).on('error',reject).on('end',()=>resolve(new Blob(parts).text())).resume();
+      });
+      if (/<!DOCTYPE/i.test(xml)) throw Error();
+      const doc=new DOMParser().parseFromString(xml,'application/xml');
+      if(doc.querySelector('parsererror')) throw Error();
+      const all=(n,tag)=>[...n.getElementsByTagNameNS('*',tag)];
+      const list=all(doc,'docPart').map(part=>{
+        const title=all(part,'name')[0]?.getAttributeNS('*','val') || all(part,'name')[0]?.getAttribute('w:val') || '';
+        const body=all(part,'p').map(p=>all(p,'t').map(n=>n.textContent).join('')).join('\n').trim();
+        return {id:uid(),title,body,category:'custom'};
+      }).filter(validT);
+      if(!list.length) throw Error();
+      const d=panel('word-parts',T('Word-Bausteine prüfen','Vérifier les blocs Word'));
+      d.append(el('p',{text:T('Nur allgemeine Texte auswählen. Speicherung unverschlüsselt im Browser. Felder und Formatierung werden nicht übernommen.','Choisir uniquement des textes généraux. Stockage local non chiffré, sans champs ni mise en forme.')}));
+      const items=list.map(t=>{
+        const check=el('input',{type:'checkbox'});
+        check.disabled=sensitive(t.body)||sensitive(t.title)||templates.some(x=>x.body===t.body);
+        d.append(el('label',{class:'v3-toggle'},check,t.title+(check.disabled?T(' · Dublette oder mögliche Falldaten',' · doublon ou données possibles'):'')),el('pre',{class:'v3-preview',text:t.body}));
+        return check;
+      });
+      d.append(button('accept-parts',T('Auswahl importieren','Importer la sélection'),()=>{
+        const chosen=list.filter((t,i)=>items[i].checked&&!items[i].disabled);
+        if (!chosen.length) return;
+        templates.push(...chosen);
+        saveTemplates();
+        d.close();
+      }));
+      finishPanel(d);
+    } catch {say(T('Word-Bausteine nicht lesbar oder Datei zu groß.', 'Blocs Word illisibles ou fichier trop volumineux.'));}
+  };
   function renderCommands() {
     $('proof').lastChild.textContent = T('Prüfung', 'Correction');
     $('proof').title = T('Schreibassistent · F7', 'Assistant de rédaction · F7');
@@ -3121,6 +3261,9 @@
       tool('changes', T('Änderungen', 'Modifications'), changes),
       tool('keys', T('Tastenkürzel', 'Raccourcis'), help, true)
     );
+    const settings = button('view3',T('Ansicht','Affichage'),viewSettings);
+    palette.append(settings);
+    applyView();
     $('replace-with').placeholder = T('Ersetzen durch', 'Remplacer par');
     $('replace-with').setAttribute('aria-label', $('replace-with').placeholder);
     $('one').textContent = T('Ersetzen', 'Remplacer');
@@ -3611,7 +3754,7 @@
     $('tpl-person').value = state.selected;
     refreshInfo();
   }
-  draft = PRDraft.attach({ $, el, T, dialog, ta, say, dirty, state: snapshot, restore: restoreState });
+  draft = PRDraft.attach({ protect: () => session.protect(), $, el, T, dialog, ta, say, dirty, state: snapshot, restore: restoreState });
   const autosave = el('span', { id: 'autosave', class: 'muted small', role: 'status' });
   $('ed-info').parentNode.append(autosave);
   session = PRSession.attach({

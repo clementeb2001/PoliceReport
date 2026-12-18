@@ -38,6 +38,7 @@
       last = '',
       timer,
       busy = Promise.resolve(),
+      protectedCase = false,
       ready = false;
     const status = app.status;
     const stamp = (at) =>
@@ -52,12 +53,12 @@
       return key;
     }
     async function write(force = false) {
-      if (!ready) return;
+      if (!ready || protectedCase) return;
       const text = JSON.stringify(app.state());
       if (!force && text === last) return;
-      last = text;
       if (!dirty()) {
         await del('state');
+        last = text;
         status.textContent = '';
         return;
       }
@@ -65,6 +66,7 @@
       const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await deviceKey(), enc.encode(text));
       const at = Date.now();
       await put('state', { iv, data, at });
+      last = text;
       status.textContent = T('✓ Gesichert ', '✓ Enregistré ') + stamp(at);
     }
     function save(force = false) {
@@ -90,9 +92,10 @@
       try {
         const saved = await get('state');
         if (saved && Date.now() - saved.at > MAX_AGE) await del('state');
-        else if (saved && !dirty()) {
+        else if (saved) {
           const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: saved.iv }, await deviceKey(), saved.data);
           const state = JSON.parse(new TextDecoder().decode(plain));
+          if (dirty()) throw new Error('conflict');
           app.restore(state);
           last = JSON.stringify(app.state());
           status.textContent = T('✓ Gesichert ', '✓ Enregistré ') + stamp(saved.at);
@@ -103,21 +106,30 @@
           );
         }
       } catch {
-        // ein unlesbarer Stand (z. B. Schlüssel gelöscht) wird verworfen
-        await del('state').catch(() => {});
+        status.textContent = T('Wiederherstellung fehlgeschlagen · keine automatische Sicherung', 'Restauration impossible · sauvegarde suspendue');
+        return;
       }
       ready = true;
       save();
     }
+    async function protect() {
+      protectedCase = true;
+      clearTimeout(timer);
+      await busy;
+      await del('state');
+      last = '';
+      status.textContent = T('Passwortmodus', 'Mode avec mot de passe');
+    }
     async function clear() {
+      protectedCase = false;
       clearTimeout(timer);
       last = '';
       status.textContent = '';
       await busy;
-      await del('state').catch(() => {});
+      try { await del('state'); ready = true; } catch { status.textContent = T('Löschen fehlgeschlagen', 'Suppression impossible'); }
     }
     restore();
-    return { save, clear, restored: () => ready };
+    return { save, protect, clear, restored: () => ready };
   }
   root.PRSession = { attach };
 })(self);

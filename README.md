@@ -1,8 +1,16 @@
-# PoliceReport 2.0
+# PoliceReport 3.0
 
 Persönliches Hilfsmittel zum **schnellen Schreiben von Protokollen** (Deutsch und Französisch). Nicht für den dienstlichen Einsatz.
 
 Live: https://clementeb2001.github.io/PoliceReport/
+
+## Version 3.0 · v67
+
+- Mit `/besch` auch nach einem Leerzeichen suchen. Pfeile wechseln die Vorschau, Enter oder Tab fügt ein, Esc schließt sie. Titel, Kürzel und Inhalt werden durchsucht. Titel und Kürzel tolerieren kleine Tippfehler.
+- Unter **Ansicht** lassen sich Schrift, Zeilenabstand, Breite der Seitenleisten am Desktop und sichtbare Werkzeuge ändern. Kopieren kann zusätzlich HTML bereitstellen und überzählige Leerzeilen entfernen. Word übernimmt Schrift und Zeilenabstand im Textkörper.
+- Die optionale lokale Nutzungshäufigkeit speichert nur Baustein-IDs mit Zähler. Ausschalten leert den Zähler. Eigene Schreibkorrekturen bleiben im Wörterbuch.
+- Unter **Sichern & Laden → Word QuickParts** lokale Word-Dateien (.docx, .dotx, .dotm bis 12 MiB) mit eingebettetem Glossar auswählen. Nur markierte Texte speichern. Keine Makros, Word-Feldfunktionen oder Formatvorlagen werden übernommen. Platzhalter und Inhalt prüfen.
+- Vier Hinweise suchen in der Nähe der jeweiligen Textstelle. Explizit nummerierte Gegenstände mit widersprüchlichen Eurobeträgen können Hinweise auslösen. Keine automatische Zuordnung freier Formulierungen. Ignorierte Hinweise bleiben an derselben Textposition auch in der Abschlusskontrolle ausgeblendet.
 
 ## Einfache Vollständigkeitsprüfung (ab v66)
 
@@ -61,7 +69,7 @@ Unter «Sichern & Laden» legst du einmal eine Sicherungsdatei fest, zum Beispie
 
 Einmal online laden und auf „Offline bereit · DE / FR“ warten. Die App lädt feste Programmdateien und prüft auf Updates. Sie versendet keine Falldaten. Bei Bedarf anschließend die Netzwerkverbindung trennen. Browser-Erweiterungen, Systemdienste, Zwischenablage, Ausdrucke und exportierte Dateien liegen außerhalb der App.
 
-Ohne aktivierte Sicherung bleiben Falldaten im Arbeitsspeicher. Unter „Entwurf“ lässt sich ein lokaler Speicherplatz mit Passwort aktivieren (AES-GCM, PBKDF2-SHA256). Nach Änderungen auf „Entwurf gesichert“ warten. Über „Entwurf“ wiederherstellen oder löschen. „Neues Protokoll“ beendet die automatische Sicherung und lässt den gesicherten Stand bestehen. Ohne Passwort oder nach Löschen der Browserdaten ist er nicht wiederherstellbar. Vorlagen, Favoriten und Kategorien werden unverschlüsselt lokal gespeichert. Keine Falldaten in Vorlagen eintragen.
+Der letzte Arbeitsstand wird verschlüsselt im Browser (IndexedDB) mit dort gespeichertem Geräteschlüssel automatisch gesichert. Wer denselben Browser benutzen kann, kann die Sitzung ohne Passwort öffnen. Beim nächsten Start nach 14 Tagen Inaktivität oder bei „Neues Protokoll“ wird die Sitzung entfernt. Für vertrauliche Entwürfe stehen fünf getrennte Passwortplätze zur Verfügung. Platz 1 verwendet das bisherige Format. Nach „Entwurf gesichert“ wird die automatische Wiederherstellung ohne Passwort für diesen Fall unterdrückt. Eine beendete Passwortsicherung lässt spätere Änderungen ungesichert. „Neues Protokoll“ behält die Passwortplätze und setzt die automatische Gerätesicherung wieder in Gang. Ohne Passwort oder nach Löschen der Browserdaten sind die Entwürfe nicht wiederherstellbar. Lokaler Speicher ist begrenzt. Nur einen Tab gleichzeitig verwenden. Vorlagen, Favoriten und Kategorien werden unverschlüsselt lokal gespeichert. Keine Falldaten in Vorlagen eintragen.
 
 ## Entwicklung
 

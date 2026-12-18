@@ -7,9 +7,9 @@
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;');
-  function para(text, { bold = false, size = 22, color = '', after = 120 } = {}) {
+  function para(text, { bold = false, size = 22, color = '', after = 120, face = 'Arial', spacing = 1.5 } = {}) {
     const rpr =
-      '<w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/>' +
+      '<w:rFonts w:ascii="'+face+'" w:hAnsi="'+face+'" w:cs="'+face+'"/>' +
       (bold ? '<w:b/>' : '') +
       (color ? '<w:color w:val="' + color + '"/>' : '') +
       '<w:sz w:val="' +
@@ -18,18 +18,20 @@
     return (
       '<w:p><w:pPr><w:spacing w:after="' +
       after +
-      '"/></w:pPr>' +
+      '" w:line="'+Math.round(spacing*240)+'" w:lineRule="auto"/></w:pPr>' +
       (text ? '<w:r><w:rPr>' + rpr + '</w:rPr><w:t xml:space="preserve">' + esc(text) + '</w:t></w:r>' : '') +
       '</w:p>'
     );
   }
   // lines: [[text, bold], …] Kopfzeilen; sign: Unterschriftszeile oder ''
-  async function buildDocx(text, lines, sign) {
+  async function buildDocx(text, lines, sign, prefs = {}) {
+    const face = ['Arial','Calibri','Verdana','Georgia','Courier New'].includes(prefs.face) ? prefs.face : 'Arial';
+    const spacing = [1.25,1.5,1.77,2].includes(+prefs.spacing) ? +prefs.spacing : 1.5;
     const zip = new JSZip();
     let body = '';
     for (const [line, bold] of lines)
       body += bold ? para(line, { bold: true, size: 28 }) : para(line, { color: '555555', after: 240 });
-    for (const line of text.split('\n')) body += para(line, { after: line ? 80 : 0 });
+    for (const line of text.split('\n')) body += para(line, { face, spacing, after: line ? 80 : 0 });
     if (sign) body += para('', {}) + para(sign, { color: '555555' });
     body +=
       '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr>';
