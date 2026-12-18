@@ -1,0 +1,123 @@
+'use strict';
+// Automatische Sicherung des laufenden Berichts auf diesem Gerät.
+// Verschlüsselt mit einem Geräteschlüssel (AES-GCM, nicht exportierbar, im IndexedDB des Browsers).
+// Wer Gerät und Browser entsperrt bedienen kann, sieht den Bericht; die Speicherdateien allein sind
+// unlesbar. Nach 14 Tagen ohne Änderung wird der Stand gelöscht, «＋ Neu» löscht ihn sofort.
+(function (root) {
+  const DB = 'policereport-session',
+    STORE = 'kv',
+    MAX_AGE = 14 * 24 * 3600 * 1000;
+  function idb(mode, fn) {
+    return new Promise((resolve, reject) => {
+      const open = indexedDB.open(DB, 1);
+      open.onupgradeneeded = () => open.result.createObjectStore(STORE);
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const db = open.result;
+        const tx = db.transaction(STORE, mode);
+        const result = fn(tx.objectStore(STORE));
+        tx.oncomplete = () => {
+          db.close();
+          resolve(result?.result);
+        };
+        tx.onerror = tx.onabort = () => {
+          db.close();
+          reject(tx.error);
+        };
+      };
+    });
+  }
+  const get = (k) => idb('readonly', (s) => s.get(k));
+  const put = (k, v) => idb('readwrite', (s) => s.put(v, k));
+  const del = (k) => idb('readwrite', (s) => s.delete(k));
+
+  function attach(app) {
+    const { T, say, dirty } = app;
+    const enc = new TextEncoder();
+    let key = null,
+      last = '',
+      timer,
+      busy = Promise.resolve(),
+      ready = false;
+    const status = app.status;
+    const stamp = (at) =>
+      new Date(at).toLocaleTimeString(app.lang() === 'fr' ? 'fr' : 'de', { hour: '2-digit', minute: '2-digit' });
+    async function deviceKey() {
+      if (key) return key;
+      key = await get('key');
+      if (!key) {
+        key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+        await put('key', key);
+      }
+      return key;
+    }
+    async function write(force = false) {
+      if (!ready) return;
+      const text = JSON.stringify(app.state());
+      if (!force && text === last) return;
+      last = text;
+      if (!dirty()) {
+        await del('state');
+        status.textContent = '';
+        return;
+      }
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await deviceKey(), enc.encode(text));
+      const at = Date.now();
+      await put('state', { iv, data, at });
+      status.textContent = T('✓ Gesichert ', '✓ Enregistré ') + stamp(at);
+    }
+    function save(force = false) {
+      busy = busy
+        .then(() => write(force))
+        .catch(() => {
+          status.textContent = T('Automatische Sicherung nicht möglich', 'Sauvegarde automatique impossible');
+        });
+      return busy;
+    }
+    function soon() {
+      clearTimeout(timer);
+      timer = setTimeout(save, 700);
+    }
+    for (const type of ['input', 'change']) document.addEventListener(type, soon, true);
+    document.addEventListener('click', soon, true);
+    // Einsatz: App geht in den Hintergrund, Bildschirm aus, Tab wird geschlossen
+    document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && save());
+    addEventListener('pagehide', () => save());
+    setInterval(save, 4000);
+
+    async function restore() {
+      try {
+        const saved = await get('state');
+        if (saved && Date.now() - saved.at > MAX_AGE) await del('state');
+        else if (saved && !dirty()) {
+          const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: saved.iv }, await deviceKey(), saved.data);
+          const state = JSON.parse(new TextDecoder().decode(plain));
+          app.restore(state);
+          last = JSON.stringify(app.state());
+          status.textContent = T('✓ Gesichert ', '✓ Enregistré ') + stamp(saved.at);
+          say(
+            T('Letzter Stand wiederhergestellt (', 'Dernier état restauré (') +
+              new Date(saved.at).toLocaleString(app.lang() === 'fr' ? 'fr' : 'de') +
+              ').'
+          );
+        }
+      } catch {
+        // ein unlesbarer Stand (z. B. Schlüssel gelöscht) wird verworfen
+        await del('state').catch(() => {});
+      }
+      ready = true;
+      save();
+    }
+    async function clear() {
+      clearTimeout(timer);
+      last = '';
+      status.textContent = '';
+      await busy;
+      await del('state').catch(() => {});
+    }
+    restore();
+    return { save, clear, restored: () => ready };
+  }
+  root.PRSession = { attach };
+})(self);

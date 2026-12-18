@@ -181,3 +181,32 @@ test('amtsstil: extended vocabulary, passive forms and no false alarms', () => {
   assert.equal(fr['nous avons interpellé l’individu'], 'il a été procédé à l’interpellation de l’individu');
   assert.deepEqual(A.amtsHints('Ci-joint le rapport.', 'fr'), []);
 });
+
+test('handover frames: round trip, checksum and shape check', async () => {
+  const U = require('../uebergabe.js');
+  const state = {
+    workspace: {
+      docs: [{ title: '', text: 'Bericht ' + 'ä'.repeat(3000), versions: [] }],
+      current: 0,
+      previousNames: []
+    },
+    text: 'Bericht über die Kontrolle. ' + 'x'.repeat(4000),
+    people: [{ name: 'Muster Max' }],
+    vehicles: [],
+    objects: [],
+    lang: 'de',
+    fields: [],
+    header: ['', '', ''],
+    selected: ''
+  };
+  const frames = await U.pack(state);
+  assert.ok(frames.length >= 1 && frames.every((f) => f.startsWith('PR1|') && f.length < 700));
+  assert.deepEqual(await U.unpack([...frames].reverse().map(U.frame)), state);
+  assert.equal(U.frame('hallo'), null);
+  const broken = frames.map(U.frame);
+  broken[0] = { ...broken[0], data: broken[0].data.replace(/^./, (c) => (c === 'A' ? 'B' : 'A')) };
+  await assert.rejects(U.unpack(broken));
+  if (frames.length > 1) await assert.rejects(U.unpack(frames.slice(1).map(U.frame)));
+  assert.equal(U.valid({ text: 1 }), false);
+  assert.equal(U.valid(state), true);
+});

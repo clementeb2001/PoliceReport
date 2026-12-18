@@ -2176,3 +2176,48 @@ body.reviewing #assistant {
     gap: 2px;
   }
 }
+
+/* Selbstsicherung und QR-Übergabe (sitzung.js, uebergabe.js) */
+#handover {
+  background: #1b3658;
+  border-color: #416080;
+  color: #f5faff;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+#autosave {
+  margin-left: 8px;
+  white-space: nowrap;
+}
+#handover-qr {
+  display: block;
+  width: min(100%, 420px);
+  height: auto;
+  margin: 8px auto;
+  background: #fff;
+  image-rendering: pixelated;
+}
+#handover-video {
+  display: block;
+  width: 100%;
+  max-height: 60dvh;
+  background: #000;
+  border-radius: 6px;
+}
+#handover-info {
+  text-align: center;
+}
+@media (max-width: 640px) {
+  #handover {
+    font-size: 15px;
+    padding: 5px 8px;
+  }
+  #handover .label {
+    display: none;
+  }
+  #autosave {
+    display: none;
+  }
+}
