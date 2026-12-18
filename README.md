@@ -4,6 +4,10 @@ Persönliches Hilfsmittel zum **schnellen Schreiben von Protokollen** (Deutsch u
 
 Live: https://clementeb2001.github.io/PoliceReport/
 
+## Einfache Vollständigkeitsprüfung (ab v66)
+
+Die vorhandenen Datenhinweise und die Abschlusskontrolle melden zusätzlich mögliche Lücken bei vier erkannten Sachverhalten: Verbleib sichergestellter Gegenstände, Wert bei Diebstahl, Modalitäten einer Identitätsprüfung und etwaige Rückmeldung der Staatsanwaltschaft. Die Regeln gelten automatisch für den aktuellen Text auf Deutsch oder Französisch. Hinweise ändern den Text nicht, sperren die Ausgabe nicht und lassen sich in der Schreibprüfung ignorieren. Es sind bewusst keine Profile oder neuen Pflichtfelder nötig. Die Suche prüft nur ausgewählte Wörter und Formulierungen im aktuellen Dokument; andere Formulierungen, mehrere Sachverhalte, Angaben in anderen Dokumenten und komplexe Verneinungen können zu übersehenen oder unnötigen Hinweisen führen. Keine rechtliche Vollständigkeitsprüfung.
+
 ## Neuer Schreibplatz ab Version 2.0 (ab v60)
 
 Der Bericht bleibt ein Klartextdokument. Die linke Leiste öffnet Kopfdaten, Bausteine, Falldaten, Fokus und Prüfung. Auf großen Bildschirmen zeigt ein kurzer Mauszeigerstopp die geschlossene Seitenleiste an. Klicken hält sie offen. Über das Mond- oder Sonnensymbol wechselst du zwischen heller und dunkler Darstellung.

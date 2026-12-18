@@ -238,3 +238,31 @@ test('handover file: only the paired device opens it, tampering is detected', as
   const bad = file.replace(line, line.slice(0, -4) + (line.endsWith('AAAA') ? 'BBBB' : 'AAAA'));
   await assert.rejects(U.unseal(bad, mine), /broken/);
 });
+
+
+test('advisory completeness checks in German and French never suggest replacements', () => {
+  const hints = (s, lang = 'de') => H.reportHints(s, lang).filter((h) => h.advisory);
+  for (const [lang, incomplete, complete] of [
+    ['de', 'Das Mobiltelefon wurde beschlagnahmt.', 'Das Mobiltelefon wurde beschlagnahmt und dem Asservatendienst übergeben.'],
+    ['de', 'Die Verkäuferin meldete einen Diebstahl.', 'Die Verkäuferin meldete einen Diebstahl in Höhe von 120 Euro.'],
+    ['de', 'Die Identität wurde überprüft.', 'Die Identität wurde anhand eines Personalausweises überprüft.'],
+    ['de', 'Die Staatsanwaltschaft wurde informiert.', 'Die Staatsanwaltschaft wurde informiert. Die Entscheidung erfolgte mündlich.'],
+    ['fr', 'Le téléphone a été saisi.', 'Le téléphone a été saisi et déposé au dépôt.'],
+    ['fr', 'Un vol a été signalé.', 'Un vol a été signalé. La valeur est de 120 euros.'],
+    ['fr', 'Il a été procédé à une vérification de l’identité.', 'Il a été procédé à une vérification de l’identité sur présentation du passeport.'],
+    ['fr', 'Le parquet a été avisé.', 'Le parquet a été avisé. Aucune instruction supplémentaire.']
+  ]) {
+    const found = hints(incomplete, lang);
+    assert.equal(found.length, 1, incomplete);
+    assert.equal(found[0].kind, 'facts');
+    assert.deepEqual(found[0].suggestions, []);
+    assert.equal(incomplete.slice(found[0].start, found[0].end), found[0].original);
+    assert.equal(hints(complete, lang).length, 0, complete);
+  }
+  assert.equal(hints('Das Telefon wurde nicht beschlagnahmt.').length, 0);
+  assert.equal(hints('Le téléphone n’a pas été saisi.', 'fr').length, 0);
+  assert.equal(hints('Er sagte: „Mein Handy wurde gestohlen.“').length, 0);
+  assert.equal(hints('Die Ware wurde gestohlen. Der Wert ist unbekannt.').length, 0);
+  assert.equal(hints('Die Ware wurde gestohlen. Die Ware wurde gestohlen.').length, 1);
+  assert.equal(hints('Wir trafen am Einsatzort ein.').length, 0);
+});

@@ -162,6 +162,82 @@
       (m) => [m[1]]
     );
 
+
+    // Advisory completeness checks: no required fields, no automatic edits.
+    // Keyword matches cover the current document only, not the underlying facts.
+    const guard = typeof module !== 'undefined' && module.exports ? require('./schutz.js') : root.PRGuard;
+    const quotes = guard ? guard.quoteSpans(source) : [];
+    const unquoted = source.split('');
+    for (const [start, end] of quotes)
+      for (let i = start; i < end; i++) if (unquoted[i] !== '\n') unquoted[i] = ' ';
+    const body = unquoted.join('').replace(/\{\{[^{}\n]+\}\}/gu, (m) => ' '.repeat(m.length));
+    function completeness(trigger, detail, message) {
+      if (detail.test(body)) return;
+      for (const m of body.matchAll(trigger)) {
+        const before = body.slice(Math.max(0, m.index - 90), m.index);
+        const after = body.slice(m.index + m[0].length, m.index + m[0].length + 45);
+        const context = (before.split(/[.!?\n;]/).pop() || '') + m[0] + (after.split(/[.!?\n;]/)[0] || '');
+        // Avoid obvious negated, planned or hypothetical measures. Ambiguity is
+        // still possible; a hint is never evidence that a measure occurred.
+        if (lang === 'de'
+          ? /\b(?:nicht|kein(?:e[nmrs]?)?|weder|gegebenenfalls|würde[n]?|soll(?:te[n]?)?)\b/iu.test(context)
+          : /\b(?:aucun(?:e|es|s)?|jamais|pas|sans|éventuellement|pourrait|devrait)\b/iu.test(context)) continue;
+        hits.push({
+          original: source.slice(m.index, m.index + m[0].length),
+          start: m.index,
+          end: m.index + m[0].length,
+          message,
+          kind: 'facts',
+          advisory: true,
+          suggestions: []
+        });
+        break;
+      }
+    }
+    if (lang === 'de') {
+      completeness(
+        /\b(?:beschlagnahmt(?:e[nrms]?)?|sichergestellt(?:e[nrms]?)?)\b/giu,
+        /(?<!\p{L})(?:Asservat(?:e[n]?|enkammer)?|Verbleib|verwahrt|aufbewahrt|hinterlegt|übergeben|ausgehändigt|zurückgegeben|deponiert)(?!\p{L})/iu,
+        'Mögliche Lücke: Ist der Verbleib des Gegenstands angegeben, soweit bekannt?'
+      );
+      completeness(
+        /\b(?:Diebstahl|Ladendiebstahl|entwendet(?:e[nrms]?)?|gestohlen(?:e[nrms]?)?)\b/giu,
+        /(?:\d[\d.,\s]*\s*(?:€|EUR\b|Euro\b)|\b(?:Warenwert|Schadenswert|Kaufpreis|Wert)\b[^.!?\n]{0,40}\b(?:unbekannt|nicht bekannt|nicht feststellbar|nicht bezifferbar|offen|nicht ermittelbar)\b)/iu,
+        'Mögliche Lücke: Ist der Wert der entwendeten Gegenstände angegeben oder als unbekannt dokumentiert?'
+      );
+      completeness(
+        /\b(?:Identität|Identitätsüberprüfung)\b[^.!?\n]{0,65}(?<!\p{L})(?:überprüft|geprüft|festgestellt)(?!\p{L})|\bIdentitätsüberprüfung\s+(?:erfolgte|durchgeführt)\b/giu,
+        /\b(?:Personalausweis(?:es|e|en)?|Identitätskarte[n]?|Reisepass(?:es)?|Führerschein(?:s|es)?|Ausweis(?:es)?|Dokument(?:s|es|e|en)?|mündlich(?:e[nrms]?)?|Angaben zur Person|Personalangaben|Datenbankabfrage|nicht feststellbar|nicht möglich)\b/iu,
+        'Mögliche Lücke: Ist beschrieben, wie die Identität überprüft wurde?'
+      );
+      completeness(
+        /\b(?:Staatsanwaltschaft|Staatsanwält(?:in|e)|Staatsanwalt|Parquet)\b[^.!?\n]{0,65}\b(?:kontaktiert|informiert|verständigt|erreicht)\b/giu,
+        /\b(?:Anordnung|Anweisung|verfügte|ordnete|angewiesen|entschied|Rückmeldung|Entscheidung|keine Weisung|keine Anweisung|nicht erreichbar|keine Antwort)\b/iu,
+        'Mögliche Lücke: Ist eine etwaige Rückmeldung oder Entscheidung der Staatsanwaltschaft dokumentiert?'
+      );
+    } else {
+      completeness(
+        /(?<!\p{L})(?:saisi(?:e|s|es)?|confisqué(?:e|s|es)?)(?!\p{L})/giu,
+        /(?<!\p{L})(?:scellé(?:e|s|es)?|dépôt|déposé(?:e|s|es)?|conservé(?:e|s|es)?|remis(?:e|es)?|restitué(?:e|s|es)?|gardé(?:e|s|es)?|destination|devenir)(?!\p{L})/iu,
+        'Information à vérifier : le devenir de l’objet est-il indiqué, s’il est connu ?'
+      );
+      completeness(
+        /(?<!\p{L})(?:vol à l[’']étalage|vol|dérobé(?:e|s|es)?|volé(?:e|s|es)?)(?!\p{L})/giu,
+        /(?:\d[\d.,\s]*\s*(?:€|EUR\b|euros?\b)|\b(?:valeur|montant|prix)\b[^.!?\n]{0,45}(?:inconnu(?:e)?|indéterminé(?:e)?|non (?:déterminé|chiffré|communiqué)(?:e)?))/iu,
+        'Information à vérifier : la valeur des objets dérobés est-elle indiquée ou signalée comme inconnue ?'
+      );
+      completeness(
+        /(?:vérification de l[’']identité|contrôle d[’']identité|identité[^.!?\n]{0,40}(?:vérifiée|établie))/giu,
+        /(?:carte d[’']identité|passeport|permis de conduire|document d[’']identité|déclarations? verbales?|pièce d[’']identité|base de données|impossible|non établie)/iu,
+        'Information à vérifier : les modalités de la vérification d’identité sont-elles précisées ?'
+      );
+      completeness(
+        /(?:parquet|procureur(?:e)?(?: d[’']État)?)[^.!?\n]{0,65}(?:contacté(?:e)?|informé(?:e)?|avisé(?:e)?|joint(?:e)?)/giu,
+        /(?:instruction|directive|ordonné|décision|réponse|demandé|autorisé|non joignable|sans réponse|aucune instruction)/iu,
+        'Information à vérifier : la réponse ou les instructions éventuelles du parquet sont-elles documentées ?'
+      );
+    }
+
     const amts = typeof module !== 'undefined' && module.exports ? require('./amtsstil.js') : root.PRAmts;
     const base = hits.slice();
     if (amts)
