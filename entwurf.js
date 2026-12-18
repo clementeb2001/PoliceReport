@@ -114,7 +114,7 @@
             }
           })
         );
-      d.append(el('button', { class: 'ghost', text: T('Schliessen', 'Fermer'), onclick: () => d.close() }));
+      d.append(el('button', { class: 'ghost', text: T('Schließen', 'Fermer'), onclick: () => d.close() }));
       d.onclose = () => {
         pass.value = '';
         d.replaceChildren();
