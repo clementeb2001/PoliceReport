@@ -36,27 +36,38 @@
         navigator.serviceWorker.controller.postMessage('prepare-local-model', [channel.port2]);
       });
     }
-    let idleWorker,expiry;
-    function discard(){clearTimeout(expiry);idleWorker?.terminate();idleWorker=null;}
-    window.addEventListener('pagehide',discard);
-    window.addEventListener('pr-reset',discard);
+    let idleWorker, expiry;
+    function discard() {
+      clearTimeout(expiry);
+      idleWorker?.terminate();
+      idleWorker = null;
+    }
+    window.addEventListener('pagehide', discard);
+    window.addEventListener('pr-reset', discard);
     function localSession(system, progress, signal) {
       clearTimeout(expiry);
-      let reusable=false;
+      let reusable = false;
       const worker = idleWorker || new Worker('./local-model.js?v=' + PR_RELEASE.v);
-      idleWorker=null;
+      idleWorker = null;
       return {
         destroy() {
-          worker.onmessage=worker.onerror=null;
-          if(!reusable){worker.terminate();return;}
-          idleWorker=worker;expiry=setTimeout(discard,90000);
+          worker.onmessage = worker.onerror = null;
+          if (!reusable) {
+            worker.terminate();
+            return;
+          }
+          idleWorker = worker;
+          expiry = setTimeout(discard, 90000);
         },
         prompt(text) {
           return new Promise((resolve, reject) => {
             const finish = (error, result) => {
               clearTimeout(timer);
               if (error) reject(new Error(error));
-              else {reusable=true;resolve(result);}
+              else {
+                reusable = true;
+                resolve(result);
+              }
             };
             const timer = setTimeout(() => finish('timeout'), 300000);
             signal.addEventListener('abort', () => finish('closed'), { once: true });
@@ -111,7 +122,7 @@
       const take = el('button', { id: 'ai-take', text: T('Übernehmen', 'Appliquer') });
       const run = el('button', { id: 'ai-run', text: T('Vorschlag erstellen', 'Reformuler') });
       const install = el('button', { id: 'ai-install', text: T('Modell herunterladen', 'Télécharger le modèle') });
-      const cancel = el('button', { class: 'ghost', text: T('Schliessen', 'Fermer'), onclick: () => d.close() });
+      const cancel = el('button', { class: 'ghost', text: T('Schließen', 'Fermer'), onclick: () => d.close() });
       const remove = el('button', {
         id: 'ai-remove',
         class: 'ghost',
@@ -128,7 +139,8 @@
           )
         )
           return;
-        discard();await caches.delete(packCache);
+        discard();
+        await caches.delete(packCache);
         d.close();
       };
       const valid = original.length > 0 && original.length <= 3000;
