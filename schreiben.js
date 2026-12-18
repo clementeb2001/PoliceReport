@@ -29,6 +29,8 @@
   // ---------- Zustand (nur Arbeitsspeicher) ----------
   const headers = ['h-year', 'h-number', 'h-date', 'h-time', 'h-place', 'h-officer'];
   let draft = null; // verschlüsselter Entwurf, siehe entwurf.js
+  let session = null,
+    handover = null; // Selbstsicherung und QR-Übergabe, siehe sitzung.js / uebergabe.js
   const schedule = () => draft?.schedule();
   const stopDraft = () => draft?.stop();
   let people = [];
@@ -1319,6 +1321,7 @@
     resetAuto();
     closeAssistant(true);
     stopDraft();
+    session?.clear();
     resetWorkspace();
     closePop();
     popItems = [];
@@ -1438,6 +1441,7 @@
       'Hier losschreiben …\n\n@ Falldaten   ·   / Bausteine   ·   Tab Ergänzung   ·   F7 Prüfung',
       'Commencez à écrire …\n\n@ pour les données  ·  / pour les modèles  ·  Tab pour compléter   ·   F7 Correction'
     );
+    handover?.relabel();
     $('draft').textContent = draft?.active() ? T('Entwurf aktiv', 'Sauvegarde active') : T('Entwurf', 'Brouillon');
     queueCheck(0);
     updateReady();
@@ -3572,49 +3576,63 @@
       objects.some(Boolean) ||
       headers.slice(1).some(val)
     );
-  draft = PRDraft.attach({
+  const snapshot = () => ({
+    workspace: {
+      docs: docs.map((d, i) =>
+        i === current ? { ...d, text: ta.value, fields: [...must], language: lang, pos: ta.selectionStart } : d
+      ),
+      current,
+      previousNames
+    },
+    text: ta.value,
+    people,
+    vehicles,
+    objects,
+    lang,
+    fields: [...must],
+    header: headers.map(val),
+    selected: $('tpl-person').value
+  });
+  function restoreState(state) {
+    resetAuto();
+    resetWorkspace();
+    if (state.workspace) ({ docs, current, previousNames } = state.workspace);
+    ta.value = state.text;
+    stack().text = ta.value;
+    people = state.people;
+    vehicles = state.vehicles;
+    objects = state.objects;
+    must = new Set(state.fields);
+    headers.forEach((h, i) => ($(h).value = state.header[i]));
+    setLang(state.lang);
+    renderPeople();
+    renderRecords();
+    renderPersonChoice();
+    $('tpl-person').value = state.selected;
+    refreshInfo();
+  }
+  draft = PRDraft.attach({ $, el, T, dialog, ta, say, dirty, state: snapshot, restore: restoreState });
+  const autosave = el('span', { id: 'autosave', class: 'muted small', role: 'status' });
+  $('ed-info').parentNode.append(autosave);
+  session = PRSession.attach({
+    T,
+    say,
+    dirty,
+    state: snapshot,
+    restore: restoreState,
+    status: autosave,
+    lang: () => lang
+  });
+  handover = PRHandover.attach({
     $,
     el,
     T,
     dialog,
-    ta,
     say,
     dirty,
-    state: () => ({
-      workspace: {
-        docs: docs.map((d, i) =>
-          i === current ? { ...d, text: ta.value, fields: [...must], language: lang, pos: ta.selectionStart } : d
-        ),
-        current,
-        previousNames
-      },
-      text: ta.value,
-      people,
-      vehicles,
-      objects,
-      lang,
-      fields: [...must],
-      header: headers.map(val),
-      selected: $('tpl-person').value
-    }),
-    restore(state) {
-      resetAuto();
-      resetWorkspace();
-      if (state.workspace) ({ docs, current, previousNames } = state.workspace);
-      ta.value = state.text;
-      stack().text = ta.value;
-      people = state.people;
-      vehicles = state.vehicles;
-      objects = state.objects;
-      must = new Set(state.fields);
-      headers.forEach((h, i) => ($(h).value = state.header[i]));
-      setLang(state.lang);
-      renderPeople();
-      renderRecords();
-      renderPersonChoice();
-      $('tpl-person').value = state.selected;
-      refreshInfo();
-    }
+    state: snapshot,
+    restore: restoreState,
+    saved: () => session?.save(true)
   });
   if ('serviceWorker' in navigator)
     navigator.serviceWorker.ready

@@ -589,7 +589,9 @@ test('phone layout: full-width editor, panels on demand, @ list under the caret'
   assert.equal(await page.isVisible('.data'), false);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
   // the writing field starts in the upper half of the phone screen
-  assert.ok(await page.evaluate(() => document.querySelector('#text').getBoundingClientRect().top < innerHeight * 0.45));
+  assert.ok(
+    await page.evaluate(() => document.querySelector('#text').getBoundingClientRect().top < innerHeight * 0.45)
+  );
   for (const id of ['toggle-head', 'toggle-lib', 'toggle-data', 'toggle-focus', 'proof', 'draft'])
     assert.ok(await page.locator('#' + id).isVisible(), id);
   await page.tap('#toggle-data');
@@ -878,6 +880,91 @@ test('2.0 mouse selection for synonyms and automatic side panel', async () => {
   assert.deepEqual(p.errors, []);
   await p.context().close();
 });
+test('the report saves itself encrypted on the device and comes back after a reload', async () => {
+  const page = await open();
+  await page.fill('#text', 'Geheimer Einsatzbericht Zwischenstand');
+  await page.waitForFunction(() => /Gesichert/.test(document.querySelector('#autosave').textContent), null, {
+    timeout: 8000
+  });
+  const raw = await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const r = indexedDB.open('policereport-session');
+        r.onsuccess = () => {
+          const g = r.result.transaction('kv').objectStore('kv').get('state');
+          g.onsuccess = () => resolve(new TextDecoder().decode(g.result.data) + JSON.stringify(localStorage));
+        };
+      })
+  );
+  assert.doesNotMatch(raw, /Geheim|Einsatzbericht/);
+  await page.reload();
+  await page.waitForFunction(() => document.querySelector('#text').value.includes('Zwischenstand'), null, {
+    timeout: 8000
+  });
+  page.removeAllListeners('dialog');
+  page.on('dialog', (d) => d.accept());
+  await page.click('#new-report');
+  await page.waitForTimeout(300);
+  await page.reload();
+  await page.waitForTimeout(1500);
+  assert.equal(await page.inputValue('#text'), '');
+  assert.deepEqual(page.errors, []);
+  await page.context().close();
+});
+
+test('handover: QR codes from one device restore the report on the other', async () => {
+  const sender = await open();
+  await addPerson(sender, 'Muster Max', 'm');
+  const long =
+    Array.from({ length: 300 }, (_, i) => 'Satz ' + ((i * 7919) % 1000).toString(36) + (i * i).toString(16) + '.').join(
+      ' '
+    ) + ' ENDE';
+  await sender.fill('#text', long);
+  await sender.click('#handover');
+  await sender.click('#handover-send');
+  const frames = new Map();
+  for (let k = 0; k < 80; k++) {
+    const info = await sender.textContent('#handover-info');
+    const m = /Code (\d+) von (\d+)/.exec(info);
+    const img = await sender.evaluate(() => document.querySelector('#handover-qr').toDataURL());
+    frames.set(m ? m[1] : '1', img);
+    if (!m || frames.size === +m[2]) break;
+    await sender.waitForTimeout(150);
+  }
+  assert.ok(frames.size > 1, 'long text needs several codes');
+  const receiver = await open();
+  await receiver.evaluate(
+    (imgs) => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 600;
+      const ctx = c.getContext('2d');
+      const pics = imgs.map((src) => Object.assign(new Image(), { src }));
+      let i = 0;
+      setInterval(() => {
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, 600, 600);
+        if (pics[i].complete) ctx.drawImage(pics[i], 20, 20);
+        i = (i + 1) % pics.length;
+      }, 200);
+      const stream = c.captureStream(10);
+      navigator.mediaDevices.getUserMedia = async () => stream;
+    },
+    [...frames.values()]
+  );
+  await receiver.click('#handover');
+  await receiver.click('#handover-receive');
+  await receiver.waitForFunction((t) => document.querySelector('#text').value === t, long, { timeout: 20000 });
+  if (!(await receiver.isVisible('.person'))) await receiver.click('#toggle-data');
+  assert.equal(
+    await receiver.locator('.person').first().getByLabel('Name (Nachname Vorname)').inputValue(),
+    'Muster Max'
+  );
+  assert.deepEqual(sender.errors, []);
+  assert.deepEqual(receiver.errors, []);
+  await sender.context().close();
+  await receiver.context().close();
+});
+
 test('offline test: keep last', async () => {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
