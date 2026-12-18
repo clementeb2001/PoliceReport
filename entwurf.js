@@ -24,6 +24,18 @@
         ['encrypt', 'decrypt']
       );
     }
+    function notify(announce=false) {
+      if (activeKey) return;
+      let first=0;
+      try { first=[1,2,3,4,5].find(n=>localStorage.getItem(storageKey(n))); } catch {}
+      const available=first && !dirty();
+      $('draft').textContent=available ? T('Entwurf öffnen','Ouvrir brouillon') : T('Entwurf','Brouillon');
+      if (available && announce) {
+        slot=first;
+        draftKey=storageKey(slot);
+        say(T('Passwortgeschützter Entwurf verfügbar.', 'Brouillon protégé disponible.'));
+      }
+    }
     function stopDraft() {
       clearTimeout(timer);
       seq++;
@@ -46,9 +58,10 @@
         if (id !== seq) return;
         $('draft').textContent = T('Entwurf gesichert', 'Brouillon enregistré');
         $('draft').title = T('Platz ', 'Emplacement ') + slot + ' · ' + new Date().toLocaleTimeString();
+        return true;
       } catch {
         if (id !== seq) return;
-        stopDraft();
+        say(T('Nicht gesichert. Text vor dem Schließen sichern.', 'Non enregistré. Sauvegardez avant de fermer.'));
         $('draft').textContent = T('Sicherung fehlgeschlagen', 'Échec de sauvegarde');
       }
     }
@@ -103,31 +116,37 @@
       d.append(
         el('h2', { text: T('Lokaler Entwurf', 'Brouillon local') }),
         el('p', {
-          text: T(
-            'Fünf getrennte, verschlüsselte Entwürfe. Zum Wechseln die aktive Sicherung beenden. Mindestens 12 Zeichen. Ohne Passwort ist keine Wiederherstellung möglich.',
-            'Cinq brouillons chiffrés. Arrêtez la sauvegarde active pour changer. Au moins 12 caractères. Restauration impossible sans mot de passe.'
-          )
+          text: activeKey
+            ? T('Speichern und schließen behält den Passwortschutz.', 'Enregistrer et fermer conserve la protection.')
+            : T('Passwort mit mindestens 12 Zeichen. Ohne Passwortsicherung öffnet der Browser die letzte Sitzung automatisch.', 'Mot de passe de 12 caractères minimum. Sans protection, le navigateur rouvre la dernière session.')
         }),
-        el('label', {}, T('Speicherplatz', 'Emplacement'), picker),
-        note
+        el('label', {}, T('Speicherplatz', 'Emplacement'), picker), note
       );
-      d.append(el('p', {class:'muted small', text:T(
-        'Ohne Passwort öffnet dieser Browser die letzte Sitzung automatisch. Nach erfolgreicher Passwortsicherung bleibt diese Wiederherstellung bis zum nächsten neuen Protokoll aus. Nach „Sicherung beenden“ sind weitere Änderungen ungesichert.',
-        'Sans mot de passe, ce navigateur rouvre la dernière session. Après une sauvegarde par mot de passe, cette restauration est suspendue jusqu’au prochain nouveau rapport. Après l’arrêt, les changements ne sont plus enregistrés.'
-      )}));
       if (!activeKey) d.append(el('label', {}, T('Passwort', 'Mot de passe'), pass), action);
-      else
-        d.append(
-          el('button', {
-            text: T('Sicherung beenden', 'Arrêter la sauvegarde'),
-            onclick: async () => {
-              if (activeKey) await saveDraft(++seq);
-              if (!activeKey) return d.close();
-              stopDraft();
-              d.close();
+      else {
+        const finish = async resume => {
+          if (resume && !confirm(T('Der Bericht öffnet sich danach in diesem Browser ohne Passwort. Fortfahren?', 'Le rapport se rouvrira sans mot de passe dans ce navigateur. Continuer ?'))) return;
+          closeCase.disabled = useDevice.disabled = erase.disabled = cancel.disabled = true;
+          d.oncancel = e=>e.preventDefault();
+          try {
+            clearTimeout(timer);
+            if (!await saveDraft(++seq) || (resume && !await app.resume())) {
+              note.textContent=T('Speichern fehlgeschlagen. Bericht bleibt offen.', 'Échec de sauvegarde. Le rapport reste ouvert.');
+              return;
             }
-          })
-        );
+            stopDraft();
+            d.close();
+            if (resume) say(T('Gerätesicherung aktiv. Öffnen ohne Passwort.', 'Sauvegarde locale sans mot de passe.'));
+            else app.finish();
+          } finally {
+            d.oncancel=null;
+            closeCase.disabled = useDevice.disabled = erase.disabled = cancel.disabled = false;
+          }
+        };
+        const closeCase=el('button',{id:'save-close',text:T('Speichern und schließen','Enregistrer et fermer'),onclick:()=>finish(false)});
+        const useDevice=el('button',{id:'use-device',class:'ghost',text:T('Ohne Passwort weiterarbeiten','Continuer sans mot de passe'),onclick:()=>finish(true)});
+        d.append(closeCase,useDevice);
+      }
       picker.onchange = () => {
         if (activeKey || action.disabled) return;
         slot = Number(picker.value);
@@ -145,18 +164,21 @@
             text: T('Entwurf löschen', 'Supprimer le brouillon'),
             onclick: () => {
               if (
-                record === localStorage.getItem(draftKey) &&
-                confirm(T('Lokalen Entwurf löschen?', 'Supprimer le brouillon local ?'))
+                (activeKey ? baseline : record) === localStorage.getItem(draftKey) &&
+                confirm(activeKey ? T('Entwurf löschen und den aktuellen Bericht schließen?', 'Supprimer le brouillon et fermer le rapport ?') : T('Lokalen Entwurf löschen?', 'Supprimer le brouillon local ?'))
               ) {
-                stopDraft();
+                const wasActive=!!activeKey;
                 localStorage.removeItem(draftKey);
+                stopDraft();
                 d.close();
+                if (wasActive) app.finish(); else notify();
               }
             }
           });
       erase.hidden = !record;
       d.append(erase);
-      d.append(el('button', { class: 'ghost', text: T('Schließen', 'Fermer'), onclick: () => d.close() }));
+      const cancel=el('button', { class:'ghost',text:T('Abbrechen','Annuler'),onclick:()=>d.close() });
+      d.append(cancel);
       d.onclose = () => {
         pass.value = '';
         d.replaceChildren();
@@ -184,7 +206,7 @@
               )
             : null;
           if (!d.open || !action.isConnected || record !== localStorage.getItem(draftKey)) throw Error();
-          if (state) app.restore(state);
+          if (state) { await app.protect(); app.restore(state); }
           activeKey = key;
           salt = s;
           baseline = record;
@@ -199,7 +221,7 @@
       d.showModal();
     };
 
-    return { schedule, stop: stopDraft, active: () => !!activeKey };
+    return { notify, schedule, stop: stopDraft, active: () => !!activeKey };
   }
   root.PRDraft = { attach };
 })(self);

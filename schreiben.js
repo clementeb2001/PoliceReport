@@ -385,6 +385,16 @@
     pop.style.bottom = 'auto';
     pop.style.top = below + 'px';
     const room = (window.visualViewport?.height ?? innerHeight) + (window.visualViewport?.offsetTop ?? 0);
+    if (narrow()) {
+      const cursor=ta.getBoundingClientRect().top+Math.max(0,top);
+      const spaceBelow=room-cursor-line-6;
+      const spaceAbove=cursor-(window.visualViewport?.offsetTop||0)-6;
+      pop.style.maxHeight=Math.max(42,Math.min(154,room*0.32,Math.max(spaceBelow,spaceAbove)))+'px';
+      if (spaceBelow < pop.offsetHeight && spaceAbove>spaceBelow)
+        pop.style.top=(ta.offsetTop+top-pop.offsetHeight-4)+'px';
+      return;
+    }
+    pop.style.maxHeight='';
     const above = ta.offsetTop + top - pop.offsetHeight - 4;
     if (pop.getBoundingClientRect().bottom > room && above >= 0) pop.style.top = above + 'px';
   }
@@ -1348,9 +1358,10 @@
   };
 
   // ---------- Neu / Sprache ----------
-  $('new-report').onclick = () => {
+  $('new-report').onclick = () => resetReport(false);
+  function resetReport(saved) {
     if (
-      dirty() &&
+      !saved && dirty() &&
       !confirm(
         T(
           'Alles löschen und neu beginnen? Der aktuelle Text geht verloren.',
@@ -1380,6 +1391,7 @@
     renderRecords();
     renderPersonChoice();
     refreshInfo();
+    draft?.notify();
     say(T('Neues Protokoll.', 'Nouveau rapport.'));
     ta.focus();
   };
@@ -1476,14 +1488,17 @@
     $('lang-fr').setAttribute('aria-pressed', String(l === 'fr'));
     ta.setAttribute('lang', l);
     document.documentElement.lang = l;
-    document.title = T('PoliceReport 3.0 · Protokoll schreiben', 'PoliceReport 3.0 · Rédiger un rapport');
+    document.title = T('PoliceReport 3.1 · Protokoll schreiben', 'PoliceReport 3.1 · Rédiger un rapport');
     translateUI.forEach((fn) => fn());
     ta.placeholder = T(
       'Hier losschreiben …\n\n@ Falldaten   ·   / Bausteine   ·   Tab Ergänzung   ·   F7 Prüfung',
       'Commencez à écrire …\n\n@ pour les données  ·  / pour les modèles  ·  Tab pour compléter   ·   F7 Correction'
     );
+    if (matchMedia('(pointer: coarse)').matches || narrow())
+      ta.placeholder = T('Hier losschreiben …\n\n@ Falldaten  ·  / Bausteine', 'Commencez à écrire …\n\n@ Données  ·  / Modèles');
     handover?.relabel();
     $('draft').textContent = draft?.active() ? T('Entwurf aktiv', 'Sauvegarde active') : T('Entwurf', 'Brouillon');
+    draft?.notify();
     queueCheck(0);
     updateReady();
     refreshInfo();
@@ -2224,6 +2239,7 @@
       .sort((a, b) => a.start - b.start);
     $('reset-ignore').disabled = ignored.size === 0;
     const group = bucket;
+    const issuesOnly = hits.filter(h=>!isFieldHint(h));
     liveSource = source;
     liveHits = hits.filter((h) => filter === 'all' || group(h) === filter);
     paint(source, liveHits);
@@ -2231,7 +2247,7 @@
     if (assistant.hidden) return;
     const tabs = el('div', { class: 'chips' });
     for (const [id, title] of Object.entries(labels)) {
-      const count = hits.filter((m) => id === 'all' || group(m) === id).length;
+      const count = issuesOnly.filter((m) => id === 'all' || group(m) === id).length;
       tabs.append(
         el('button', {
           class: 'chip' + (id === filter ? ' on' : ''),
@@ -2245,9 +2261,12 @@
       );
     }
     results.replaceChildren(tabs);
-    const visible = hits.filter((h) => filter === 'all' || group(h) === filter);
+    const fieldCount=hits.length-issuesOnly.length;
+    if (fieldCount && (filter==='all'||filter==='facts'))
+      results.append(button('jump-fields',fieldCount+T(' offene Felder · Weiter',' champs ouverts · Suivant'),jumpNextField));
+    const visible = issuesOnly.filter((h) => filter === 'all' || group(h) === filter);
 
-    if (!visible.length)
+    if (!visible.length && !$('jump-fields'))
       results.append(
         el('span', {
           class: 'muted',
@@ -2978,7 +2997,7 @@
       );
     if (!ta.value.trim()) d.append(el('p', { text: T('Der Text ist noch leer.', 'Le texte est encore vide.') }));
     d.append(
-      button('review-language', T('Sprachhinweise öffnen', 'Voir les remarques') + ' · ' + liveHits.length, () => {
+      button('review-language', T('Sprachhinweise öffnen', 'Voir les remarques') + ' · ' + liveHits.filter(h=>!isFieldHint(h)).length, () => {
         d.close();
         if (assistant.hidden) $('proof').click();
       }),
@@ -3124,8 +3143,9 @@
     theme.setAttribute('aria-label', theme.title);
   }
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', themeLabel);
+  function isFieldHint(h) { return h.kind==='facts' && h.original.startsWith('{{'); }
   function updateMeter() {
-    meter.textContent = liveHits.length + T(' Hinweise', ' remarques');
+    meter.textContent = liveHits.filter(h=>!isFieldHint(h)).length + T(' Hinweise', ' remarques');
     zoom.textContent = Math.round((fontSize / 17) * 100) + ' %';
   }
   const glyphs = {
@@ -3266,7 +3286,16 @@
       tool('keys', T('Tastenkürzel', 'Raccourcis'), help, true)
     );
     const settings = button('view3',T('Ansicht','Affichage'),viewSettings);
-    palette.append(settings);
+    palette.append(settings,button('mobile-more',T('⋯ Mehr','⋯ Plus'),()=>{
+      const d=panel('more-panel',T('Weitere Werkzeuge','Autres outils'));
+      for (const id of ['next-field','find','to-template','rewrite','smaller','larger','view3','keys','clips','changes','history','lexicon','auto-clear','undo-ai','links']) {
+        const original=$(id);
+        if (!original || original.hidden || original.disabled) continue;
+        const label=original.getAttribute('aria-label')||original.textContent.trim()||original.title;
+        d.append(button('more-'+id,label,()=>{d.close(); original.click();}));
+      }
+      finishPanel(d);
+    }));
     applyView();
     $('replace-with').placeholder = T('Ersetzen durch', 'Remplacer par');
     $('replace-with').setAttribute('aria-label', $('replace-with').placeholder);
@@ -3758,10 +3787,11 @@
     $('tpl-person').value = state.selected;
     refreshInfo();
   }
-  draft = PRDraft.attach({ protect: () => session.protect(), $, el, T, dialog, ta, say, dirty, state: snapshot, restore: restoreState });
+  draft = PRDraft.attach({ finish:()=>resetReport(true), resume:()=>session.resume(), protect: () => session.protect(), $, el, T, dialog, ta, say, dirty, state: snapshot, restore: restoreState });
   const autosave = el('span', { id: 'autosave', class: 'muted small', role: 'status' });
   $('ed-info').parentNode.append(autosave);
   session = PRSession.attach({
+    notifyDraft:()=>draft.notify(true),
     T,
     say,
     dirty,

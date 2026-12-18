@@ -2253,3 +2253,39 @@ body.reviewing #assistant {
   body.hide-lib:not(.hide-data,.reviewing,.hide-focus) .main {grid-template-columns:minmax(0,1fr) var(--rail,280px)}
   body:not(.hide-data,.hide-lib,.reviewing,.hide-focus) .main {grid-template-columns:min(var(--rail),24vw) minmax(0,1fr) min(var(--rail),24vw)}
 }
+
+/* 3.1: allow the writing surface to shrink independently of its toolbars. */
+.editor, .ed-wrap {grid-template-columns:minmax(0,1fr)}
+.ed-head,.commandbar,.ed-tools,.ed-wrap,.ed-foot,#text,#marks {min-width:0}
+#mobile-more {display:none}
+#more-panel {width:min(380px,94vw);max-height:80dvh;overflow:auto}
+#more-panel button,#draft-dialog button {display:block;width:100%;margin:7px 0}
+#more-panel button[hidden],#draft-dialog button[hidden] {display:none}
+#recovery:not([hidden]),#autosave[data-error] {display:block;background:#fff2cb;color:#603900;padding:8px;font-weight:600;overflow-wrap:anywhere}
+#recovery button {margin:3px}
+#jump-fields {margin:8px 0}
+@media screen and (max-width:640px) {
+  body .main {min-width:0;padding:5px}
+  body .editor {padding:0;gap:4px;width:100%;max-width:100%}
+  body .ed-head {flex-wrap:nowrap;justify-content:flex-start;padding:3px}
+  body .ed-head .ed-tools,body .commandbar :is(#keys,#view3,#clips,#changes),
+  body .desk .actions :is(#history,#lexicon,#links) {display:none}
+  body .ed-head .commandbar {display:flex;flex:1;align-items:center;justify-content:space-evenly;gap:2px;min-width:0}
+  body .commandbar #mobile-more {display:inline-flex;white-space:nowrap;align-items:center;justify-content:center}
+  body .desk {display:flex;min-width:0;max-width:100%;padding:2px 6px;gap:4px}
+  body .desk .docs {min-width:0;flex:1;overflow-x:auto;scrollbar-width:none}
+  body .desk .docs button {flex:none}
+  body .desk .actions {margin-left:auto;flex:none}
+  body .desk #check-report {font-size:12px;padding:4px;white-space:nowrap}
+  body .top .modes {display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:2px}
+  body .top .modes button {flex:1 0 auto;font-size:11px;padding:3px}
+  body .top .modes svg {display:none}
+  body .top-actions #draft {max-width:30vw;line-height:1.15;white-space:normal;overflow-wrap:anywhere}
+  body .pop {min-width:0;width:calc(100% - 12px);max-width:calc(100% - 12px);left:6px;max-height:min(154px,32dvh)}
+  body .pop .v3-preview {padding:0;max-height:2.9em;overflow:hidden;font-size:13px}
+  body .pop li {overflow-wrap:anywhere;padding:5px 8px}
+  body .ed-foot {flex-wrap:wrap;gap:4px;padding:6px}
+  body .ed-foot #autosave:not(:empty) {display:block;flex-basis:100%}
+  body .ed-wrap #text, body .ed-wrap #marks, body.reviewing .ed-wrap #text {padding:12px;width:100%;max-width:100%}
+  body.compact-head:not(.hide-focus) .ed-wrap #text {min-height:max(170px,calc(100dvh - 255px))}
+}
