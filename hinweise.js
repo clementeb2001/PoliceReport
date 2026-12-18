@@ -262,6 +262,23 @@
           message:T('Unterschiedliche Beträge zum selben Gegenstand. Betrag prüfen.', 'Montants différents pour le même objet. Vérifier la valeur.') });
       } else amounts.set(key, amount);
     }
+    // Only compare explicitly labelled times for the same numbered event.
+    const times = new Map();
+    for (const m of body.matchAll(/(?:Eintreffen|Ankunft|Arrivée|Départ|Abfahrt)\s+(?:Nr\.?\s*|n°\s*)?\d+\s*[:–-]\s*([01]?\d|2[0-3])[:h]([0-5]\d)/giu)) {
+      const key = m[0].split(/[:–-]/)[0].trim().toLowerCase();
+      const minute = Number(m[1])*60+Number(m[2]);
+      if (times.has(key) && times.get(key)!==minute)
+        hits.push({start:m.index,end:m.index+m[0].length,original:m[0],kind:'facts',advisory:true,suggestions:[],
+          message:T('Abweichende Uhrzeiten für denselben Eintrag. Zeit und Tag prüfen.', 'Heures différentes pour la même entrée. Vérifier le jour et l’heure.')});
+      else times.set(key,minute);
+    }
+    for (const m of body.matchAll(/(?:^|\n)(\d{1,3})[ \t]+(?:Gegenstände|objets)[ \t]*:[ \t]*((?:\n[ \t]*(?:[-•]|\d+[.)])[ \t]+[^\n]+)+)/giu)) {
+      const count=m[2].split('\n').length-1;
+      if (Number(m[1])===count) continue;
+      const start=m.index+(m[0].startsWith('\n')?1:0);
+      hits.push({start,end:start+m[1].length,original:m[1],kind:'facts',advisory:true,suggestions:[],
+        message:T('Anzahl prüfen. Erkannte Listenpunkte: ', 'Vérifier le nombre. Éléments de liste détectés : ')+count});
+    }
     const amts = typeof module !== 'undefined' && module.exports ? require('./amtsstil.js') : root.PRAmts;
     const base = hits.slice();
     if (amts)

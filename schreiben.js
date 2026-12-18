@@ -279,6 +279,7 @@
       (word[i] === q[i+1] && word[i+1] === q[i] && word.slice(i+2).startsWith(q.slice(i+2)));
   }
   function searchRank(t, query) {
+    if (!query) return 0;
     const q = fold(query.trim()).replace(/^;/,'');
     if (!q) return 0;
     const title = fold(t.title), code = t.shortcut || '';
@@ -316,7 +317,8 @@
       if (it.template) {
         if (it.template.shortcut) li.append(el('kbd',{text:' ;'+it.template.shortcut}));
         if (i===popIndex) {
-          const preview=el('span',{class:'v3-preview',text:it.template.body});
+          const personIndex=people.findIndex(x=>x?.id===$('tpl-person').value);
+          const preview=el('span',{class:'v3-preview',text:templateText(it.template,people[personIndex],personIndex,false)});
           
           li.append(preview);
         }
@@ -3221,8 +3223,10 @@
       const doc=new DOMParser().parseFromString(xml,'application/xml');
       if(doc.querySelector('parsererror')) throw Error();
       const all=(n,tag)=>[...n.getElementsByTagNameNS('*',tag)];
-      const list=all(doc,'docPart').map(part=>{
-        const title=all(part,'name')[0]?.getAttributeNS('*','val') || all(part,'name')[0]?.getAttribute('w:val') || '';
+      const parts=all(doc,'docPart');
+      if(parts.length>500) throw Error();
+      const list=parts.map(part=>{
+        const title=Array.from(all(part,'name')[0]?.attributes || []).find(a=>a.localName==='val')?.value || '';
         const body=all(part,'p').map(p=>all(p,'t').map(n=>n.textContent).join('')).join('\n').trim();
         return {id:uid(),title,body,category:'custom'};
       }).filter(validT);
@@ -3774,8 +3778,11 @@
     say,
     dirty,
     state: snapshot,
-    restore: restoreState,
-    saved: () => session?.save(true)
+    restore: state => {
+      stopDraft();
+      restoreState(state);
+    },
+    saved: async () => { await session.clear(); await session.save(true); }
   });
   if ('serviceWorker' in navigator)
     navigator.serviceWorker.ready

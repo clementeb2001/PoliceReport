@@ -276,3 +276,11 @@ test('3.0: separate incomplete measures and compare amounts only under explicit 
   assert.equal(hints('GEG1: 20 €. GEG2: 25 €').length,0);
   assert.equal(hints('GEG1: 20 €. GEG1: 20,00 EUR').length,0);
 });
+
+test('3.0: explicit event identifiers and numbered object lists', () => {
+  const hints = (s,l='de') => H.reportHints(s,l).filter(x=>x.advisory);
+  assert.equal(hints('Ankunft 1: 13:15. Ankunft 1: 13:45.').length,1);
+  assert.equal(hints('Ankunft 1: 13:15. Ankunft 2: 13:45.').length,0);
+  assert.equal(hints('3 Gegenstände:\n- A\n- B').length,1);
+  assert.equal(hints('2 objets :\n1. A\n2. B','fr').length,0);
+});

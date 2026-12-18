@@ -1020,6 +1020,51 @@ test('handover file: pair once by QR, then the file opens only on the paired dev
   }
 });
 
+test('3.0 searches after spaces, previews, persists appearance and isolates draft slots', async () => {
+  const p = await open();
+  try {
+    p.setDefaultTimeout(7500);
+    await p.fill('#text', 'Test /beshc');
+    assert.match(await p.innerText('#pop .v3-preview'), /beschlagnahm|Sicherstellung|Beschlagnahm|sichergestellt/i);
+    await p.press('#text','Enter');
+    assert.doesNotMatch(await p.inputValue('#text'),/beshc/);
+    await p.click('#view3');
+    await p.selectOption('#opt-face','Georgia');
+    await p.click('#dismiss-options3');
+    await p.fill('#text','Fiktiver Zweitentwurf');
+    await p.click('#draft');
+    await p.selectOption('#draft-slot','2');
+    await p.fill('#password','Testentwurf-1234');
+    await p.click('#unlock');
+    await p.waitForFunction(()=>document.querySelector('#draft').textContent.includes('gesichert'));
+    await p.reload();
+    await p.click('#draft');
+    assert.equal(await p.inputValue('#text'),'');
+    assert.match(await p.locator('#text').evaluate(t=>getComputedStyle(t).fontFamily),/Georgia/);
+    await p.selectOption('#draft-slot','2');
+    await p.fill('#password','Testentwurf-1234');
+    await p.click('#unlock');
+    await p.waitForFunction(()=>document.querySelector('#text').value==='Fiktiver Zweitentwurf');
+    assert.deepEqual(p.errors,[]);
+  } finally { await p.context().close(); }
+});
+
+test('3.0 imports only selected Word glossary entries as plain text', async () => {
+  const p = await open();
+  try {
+    p.setDefaultTimeout(6000);
+    const Zip = require('jszip'), zip = new Zip();
+    zip.file('word/glossary/document.xml','<w:glossaryDocument xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docParts><w:docPart><w:docPartPr><w:name w:val="Testvorlage"/></w:docPartPr><w:docPartBody><w:p><w:r><w:t>Neutraler Text.</w:t></w:r></w:p></w:docPartBody></w:docPart></w:docParts></w:glossaryDocument>');
+    await p.locator('#backup summary').click();
+    await p.locator('#backup input[accept*="dotx"]').setInputFiles({name:'muster.dotx',mimeType:'application/octet-stream',buffer:await zip.generateAsync({type:'nodebuffer'})});
+    await p.check('#word-parts input');
+    await p.click('#accept-parts');
+    await template(p,'Testvorlage').click();
+    assert.equal(await p.inputValue('#text'),'Neutraler Text.');
+    assert.deepEqual(p.errors,[]);
+  } finally { await p.context().close(); }
+});
+
 test('offline test: keep last', async () => {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
@@ -1235,31 +1280,3 @@ test('offline test: keep last', async () => {
   await ctx.close();
 });
 
-test('3.0 searches after spaces, previews, persists appearance and isolates draft slots', async () => {
-  const p = await open();
-  try {
-    p.setDefaultTimeout(7500);
-    await p.fill('#text', 'Test /beshc');
-    assert.match(await p.innerText('#pop .v3-preview'), /beschlagnahm|Sicherstellung|Beschlagnahm|sichergestellt/i);
-    await p.press('#text','Enter');
-    assert.doesNotMatch(await p.inputValue('#text'),/beshc/);
-    await p.click('#view3');
-    await p.selectOption('#opt-face','Georgia');
-    await p.click('#dismiss-options3');
-    await p.fill('#text','Fiktiver Zweitentwurf');
-    await p.click('#draft');
-    await p.selectOption('#draft-slot','2');
-    await p.fill('#password','Testentwurf-1234');
-    await p.click('#unlock');
-    await p.waitForFunction(()=>document.querySelector('#draft').textContent.includes('gesichert'));
-    await p.reload();
-    await p.click('#draft');
-    assert.equal(await p.inputValue('#text'),'');
-    assert.match(await p.locator('#text').evaluate(t=>getComputedStyle(t).fontFamily),/Georgia/);
-    await p.selectOption('#draft-slot','2');
-    await p.fill('#password','Testentwurf-1234');
-    await p.click('#unlock');
-    await p.waitForFunction(()=>document.querySelector('#text').value==='Fiktiver Zweitentwurf');
-    assert.deepEqual(p.errors,[]);
-  } finally { await p.context().close(); }
-});
