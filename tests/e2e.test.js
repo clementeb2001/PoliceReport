@@ -692,6 +692,76 @@ test('online writing and local checks do not transmit case content',async()=>{
   assert.doesNotMatch(await p.evaluate(()=>JSON.stringify(localStorage)),/FiktivkennungXQ|Zweitschrift/);
   await ctx.close();
 });
+
+test('2.0 roles, midnight, consistency and changes in tense',()=>{
+  const S=require('../studio.js');
+  const p={name:'Muster Alpha',role:'Beschuldigter',gender:'m',birth:'01.01.1990'};
+  assert.deepEqual(['B','BA','BD','ER','IHN','IHM','SEIN'].map(k=>S.form(p,k,'de')),
+    ['der Beschuldigte','den Beschuldigten','dem Beschuldigten','er','ihn','ihm','sein']);
+  assert.equal(S.form({...p,gender:'f'},'BD','de'),'der Beschuldigten');
+  assert.equal(S.form({...p,gender:'f'},'BD','fr'),'à la suspecte');
+  assert.equal(S.form({...p,role:'Zeugin',gender:'f'},'BA','de'),'die Zeugin');
+  assert.equal(S.form({...p,gender:''},'ER','de'),'');
+  assert.equal(S.timeCode('gestern',{},new Date(2024,2,1)),'29.02.2024');
+  const result=S.checks('Muster Alpha, geboren am 02.01.1990, ist Zeuge. Mustar fuhr AB1235. Wir fuhren weiter. Wir stellen fest.','de',[p],[{text:'AB1234'}]);
+  for(const label of ['Geburtsdatum','Rolle','Schreibweise','Kennzeichen','Zeitform'])assert.ok(result.some(x=>x.message.includes(label)),label);
+  assert.ok(S.checks('Il a déclaré qu’il est malade.','fr',[],[]).some(x=>x.kind==='formal'));
+});
+test('2.0 typing, paragraph numbering, undo, redo, diff and synonyms',async()=>{
+ const p=await open();p.setDefaultTimeout(3500);
+ await addPerson(p,'Muster Alpha','m',{Rolle:'Beschuldigter'});
+ await p.fill('#h-place','Teststadt');await p.fill('#h-number','234567');
+ await p.fill('#text','');await p.keyboard.type('SUB1.B SUB1.BA SUB1.BD SUB1.ER SUB1.IHM SUB1.SEIN ;ort ;az ;jetzt ;heute ;gestern ');
+ assert.match(await p.inputValue('#text'),/^der Beschuldigte den Beschuldigten dem Beschuldigten er ihm sein Teststadt JDA \d+\/234567-1 \d\d:\d\d \d\d\.\d\d\.\d{4} \d\d\.\d\d\.\d{4} /);
+ await p.fill('#text','Erster Satz. Auf Nachfrage');await p.keyboard.press('Tab');
+ assert.match(await p.inputValue('#text'),/Auf Nachfrage gab Muster Alpha an/);
+ await p.fill('#text','Eins\nZwei');await p.locator('#text').selectText();await p.click('#format');await p.click('#fmt-list');
+ assert.equal(await p.inputValue('#text'),'1. Eins\n2. Zwei');await p.keyboard.press('Enter');
+ assert.equal(await p.inputValue('#text'),'1. Eins\n2. Zwei\n3. ');
+ await p.click('#undo');assert.equal(await p.inputValue('#text'),'1. Eins\n2. Zwei');
+ await p.click('#redo');assert.equal(await p.inputValue('#text'),'1. Eins\n2. Zwei\n3. ');
+ await p.click('#changes');assert.match(await p.innerText('#diff ins'),/3\./);await p.keyboard.press('Escape');
+ await p.fill('#text','Danach');await p.keyboard.press('Alt+s');await p.click('#synonyms button');
+ assert.equal(await p.inputValue('#text'),'Anschließend');
+ await p.click('#lang-fr');await p.fill('#text','');await p.keyboard.type('SUB1.BD SUB1.ER ;lieu ');
+ assert.equal(await p.inputValue('#text'),'au suspect il Teststadt ');
+ assert.deepEqual(p.errors,[]);await p.context().close();
+});
+test('2.0 find and replace excludes quotations and case clips never persist',async()=>{
+ const p=await open();p.setDefaultTimeout(4000);
+ await p.fill('#text','Testspur Testspur „Testspur“');await p.locator('#text').selectText();
+ await p.click('#clips');await p.click('#clip-add');
+ await p.click('#find');await p.fill('#query','Testspur');await p.fill('#replace-with','Fundort');await p.click('#every');
+ assert.equal(await p.inputValue('#text'),'Fundort Fundort „Testspur“');
+ await p.click('#end-find');await p.fill('#text','');await p.click('#clips');await p.click('#paste-0');
+ assert.equal(await p.inputValue('#text'),'Testspur Testspur „Testspur“');
+ assert.doesNotMatch(await p.evaluate(()=>JSON.stringify(localStorage)),/Testspur|Fundort/);
+ await p.click('#new-report');await p.click('#clips');assert.equal(await p.locator('#paste-0').count(),0);
+ assert.deepEqual(p.errors,[]);await p.context().close();
+});
+test('2.0 local spelling rules and colour preference survive restart',async()=>{
+ const p=await open();p.setDefaultTimeout(4000);
+ await p.click('#theme');await p.click('#lexicon');await p.fill('#correction-rules','Beipsiel = Beispiel');await p.click('#save-words');await p.reload();
+ assert.equal(await p.getAttribute('html','data-skin'),'dark');
+ await p.fill('#text','');await p.keyboard.type('Beipsiel BEIPSIEL "Beipsiel "');
+ assert.equal(await p.inputValue('#text'),'Beispiel BEIPSIEL "Beipsiel "');
+ await p.click('#lang-fr');await p.fill('#text','Beipsiel');await p.keyboard.press('Space');assert.equal(await p.inputValue('#text'),'Beipsiel ');
+ assert.deepEqual(p.errors,[]);await p.context().close();
+});
+
+test('2.0 mouse selection for synonyms and automatic side panel',async()=>{
+ const p=await open();p.setDefaultTimeout(5000);
+ await p.fill('#text','Danach fand die Kontrolle statt.');
+ const [x,y]=await p.locator('#text').evaluate(el=>{
+   const b=el.getBoundingClientRect(),s=getComputedStyle(el);
+   return [b.left+parseFloat(s.paddingLeft)+22,b.top+parseFloat(s.paddingTop)+15];
+ });
+ await p.mouse.click(x,y,{button:'right'});await p.click('#synonyms button');
+ assert.equal(await p.inputValue('#text'),'Anschließend fand die Kontrolle statt.');
+ await p.hover('#toggle-data');await p.waitForSelector('#p-add');await p.click('#p-add');
+ await p.fill('#p-name-0','Beispiel Lina');assert.equal(await p.isVisible('#p-name-0'),true);
+ assert.deepEqual(p.errors,[]);await p.context().close();
+});
 test('offline test: keep last', async () => {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
@@ -711,6 +781,18 @@ test('offline test: keep last', async () => {
   await page.waitForSelector('#ready[data-ok=true]', { timeout: 8000 });
   const requests = [];
   page.on('request', (r) => requests.push([r.method(), r.url(), r.postData()]));
+  await page.fill('#text','Danach');
+  await page.keyboard.press('Alt+s');await page.click('#synonyms button');
+  assert.equal(await page.inputValue('#text'),'Anschließend');
+  await page.locator('#text').selectText();await page.click('#clips');await page.click('#clip-add');
+  await page.fill('#text','');await page.click('#clips');await page.click('#paste-0');
+  await page.click('#find');await page.fill('#query','Anschließend');await page.fill('#replace-with','Später');await page.click('#one');
+  assert.equal(await page.inputValue('#text'),'Später');await page.click('#end-find');
+  await page.click('#changes');await page.keyboard.press('Escape');
+  await page.click('#format');await page.click('#fmt-list');assert.equal(await page.inputValue('#text'),'1. Später');
+  await page.click('#undo');assert.equal(await page.inputValue('#text'),'Später');
+  await page.click('#redo');assert.equal(await page.inputValue('#text'),'1. Später');
+  await page.fill('#text','');
   await page.click('#rewrite');
   await page.waitForSelector('#ai-state');
   await page.waitForSelector('#ai-install');

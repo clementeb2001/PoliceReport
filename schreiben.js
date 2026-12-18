@@ -262,7 +262,7 @@
     return out;
   }
   function slashItems() {
-    return sortedTemplates().map((t) => ({ label: t.title, template: t }));
+    return relevant().map((t) => ({ label: t.title, template: t }));
   }
   function drawPop() {
     pop.replaceChildren();
@@ -1237,10 +1237,10 @@
       say(T('Kopieren nicht möglich.', 'Copie impossible.'));
     }
   };
-  const { reportHints } = PRHints;
+  const reportHints=(s,l)=>[...PRHints.reportHints(s,l),...Studio.checks(s,l,people,vehicles)];
   const { wordPattern, uppercaseWords, keepCase, quoteSpans } = PRGuard;
   const changedFacts = (before, after) =>
-    PRGuard.changedFacts(before, after, { lang, names: people.filter(Boolean).map((p) => p.name), place: ctx().place });
+    PRGuard.changedFacts(before, after, { lang, names: [...people.filter(Boolean).flatMap(p=>[p.name,p.address,p.contact]),ctx().officer,...vehicles.filter(Boolean).map(v=>v.text)], place: ctx().place });
   const signLine = () => (ctx().officer ? T('Amtierende(r): ', 'Agent(e) : ') + ctx().officer : '');
   const buildDocx = (text) => PRWord.buildDocx(text, headerLines(), signLine());
   $('do-word').onclick = async () => {
@@ -1271,7 +1271,7 @@
     popItems = [];
     pop.replaceChildren();
     $('print-sheet').replaceChildren();
-    ta.value = '';
+    ta.value = '';stack().text='';
     people = [];
     vehicles = [];
     objects = [];
@@ -1369,7 +1369,6 @@
       if (captions[orig]) translateUI.push(() => node.setAttribute(key, T(orig, captions[orig])));
     }
   }
-  const hint = ta.placeholder+'\n\nSUB1.N Nachname · .V Vorname · .R Rolle · .P Personalien\n.G Geburtsdatum · .A Anschrift · ;Kürzel + Leertaste';
   function setLang(l) {
     closeAssistant(true);
     lang = l;
@@ -1379,11 +1378,11 @@
     $('lang-fr').setAttribute('aria-pressed', String(l === 'fr'));
     ta.setAttribute('lang', l);
     document.documentElement.lang = l;
-    document.title = T('PoliceReport · Protokoll schreiben', 'PoliceReport · Rédiger un rapport');
+    document.title = T('PoliceReport 2.0 · Protokoll schreiben', 'PoliceReport 2.0 · Rédiger un rapport');
     translateUI.forEach((fn) => fn());
     ta.placeholder = T(
-      hint,
-      'Commencez à écrire …\n\n@ pour les données  ·  / pour les modèles  ·  Tab pour les champs\n\nSUB1.N nom · .V prénom · .R rôle · .P identité\n.G naissance · .A adresse · ;raccourci + espace'
+      'Hier losschreiben …\n\n@ Falldaten   ·   / Bausteine   ·   Tab Ergänzung   ·   F7 Prüfung',
+      'Commencez à écrire …\n\n@ pour les données  ·  / pour les modèles  ·  Tab pour compléter   ·   F7 Correction'
     );
     $('draft').textContent = draft?.active() ? T('Entwurf aktiv', 'Sauvegarde active') : T('Entwurf', 'Brouillon');
     queueCheck(0);
@@ -1409,7 +1408,7 @@
 
   // Numbered slots are never reassigned during a report.
   const tokenRx =
-    /(?<![\p{L}\p{N}_@])(?:@?(?:SUB|FZG|GEG)\d+|@P\d+|@(?:AZ|D|T|O|N))(?:(?:\.(?:Name|Vorname|geb|adr|tel|Anrede|er|Personalien|N|V|P|R|A|G)))?(?![\p{L}\p{N}_])/giu;
+    /(?<![\p{L}\p{N}_@])(?:@?(?:SUB|FZG|GEG)\d+|@P\d+|@(?:AZ|D|T|O|N))(?:(?:\.(?:Name|Vorname|geb|adr|tel|Anrede|er|Personalien|N|V|P|R|A|G|BA|BD|B|IHM|IHN|SEIN)))?(?![\p{L}\p{N}_])/giu;
   function resolveToken(raw) {
     let [key, part] = raw.toUpperCase().replace(/^@/, '').split('.');
     const n = Number(key.match(/\d+$/)?.[0]) - 1;
@@ -1419,6 +1418,7 @@
     const p = people[n];
     if (!p) return raw;
     part=({N:'NAME',V:'VORNAME',P:'PERSONALIEN',A:'ADR',G:'GEB'})[part]||part;
+    if(['B','BA','BD','ER','IHN','IHM','SEIN'].includes(part))return Studio.form(p,part,lang)||raw;
     if(part==='R')return p.role||raw;
     if(part==='NAME'||part==='VORNAME'){
       const name=p.name.trim(),i=name.includes(',')?name.indexOf(','):name.search(/\s/);
@@ -1530,6 +1530,11 @@
   let liveHits = [],
     liveSource = '';
   const autoWords = new Map();
+  function personalFix(word){
+    const rules=LS.get('pr.rules.'+lang,[]);
+    const rule=Array.isArray(rules)&&rules.find(x=>Array.isArray(x)&&x[0]===word);
+    if(rule&&canLearn(word)&&typeof rule[1]==='string'&&canLearn(rule[1])&&!protectedAt(ta.selectionStart,rule[1]))return rule[1];
+  }
   function hideQuick() {
     if (!quick.hidden) {
       quick.hidden = true;
@@ -1644,9 +1649,9 @@
       return false;
     const cursor = ta.selectionStart,
       delta = replacement.length - word.length;
-    ta.setRangeText(replacement, index, index + word.length, 'preserve');
+    track(true);ta.setRangeText(replacement, index, index + word.length, 'preserve');
     if (cursor >= index + word.length) ta.setSelectionRange(cursor + delta, cursor + delta);
-    rememberFix(index, word, replacement);
+    track();rememberFix(index, word, replacement);
     undoStack.at(-1).automatic = true;
     refreshInfo();
     schedule();
@@ -1674,7 +1679,7 @@
     const word = match[1],
       index = match.index;
     if (protectedAt(index, word)) return;
-    const known = autoWords.get(lang + '|' + word);
+    const known = autoWords.get(lang + '|' + word)||personalFix(word);
     let commonFix = common[lang].get(word.toLowerCase());
     if (commonFix && /^\p{Lu}/u.test(word)) commonFix = commonFix[0].toUpperCase() + commonFix.slice(1);
     const live = liveHits.find((h) => h.start === index && h.original === word);
@@ -1739,7 +1744,7 @@
     e.preventDefault();
     const source = ta.value;
     const quoted = !m.allowQuote && quoteSpans(source).some(([a, b]) => m.start < b && m.end > a);
-    const choices = quoted ? [] : rankedSuggestions(m).slice(0, 5);
+    const choices = quoted ? [] : [...new Set([...rankedSuggestions(m).slice(0,5),...(!protectedAt(m.start,m.original)?Studio.alternatives(m.original,lang):[])])];
     quick.setAttribute('aria-label', T('Korrekturvorschläge', 'Propositions de correction'));
     quick.replaceChildren(
       el('strong', { text: m.original.slice(0, 80) || T('Textstelle', 'Passage') }),
@@ -1820,7 +1825,7 @@
   document.addEventListener(
     'scroll',
     (e) => {
-      if (!quick.contains(e.target) && e.target !== assistant) hideQuick();
+      if (e.target===ta||e.target===document) hideQuick();
     },
     true
   );
@@ -1844,7 +1849,7 @@
       if (h.start < last || h.start === h.end) continue;
       fragment.append(
         source.slice(last, h.start),
-        el('mark', { class: h.kind || 'grammar', 'data-start': h.start, 'data-end': h.end, text: h.original })
+        el('mark', { class: bucket(h), 'data-start': h.start, 'data-end': h.end, text: h.original })
       );
       last = h.end;
     }
@@ -1862,7 +1867,7 @@
       fontSize = Math.max(14, Math.min(26, fontSize + diff));
       document.body.style.setProperty('--size', fontSize + 'px');
       $('smaller').disabled = fontSize === 14;
-      $('larger').disabled = fontSize === 26;
+      $('larger').disabled = fontSize === 26;updateMeter();
       ta.focus();
       syncMarks();
     };
@@ -1919,7 +1924,7 @@
     query.select();
   };
   function endSearch() {
-    query.value = '';
+    query.value = '';if($('replace-with'))$('replace-with').value='';
     $('found').textContent = '';
     $('findbar').hidden = true;
   }
@@ -1929,7 +1934,7 @@
   };
   query.oninput = () => searchText(0);
   ta.addEventListener('input', () => {
-    if (!$('findbar').hidden) endSearch();
+    if (!applying&&!$('findbar').hidden) endSearch();
   });
   query.onkeydown = (e) => {
     if (e.key === 'Escape') {
@@ -1988,6 +1993,7 @@
   };
 
   function closeAssistant(reset = false, reuse=false) {
+    const filtered=filter!=='all';
     assistant.hidden = true;
     filter = 'all';
     results.replaceChildren();
@@ -1995,7 +2001,7 @@
     document.body.classList.remove('reviewing');
     $('proof').setAttribute('aria-expanded', 'false');
     if (!reset) {
-      queueCheck(0);
+      if(filtered||liveSource!==ta.value)queueCheck(0);
       return;
     }
     waiting.clear();
@@ -2028,11 +2034,16 @@
     }
     return choices.sort((x, y) => score(x) - score(y));
   }
+  function bucket(h){
+    if(h.kind==='length')return 'style';
+    if(h.kind)return h.kind;
+    return /spell|typo|orthograph|rechtschreib|morfologik|tippfehler/i.test(h.rule+' '+h.category+' '+h.message)?'spelling':'grammar';
+  }
   function drawHints(source, items) {
     const labels = {
       all: T('Alle', 'Tout'),
-      grammar: T('Sprache', 'Langue'),
-      style: T('Stil', 'Style'),
+      spelling:T('Rechtschreibung','Orthographe'),grammar: T('Grammatik', 'Grammaire'),
+      style: T('Lesbarkeit', 'Lisibilité'),
       formal: T('Amtsstil', 'Style administratif'),
       facts: T('Daten', 'Données')
     };
@@ -2063,10 +2074,10 @@
       })
       .sort((a, b) => a.start - b.start);
     $('reset-ignore').disabled = ignored.size === 0;
-    const group = (h) => (h.kind === 'length' ? 'style' : h.kind || 'grammar');
+    const group=bucket;
     liveSource = source;
     liveHits = hits.filter((h) => filter === 'all' || group(h) === filter);
-    paint(source, liveHits);
+    paint(source, liveHits);updateMeter();
     if (assistant.hidden) return;
     const tabs = el('div', { class: 'chips' });
     for (const [id, title] of Object.entries(labels)) {
@@ -2101,7 +2112,7 @@
       };
       const card = el(
         'article',
-        { class: 'hint' },
+        { class: 'hint','data-kind':group(m) },
         el('small', {
           text: labels[group(m)] + ' · ' + T('Zeile ', 'Ligne ') + source.slice(0, m.start).split('\n').length
         }),
@@ -2213,7 +2224,7 @@
     results.textContent = source.trim()
       ? T('Lokale Prüfung läuft …', 'Vérification locale …')
       : T('Schreibe im Textfeld. Hinweise erscheinen hier.', 'Écrivez dans le rapport pour obtenir des conseils.');
-    if (!source.trim() || ($('ready').dataset.ok !== 'true' && assistant.hidden)) return;
+    updateMeter();if (!source.trim() || ($('ready').dataset.ok !== 'true' && assistant.hidden)) return;
     delay = setTimeout(() => {
       if (busy) {
         pending = true;
@@ -2353,7 +2364,7 @@
     current=n;
     const doc=docs[n];
     closePop();strip.hidden=true;proposed=null;$('print-sheet').replaceChildren();
-    ta.value=doc.text;must=new Set(doc.fields);
+    ta.value=doc.text;stack().text=ta.value;must=new Set(doc.fields);
     ta.setSelectionRange(doc.pos,doc.pos);
     if(doc.language!==lang)setLang(doc.language);
     else {closeAssistant(true,true);refreshInfo();queueCheck(0);}
@@ -2395,7 +2406,7 @@
     }));
     finishPanel(d);title.focus();
   }
-  function renderDesk(){
+  function renderDesk(){renderCommands();stack();
     bar.setAttribute('aria-label',T('Dokumente und Prüfung','Documents et vérification'));
     tabs.replaceChildren(...docs.map((doc,n)=>el('button',{text:doc.title||T('Protokoll','Rapport'),'aria-pressed':String(n===current),title:n===current?T('Umbenennen oder löschen','Renommer ou supprimer'):doc.title,onclick:()=>{
       if(n===current)return manageDocument(false);
@@ -2425,13 +2436,20 @@
     const d=panel('dictionary',T('Polizeiwörterbuch','Lexique de police'));
     const box=el('textarea',{id:'terms',rows:8,spellcheck:'false'});
     box.value=ownWords.join('\n');
+    const custom=el('textarea',{id:'correction-rules',rows:4,spellcheck:'false',placeholder:'Beipsiel = Beispiel'});
+    const rules=LS.get('pr.rules.'+lang,[]);
+    if(Array.isArray(rules))custom.value=rules.filter(Array.isArray).map(x=>x.join(' = ')).join('\n');
     d.append(el('p',{text:T('Eigene Fachbegriffe, ein Wort pro Zeile. Lokal unverschlüsselt, keine Namen oder Falldaten eintragen.','Un terme par ligne. Stockage local non chiffré. Aucun nom ni donnée de dossier.')}),
       el('label',{},T('Eigene Begriffe','Termes personnels'),box),
       el('details',{},el('summary',{text:T('Grundwortschatz','Termes inclus')}),el('p',{text:[...dictionary].sort().join(', ')})),
+      el('label',{},T('Dauerhafte Wortkorrekturen','Corrections persistantes')+' · '+lang.toUpperCase(),custom),
       button('save-words',T('Übernehmen','Appliquer'),()=>{
         const list=[...new Set(box.value.toLowerCase().split(/\s+/).filter(Boolean))];
         if(list.some(x=>!/^[\p{L}’'-]{2,60}$/u.test(x)||sensitive(x)))return alert(T('Bitte nur Fachwörter ohne Falldaten eingeben.','Termes sans données de dossier uniquement.'));
-        if(!LS.set('pr.lexicon',list))return say(T('Speichern fehlgeschlagen','Échec de sauvegarde'));
+        const pairs=custom.value.split('\n').filter(s=>s.trim()).map(s=>s.split('=').map(x=>x.trim()));
+        if(pairs.some(pair=>pair.length!==2||pair.some(x=>x.length>48||!canLearn(x)||sensitive(x)))||new Set(pairs.map(x=>x[0])).size!==pairs.length)
+          return alert(T('Pro Zeile ein eindeutiges Wortpaar ohne Falldaten, z. B. Beipsiel = Beispiel.','Une paire unique par ligne, sans données personnelles, par ex. exemlpe = exemple.'));
+        if(!LS.set('pr.rules.'+lang,pairs)||!LS.set('pr.lexicon',list))return say(T('Speichern fehlgeschlagen','Échec de sauvegarde'));
         ownWords=list;d.close();queueCheck(0);
       }));
     finishPanel(d);
@@ -2533,12 +2551,6 @@
     }
     for(const m of ta.value.matchAll(/\{\{[^{}]+\}\}/g))here((must.has(K(m[0].slice(2,-2)))?T('Pflichtfeld · ','Obligatoire · '):'')+m[0],m.index,m.index+m[0].length);
     for(const m of ta.value.matchAll(tokenRx))if(resolveToken(m[0])===m[0])here(m[0],m.index,m.index+m[0].length);
-    let time=-1;
-    for(const m of ta.value.matchAll(/\b([01]?\d|2[0-3])[:h]([0-5]\d)\b/g)){
-      const now=+m[1]*60+Number(m[2]);
-      if(now<time)here(T('Zeitfolge oder Tageswechsel prüfen: ','Chronologie ou changement de jour : ')+m[0],m.index,m.index+m[0].length);
-      time=now;
-    }
     for(const h of reportHints(ta.value,lang).filter(h=>h.kind==='facts'&&!h.original.startsWith('{{')))here(h.message,h.start,h.end);
     if(!count&&text)d.append(el('p',{text:T('Keine offenen Felder oder erkannten Datenfehler.','Aucun champ ouvert ou problème de données détecté.')}));
     if(!ta.value.trim())d.append(el('p',{text:T('Der Text ist noch leer.','Le texte est encore vide.')}));
@@ -2556,10 +2568,12 @@
   function suggest(){
     proposed=null;strip.hidden=true;
     if(ta.selectionStart!==ta.selectionEnd||!pop.hidden)return;
-    const before=ta.value.slice(0,ta.selectionStart),prefix=before.split('\n').pop();
+    const before=ta.value.slice(0,ta.selectionStart),prefix=before.split(/\n|(?<=[.!?])\s+/).pop();
+    if(quoteSpans(before).some(([a,b])=>b===before.length))return;
     if(prefix.length>500||prefix.trim().length<5||ta.value.slice(ta.selectionStart).split('\n')[0].trim())return;
     const p=people.findIndex(x=>x?.id===$('tpl-person').value);
-    for(const t of sortedTemplates()){
+    const starters=(lang==='de'?['Auf Nachfrage gab {{Person}} an, {{Aussage}}.','Im Rahmen der Kontrolle wurde {{Feststellung}} festgestellt.','Beim Eintreffen vor Ort {{Feststellung}}.','Nach Rücksprache mit {{Stelle}} wurde {{Maßnahme}}.','Die anwesenden Personen wurden {{Maßnahme}}.']:['À notre arrivée sur les lieux, {{constatation}}.','À notre demande, {{Personne}} a déclaré {{déclaration}}.','Lors du contrôle, {{constatation}}.','Après consultation de {{service}}, {{mesure}}.']).map(body=>({body,starter:true}));
+    for(const t of [...sortedTemplates(),...starters]){
       if(!t.body.includes('{{')&&!t.body.includes('[[')&&!t.body.toLowerCase().startsWith(prefix.toLowerCase()))continue;
       const candidate=templateText(t,people[p],p,false);
       if(candidate.length<=prefix.length||!candidate.toLowerCase().startsWith(prefix.toLowerCase()))continue;
@@ -2571,11 +2585,11 @@
   function acceptSuggestion(){
     if(!proposed||strip.hidden||ta.selectionStart!==proposed.at||ta.selectionStart!==ta.selectionEnd)return false;
     const {t,prefix,at}=proposed;
-    if(!templates.includes(t)||!ta.value.slice(0,at).endsWith(prefix))return false;
+    if((!t.starter&&!templates.includes(t))||!ta.value.slice(0,at).endsWith(prefix))return false;
     const p=people.findIndex(x=>x?.id===$('tpl-person').value);
     if(templateText(t,people[p],p,false)!==proposed.candidate)return false;
     const rest=templateText(t,people[p],p).slice(prefix.length);
-    proposed=null;strip.hidden=true;usedTemplate(t);
+    proposed=null;strip.hidden=true;if(!t.starter)usedTemplate(t);
     insertAt(rest,at,at);selectFirstField(at,at+rest.length);return true;
   }
   strip.onmousedown=e=>{e.preventDefault();acceptSuggestion();};
@@ -2586,6 +2600,8 @@
     const m=ta.value.slice(0,pos).match(/(?<!\S);([a-z0-9_-]{1,24}) $/i);
     if(!m||quoteSpans(ta.value).some(([a,b])=>m.index>=a&&m.index<b))return false;
     const found=templates.filter(t=>t.shortcut===m[1].toLowerCase());
+    const value=Studio.timeCode(m[1].toLowerCase(),ctx());
+    if(!found.length&&value){ta.setRangeText(value+' ',m.index,pos,'end');return true;}
     if(found.length!==1)return false;
     const p=people.findIndex(x=>x?.id===$('tpl-person').value);
     const body=templateText(found[0],people[p],p);
@@ -2599,6 +2615,300 @@
     },0);
   });
 
+
+  // Writing commands. Clips and edit stacks belong only to this case in memory.
+  const clips=[],stacks=new WeakMap();
+  const palette=el('div',{class:'commandbar'});
+  const meter=button('meter','',()=>{if(assistant.hidden)$('proof').click();});
+  const zoom=el('span',{id:'zoom'});
+  $('ed-info').after(meter,zoom);
+  const theme=button('theme','',()=>{
+    const dark=getComputedStyle(document.documentElement).colorScheme==='dark';
+    document.documentElement.dataset.skin=dark?'light':'dark';
+    LS.set('pr.skin',document.documentElement.dataset.skin);themeLabel();
+  });
+  document.documentElement.dataset.skin=LS.get('pr.skin','auto');
+  document.querySelector('.top-actions').prepend($('draft'),theme);
+  function themeLabel(){
+    const dark=getComputedStyle(document.documentElement).colorScheme==='dark';
+    theme.textContent=dark?'☀':'☾';
+    theme.title=dark?T('Helle Ansicht','Mode clair'):T('Dunkle Ansicht','Mode sombre');
+    theme.setAttribute('aria-label',theme.title);
+  }
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change',themeLabel);
+  function updateMeter(){
+    meter.textContent=liveHits.length+T(' Hinweise',' remarques');
+    zoom.textContent=Math.round(fontSize/17*100)+' %';
+  }
+  const glyphs={
+    undo:'M9 5 4 10l5 5 M4 10h10a6 6 0 0 1 6 6v3',
+    redo:'M15 5l5 5-5 5 M20 10H10a6 6 0 0 0-6 6v3',
+    format:'M4 6h16M4 10h12M4 14h16M4 18h9',
+    insert:'M12 4v16M4 12h16',
+    clips:'M9 5H5v16h14V5h-4M9 3h6v5H9zM9 12h6M9 16h4',
+    changes:'M14 4H4v16h16V11M10 14l1-4 8-8 3 3-8 8z',
+    keys:'M2 5h20v14H2zM6 9h1m4 0h1m4 0h1M7 15h10'
+  };
+  function tool(id,title,fn,iconOnly=false){
+    const b=button(id,iconOnly?'':title,fn);
+    b.title=title;b.setAttribute('aria-label',title);
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+    const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',glyphs[id]);
+    svg.append(path);b.prepend(svg);return b;
+  }
+  document.querySelector('.ed-head').prepend(palette);
+  function renderCommands(){
+    $('proof').lastChild.textContent=T('Prüfung','Correction');
+    $('proof').title=T('Schreibassistent · F7','Assistant de rédaction · F7');
+    $('proof').setAttribute('aria-label',T('Schreibassistent','Assistant de rédaction'));
+    themeLabel();updateMeter();document.querySelector('.top').dataset.section=T('Schreibplatz','Rédaction');
+    palette.replaceChildren(
+      tool('undo',T('Rückgängig','Annuler'),()=>travel(-1),true),
+      tool('redo',T('Wiederholen','Rétablir'),()=>travel(1),true),
+      tool('format',T('Format','Format'),formats),
+      tool('insert',T('Einfügen','Insérer'),inserts),
+      tool('clips',T('Ablage','Extraits'),clipPanel),
+      tool('changes',T('Änderungen','Modifications'),changes),
+      tool('keys',T('Tastenkürzel','Raccourcis'),help,true));
+    $('replace-with').placeholder=T('Ersetzen durch','Remplacer par');
+    $('replace-with').setAttribute('aria-label',$('replace-with').placeholder);
+    $('one').textContent=T('Ersetzen','Remplacer');
+    $('every').textContent=T('Alle ersetzen','Tout remplacer');
+    $('ed-title').textContent=docs[current].title||T('Protokolltext','Texte du rapport');
+  }
+  function stack(){
+    const doc=docs[current];
+    if(!stacks.has(doc))stacks.set(doc,{past:[],future:[],text:ta.value,at:0});
+    return stacks.get(doc);
+  }
+  function track(group=false){
+    const s=stack(),now=Date.now();
+    if(s.text===ta.value)return;
+    if(!group||now-s.at>750||!s.past.length){
+      s.past.push(s.text);
+      if(s.past.length>60)s.past.shift();
+    }
+    s.at=group?now:0;s.future.length=0;s.text=ta.value;
+  }
+  function travel(dir){
+    const s=stack(),from=dir<0?s.past:s.future,to=dir<0?s.future:s.past;
+    if(!from.length)return ta.focus();
+    to.push(ta.value);
+    const next=from.pop();
+    let i=0;while(i<next.length&&next[i]===ta.value[i])i++;
+    let tail=0;
+    while(tail<Math.min(next.length,ta.value.length)-i&&next.at(-tail-1)===ta.value.at(-tail-1))tail++;
+    const pos=ta.selectionEnd>=ta.value.length-tail?ta.selectionEnd+next.length-ta.value.length:next.length-tail;
+    s.text=next;s.at=0;clearFixes();waiting.clear();ta.value=next;
+    ta.focus();ta.setSelectionRange(pos,pos);refreshInfo();queueCheck(0);schedule();strip.hidden=true;closePop();
+  }
+  ta.addEventListener('input',e=>track(e.inputType==='insertText'&&e.data?.length===1&&!expandedInputs.has(e)));
+  function edit(a,b,text){
+    if(ta.value.slice(a,b)===text)return;
+    checkpoint(true);clearFixes();waiting.clear();fix({start:a,end:b,original:ta.value.slice(a,b)},text);
+    ta.focus();ta.setSelectionRange(a+text.length,a+text.length);
+  }
+  const selection=()=>ta.value.slice(ta.selectionStart,ta.selectionEnd);
+  function put(text){
+    const a=ta.selectionStart;
+    edit(a,ta.selectionEnd,text);selectFirstField(a,a+text.length);
+  }
+  function changes(){
+    const d=panel('diff',T('Änderungen vergleichen','Comparer les modifications'));
+    const versions=docs[current].versions.filter(v=>v.text!==ta.value);
+    const last=stack().past.at(-1);
+    if(last!==undefined)versions.unshift({text:last,at:0});
+    if(!versions.length)d.append(el('p',{text:T('Noch keine frühere Fassung.','Aucune version antérieure.')}));
+    else{
+      const select=el('select',{'aria-label':T('Vergleichsstand','Version à comparer')});
+      versions.forEach((v,i)=>select.add(new Option(v.at?new Date(v.at).toLocaleString(lang):T('Letzte Änderung','Dernière modification'),i)));
+      const view=el('div',{class:'compare'});
+      select.onchange=()=>{
+        const a=versions[+select.value].text,b=ta.value;
+        let l=0,r=0;
+        while(l<a.length&&a[l]===b[l])l++;
+        while(r<Math.min(a.length,b.length)-l&&a.at(-1-r)===b.at(-1-r))r++;
+        view.replaceChildren(...[a,b].map((s,i)=>el('section',{},el('h3',{text:i?T('Aktuell','Actuel'):T('Vorher','Avant')}),
+          el('pre',{},s.slice(0,l),el(i?'ins':'del',{text:s.slice(l,s.length-r)}),s.slice(s.length-r)))));
+      };select.onchange();
+      d.append(select,view,button('revert',T('Frühere Fassung übernehmen','Reprendre la version précédente'),()=>{
+        d.close();edit(0,ta.value.length,versions[+select.value].text);
+      }));
+    }
+    finishPanel(d);
+  }
+  function clipPanel(){
+    const d=panel('clippings',T('Ablage im aktuellen Fall','Extraits du dossier'));
+    d.append(el('p',{text:T('Bis zu 12 markierte Passagen, nur im Arbeitsspeicher.','12 sélections maximum, uniquement en mémoire.')}));
+    const add=button('clip-add',T('Auswahl merken','Retenir la sélection'),()=>{
+      clips.unshift(selection());clips.length=Math.min(12,clips.length);d.close();ta.focus();
+    });
+    add.disabled=!selection().trim();d.append(add);
+    clips.forEach((v,i)=>{
+      const row=el('div',{class:'clip'});
+      row.append(button('paste-'+i,v.slice(0,100),()=>{d.close();put(v);}),button('delete-'+i,'×',()=>{
+        clips.splice(clips.indexOf(v),1);row.remove();
+      }));d.append(row);
+    });
+    finishPanel(d);
+  }
+  function format(mode){
+    const a=ta.selectionStart?ta.value.lastIndexOf('\n',ta.selectionStart-1)+1:0;
+    let b=ta.value.indexOf('\n',Math.max(ta.selectionStart,ta.selectionEnd-1));if(b<0)b=ta.value.length;
+    const lines=ta.value.slice(a,b).split('\n');
+    let n=0;
+    const out=lines.map(s=>{
+      if(!s.trim()&&lines.length>1)return '';
+      if(mode==='clean')return s.trim().replace(/[ \t]+/g,' ');
+      const raw=s.replace(/^\s*(?:\d+[.)]|[•-])\s+/,'');
+      if(mode==='heading')return (++n)+'. '+raw.toLocaleUpperCase(lang);
+      return (mode==='list'?++n+'. ':mode==='bullet'?'• ':'')+raw;
+    }).join(mode==='heading'?'\n\n':'\n');
+    if(quoteSpans(ta.value).some(([x,y])=>x<b&&y>a))return say(T('Zitat geschützt.','Citation protégée.'));
+    edit(a,b,out);
+  }
+  function formats(){
+    const d=panel('formatting',T('Absätze formatieren','Mise en forme'));
+    d.append(el('p',{text:T('Gilt für die Auswahl oder den aktuellen Absatz. Enter setzt Listen fort.','Sélection ou paragraphe actuel. Entrée continue la liste.')}));
+    for(const [id,de,fr] of [['heading','1. ÜBERSCHRIFT','1. TITRE'],['list','1. Nummerieren','1. Numéroter'],['bullet','• Aufzählung','• Liste'],['plain','Listenzeichen entfernen','Retirer la numérotation'],['clean','Abstände bereinigen','Nettoyer les espaces']])
+      d.append(button('fmt-'+id,T(de,fr),()=>{d.close();format(id);}));
+    finishPanel(d);
+  }
+  function inserts(){
+    const d=panel('insertion',T('Einfügen','Insérer'));
+    for(const [code,label] of [['jetzt',T('Uhrzeit','Heure')],['heute',T('Heute','Aujourd’hui')],['gestern',T('Gestern','Hier')],['az',T('Aktenzeichen','Référence')],['ort',T('Ort','Lieu')]]){
+      const value=Studio.timeCode(code,ctx());
+      const b=button('ins-'+code,label+' · '+(value||'—'),()=>{d.close();put(value);});b.disabled=!value;d.append(b);
+    }
+    for(const x of atItems())d.append(el('button',{class:'issue',text:x.label,onclick:()=>{d.close();put(x.text);}}));
+    d.append(el('h3',{text:T('Passende Bausteine','Modèles suggérés')}));
+    for(const t of relevant())d.append(el('button',{class:'issue',text:t.title,onclick:()=>{d.close();insertTemplate(t);}}));
+    finishPanel(d);
+  }
+  function help(){
+    const d=panel('shortcuts',T('Schreiben per Tastatur','Raccourcis de rédaction'));
+    for(const [key,de,fr] of [
+      ['@  /','Falldaten oder Bausteine am Zeilenanfang','Données ou modèles en début de ligne'],
+      ['Tab','Vorschlag übernehmen oder Feld wechseln','Accepter ou passer au champ suivant'],
+      [';jetzt  ;heute  ;gestern  ;az  ;ort','Mit Leertaste einsetzen',';maintenant  ;aujourdhui  ;hier  ;ref  ;lieu'],
+      ['SUB1.N  .V  .P  .G  .R  .A','Nachname, Vorname, Personalien, Geburt, Rolle, Adresse','Nom, prénom, identité, naissance, rôle, adresse'],
+      ['SUB1.B  .BA  .BD','Rolle im Nominativ, Akkusativ, Dativ','Rôle, complément direct et indirect'],
+      ['SUB1.ER  .IHN  .IHM  .SEIN','Pronomen nach Geschlecht','Pronoms selon le sexe'],
+      ['Alt + 1 / 2 / 3','Bausteine, Falldaten, Fokus','Modèles, données, concentration'],
+      ['Alt + I / C / M','Einfügen, Ablage, Format','Insertion, extraits, format'],
+      ['Alt + S / H','Synonyme, Suchen und Ersetzen','Synonymes, rechercher et remplacer'],
+      ['F7  ·  Alt + Enter','Sprachprüfung, Abschlusskontrolle','Correction, vérification finale'],
+      ['Ctrl / ⌘ + Z · ⇧ Z','Rückgängig, Wiederholen','Annuler, rétablir']
+    ])d.append(el('p',{},el('kbd',{text:key}),'  '+T(de,fr)));
+    finishPanel(d);
+  }
+  function synonyms(e){
+    let pos=ta.selectionStart;
+    if(e.type==='contextmenu'&&!selection()){
+      // Locate the word under the pointer using the editor's aligned text layer.
+      if(marks.textContent!==ta.value+'\n')paint(ta.value,liveHits);
+      const walker=document.createTreeWalker(marks,NodeFilter.SHOW_TEXT);
+      let node,base=0;pos=-1;
+      while((node=walker.nextNode())){
+        const range=document.createRange();
+        range.selectNodeContents(node);
+        const box=range.getBoundingClientRect();
+        if(e.clientY>=box.top&&e.clientY<=box.bottom){
+          for(const m of node.data.matchAll(/\p{L}+/gu)){
+            range.setStart(node,m.index);range.setEnd(node,m.index+m[0].length);
+            if([...range.getClientRects()].some(r=>e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom)){pos=base+m.index;break;}
+          }
+        }
+        if(pos!==-1)break;
+        base+=node.length;
+      }
+    }
+    const word=[...ta.value.matchAll(/\p{L}+/gu)].find(m=>m.index<=pos&&pos<=m.index+m[0].length);
+    if(!word||protectedAt(word.index,word[0])||(selection()&&ta.selectionEnd>word.index+word[0].length))return;
+    const options=Studio.alternatives(word[0],lang);
+    if(!options.length)return;
+    e.preventDefault();
+    const d=panel('synonyms',T('Wortalternativen','Synonymes')+' · '+word[0]);
+    d.append(el('p',{text:T('Bedeutung im Kontext prüfen.','Vérifiez le sens en contexte.')}));
+    for(const option of options)d.append(el('button',{text:option,onclick:()=>{d.close();edit(word.index,word.index+word[0].length,option);}}));
+    finishPanel(d);
+  }
+  ta.addEventListener('contextmenu',e=>{if(!e.defaultPrevented)synonyms(e);});
+  $('findbar').append(el('input',{id:'replace-with',autocomplete:'off'}),button('one','',()=>replaceMatches(false)),button('every','',()=>replaceMatches(true)));
+  function replaceMatches(all){
+    if(!query.value)return;
+    const matches=[...ta.value.matchAll(new RegExp(escRx(query.value),'giu'))];
+    const spans=quoteSpans(ta.value);
+    const free=matches.filter(m=>!spans.some(([a,b])=>m.index<b&&m.index+m[0].length>a));
+    const replacement=$('replace-with').value;
+    if(!free.length)return $('found').textContent=T('Keine freien Treffer','Aucun résultat libre');
+    if(all){
+      if(!confirm(free.length+T(' Treffer außerhalb von Zitaten ersetzen?',' occurrences hors citations à remplacer ?')))return;
+      let text=ta.value;
+      for(const m of free.reverse())text=text.slice(0,m.index)+replacement+text.slice(m.index+m[0].length);
+      edit(0,ta.value.length,text);
+    }else{
+      const m=free.find(m=>m.index>=ta.selectionStart)||free[0];
+      edit(m.index,m.index+m[0].length,replacement);
+    }
+    searchText(1);
+  }
+  document.addEventListener('keydown',e=>{
+    if(e.isComposing||document.querySelector('dialog[open]'))return;
+    if(e.altKey&&!e.ctrlKey&&!e.metaKey){
+      const key=e.key.toLowerCase(),id=({'1':'toggle-lib','2':'toggle-data','3':'toggle-focus',i:'insert',c:'clips',m:'format',h:'find',enter:'check-report'})[key];
+      if(id){e.preventDefault();$(id).click();}
+      if(key==='s'&&e.target===ta)synonyms(e);
+    }
+  });
+  ta.addEventListener('keydown',e=>{
+    if(e.isComposing)return;
+    const key=e.key.toLowerCase();
+    if((e.metaKey||e.ctrlKey)&&['z','y'].includes(key)){
+      const redo=e.shiftKey||key==='y';
+      if(!redo&&undoStack.length&&!stack().past.length)return;
+      e.preventDefault();e.stopImmediatePropagation();travel(redo?1:-1);return;
+    }
+    if(key!=='enter'||e.shiftKey||!pop.hidden||ta.selectionStart!==ta.selectionEnd)return;
+    const a=ta.selectionStart;
+    if(ta.value[a]&&ta.value[a]!=='\n')return;
+    const line=ta.value.slice(0,a).split('\n').pop(),m=/^( *)(?:(\d{1,5})([.)])|([•-])) (.*)$/.exec(line);
+    if(!m||quoteSpans(ta.value).some(([x,y])=>a>x&&a<y))return;
+    e.preventDefault();e.stopImmediatePropagation();
+    if(!m[5].trim())edit(a-line.length,a,'');
+    else put('\n'+m[1]+(m[4]||(+m[2]+1)+m[3])+' ');
+  },true);
+  function relevant(){
+    const words=ta.value.slice(Math.max(0,ta.selectionStart-500),ta.selectionStart).toLowerCase().match(/\p{L}{4,}/gu)||[];
+    const context=new Set(words.map(s=>s.slice(0,5)));
+    const score=t=>(t.title+' '+t.body.slice(0,250)).toLowerCase().match(/\p{L}{4,}/gu)?.filter(w=>context.has(w.slice(0,5))).length||0;
+    return sortedTemplates().sort((a,b)=>score(b)-score(a));
+  }
+  // Briefly open a closed rail on hover. Clicking pins it, leaving dismisses it.
+  for(const name of ['lib','data']){
+    const b=$('toggle-'+name),pane=document.querySelector('.'+name);
+    let timer;
+    function leave(){clearTimeout(timer);timer=setTimeout(()=>pane.classList.remove('peek'),250);}
+    b.addEventListener('pointerenter',e=>{
+      if(e.pointerType!=='mouse'||innerWidth<1051)return;
+      clearTimeout(timer);
+      timer=setTimeout(()=>{
+        if(document.body.classList.contains('hide-'+name)&&assistant.hidden&&!document.body.classList.contains('hide-focus'))pane.classList.add('peek');
+      },500);
+    });
+    b.addEventListener('pointerleave',leave);
+    pane.addEventListener('pointerenter',()=>clearTimeout(timer));
+    pane.addEventListener('pointerleave',leave);
+    b.addEventListener('click',()=>{clearTimeout(timer);pane.classList.remove('peek');});
+    pane.addEventListener('click',()=>{
+      if(!pane.classList.contains('peek'))return;
+      document.body.classList.remove('hide-'+name);pane.classList.remove('peek');syncModes();
+    });
+  }
+  window.addEventListener('pr-reset',()=>{clips.length=0;$('replace-with').value='';});
+
+  document.querySelectorAll('.data,.head').forEach(node=>node.addEventListener('change',()=>queueCheck(0)));
   const dirty = () =>
     !!(
       ta.value.trim() || docs.some((doc,i)=>i!==current&&doc.text.trim()) ||
@@ -2630,7 +2940,7 @@
       resetAuto();
       resetWorkspace();
       if(state.workspace)({docs,current,previousNames}=state.workspace);
-      ta.value = state.text;
+      ta.value = state.text;stack().text=ta.value;
       people = state.people;
       vehicles = state.vehicles;
       objects = state.objects;
@@ -2702,5 +3012,5 @@
         );
       });
   }
-  window.PR = { getText: () => ta.value, people: () => people };
+
 })();

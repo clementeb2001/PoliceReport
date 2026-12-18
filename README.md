@@ -1,8 +1,23 @@
-# PoliceReport
+# PoliceReport 2.0
 
 Persönliches Hilfsmittel zum **schnellen Schreiben von Protokollen** (Deutsch und Französisch). Nicht für den dienstlichen Einsatz.
 
 Live: https://clementeb2001.github.io/PoliceReport/
+
+## Neuer Schreibplatz ab Version 2.0 (v60)
+
+Der Bericht bleibt ein Klartextdokument. Die linke Leiste öffnet Kopfdaten, Bausteine, Falldaten, Fokus und Prüfung. Auf großen Bildschirmen zeigt ein kurzer Mauszeigerstopp die geschlossene Seitenleiste an. Klicken hält sie offen. Über das Mond- oder Sonnensymbol wechselst du zwischen heller und dunkler Darstellung.
+
+- **Format** bearbeitet die markierten Absätze oder die aktuelle Zeile. Nummerierung, Überschriften, Aufzählungen und bereinigte Abstände bleiben als Text auch im Export erhalten. Enter setzt eine Liste fort, ein zweites Enter beendet sie.
+- **Einfügen** bietet Falldaten und zum bisherigen Text passende Bausteine an. Auch die Auswahl mit `/` berücksichtigt den Kontext. Beginne einen passenden Satz und bestätige die angebotene Fortsetzung mit Tab. Die Vorschläge stammen aus lokalen Vorlagen und vorgegebenen Satzanfängen.
+- **Ablage** merkt sich bis zu zwölf markierte Passagen im aktuellen Fall. Die App liest die Systemzwischenablage dafür nicht aus. Beim Fallwechsel oder Neuladen wird diese Liste geleert.
+- **Änderungen** vergleicht den Text mit dem letzten Bearbeitungsschritt oder einem früheren Stand. Der Bereich zwischen der ersten und letzten Abweichung ist markiert. Du kannst einen früheren Text übernehmen. Die letzten 60 Bearbeitungsschritte bleiben je Dokument im Arbeitsspeicher. Für längerfristige Sicherung nutze den verschlüsselten Entwurf. Die Änderungshistorie ist kein revisionssicheres Protokoll.
+- **Wörterbuch** verwaltet zusätzlich dauerhafte Korrekturpaare je Sprache, etwa `Beipsiel = Beispiel`. Die Regel greift bei exakt dieser Schreibweise nach der Leertaste. Lösche die Zeile, um die Regel zu entfernen. Regeln und Fachwörter sind lokal unverschlüsselt. Verwende ausschließlich allgemeine Wörter.
+- **Prüfung** unterscheidet Rechtschreibung, Grammatik, Sachangaben, Amtsstil und Lesbarkeit. Abweichungen bei Namen, Rollen, Geburtsdaten, Kennzeichen und Zeiten sind mögliche Auffälligkeiten. Die Regeln erkennen nur bestimmte Schreibweisen und Satzmuster. Zitate und Inhalte immer selbst prüfen.
+- **Synonyme** für ausgewählte Wörter findest du per Rechtsklick oder Alt + S. Alt + H öffnet Suchen und Ersetzen. Ersetzt wird im aktiven Dokument außerhalb erkannter Zitate. Bei „Alle ersetzen“ wird vorab die Anzahl angezeigt.
+- **Tastatur** öffnet die Liste der Befehle. Alt + 1, 2 und 3 steuern Bausteine, Falldaten und Fokus. Alt + I, C und M öffnen Einfügen, Ablage und Format. Alt + Enter öffnet die Abschlusskontrolle.
+- **Schnelleingabe** mit Leerzeichen nach `;jetzt`, `;heute`, `;gestern`, `;az`, `;ort` oder `;maintenant`, `;aujourdhui`, `;hier`, `;ref`, `;lieu`. Eigene gleichnamige Bausteine haben Vorrang. Datum und Uhrzeit richten sich nach dem Gerät.
+- **Rollen** mit `SUB1.B`, `SUB1.BA` und `SUB1.BD` liefern für unterstützte Rollen die Form mit Artikel in Nominativ, Akkusativ oder Dativ. `SUB1.ER`, `SUB1.IHN`, `SUB1.IHM` und `SUB1.SEIN` liefern Pronomen und die Grundform des Possessivartikels. Prüfe die Endung im Satz. Unbekannte Zuordnungen bleiben als Kürzel erkennbar.
 
 ## So arbeitest du
 
