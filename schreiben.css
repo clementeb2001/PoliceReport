@@ -2213,6 +2213,8 @@ body.reviewing #assistant {
   #handover {
     font-size: 15px;
     padding: 5px 8px;
+    min-width: 40px;
+    justify-content: center;
   }
   #handover .label {
     display: none;
