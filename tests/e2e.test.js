@@ -1065,6 +1065,106 @@ test('3.0 imports only selected Word glossary entries as plain text', async () =
   } finally { await p.context().close(); }
 });
 
+test('3.1 phone bounds, menus and preview after long input', async t => {
+  for (const name of ['iPhone SE','iPhone 13','Pixel 7','Galaxy S9+','iPhone 15 Pro Max']) {
+    const {defaultBrowserType,...device}=require('playwright').devices[name];
+    const ctx=await browser.newContext({...device,serviceWorkers:'block'});
+    try {
+      const p=await ctx.newPage();
+      p.setDefaultTimeout(5000);
+      await p.goto(base);
+      await p.fill('#text','Protokoll '.repeat(130)+'A'.repeat(350));
+      const m=await p.evaluate(()=>{
+        const rect=s=>document.querySelector(s).getBoundingClientRect();
+        return {width:innerWidth,height:innerHeight,left:rect('#text').left,right:rect('#text').right,
+          top:rect('#text').top,wrap:rect('.ed-wrap').width,editor:rect('.editor').width,review:rect('#check-report').right};
+      });
+      t.diagnostic(name+' '+JSON.stringify(m));
+      assert.ok(m.left>=0 && m.right<=m.width+0.5 && m.wrap<=m.editor && m.review<=m.width && m.top<m.height*0.45,name);
+      assert.doesNotMatch(await p.getAttribute('#text','placeholder'),/Tab|F7/);
+      await p.tap('#mobile-more');
+      await p.tap('#more-view3');
+      assert.ok(await p.isVisible('#options3'));
+      await p.click('#dismiss-options3');
+      await p.fill('#text','/besch');
+      assert.ok((await p.locator('#pop .v3-preview').boundingBox()).height<=40);
+      await p.tap('#pop li:first-child');
+      assert.match(await p.inputValue('#text'),/beschlagnahmt/);
+    } finally {await ctx.close();}
+  }
+});
+
+test('3.1 password exit requires an explicit choice and preserves both paths', async()=>{
+  const p=await open();
+  try {
+    p.setDefaultTimeout(8000);
+    await p.fill('#text','Test A');
+    await p.click('#draft');
+    await p.fill('#password','TestGeheimnis-123');
+    await p.click('#unlock');
+    await p.waitForFunction(()=>document.querySelector('#draft').textContent.includes('gesichert'));
+    await p.fill('#text','Test B');
+    await p.click('#draft');
+    await p.click('#save-close');
+    await p.waitForFunction(()=>!document.querySelector('#text').value);
+    await p.reload();
+    await p.getByRole('button',{name:'Entwurf öffnen',exact:true}).waitFor();
+    assert.equal(await p.inputValue('#text'),'');
+    await p.click('#draft');
+    await p.fill('#password','TestGeheimnis-123');
+    await p.click('#unlock');
+    await p.waitForFunction(()=>document.querySelector('#draft').textContent.includes('gesichert'));
+    assert.equal(await p.inputValue('#text'),'Test B');
+    await p.click('#draft');
+    await p.click('#use-device');
+    await p.waitForSelector('#draft-dialog',{state:'hidden'});
+    await p.fill('#text','Test C');
+    await p.waitForTimeout(1400);
+    await p.reload();
+    await p.waitForFunction(()=>document.querySelector('#text').value==='Test C');
+    assert.deepEqual(p.errors,[]);
+  } finally {await p.context().close();}
+});
+
+test('3.1 preserves unreadable encrypted record and continues saving',async()=>{
+  const p=await open();
+  try {
+    p.setDefaultTimeout(8000);
+    await p.fill('#text','A');
+    await p.waitForFunction(()=>document.querySelector('#autosave').textContent.includes('Gesichert'));
+    await p.evaluate(()=>new Promise((resolve,reject)=>{
+      const req=indexedDB.open('policereport-session');
+      req.onsuccess=()=>{
+        const tx=req.result.transaction('kv','readwrite');
+        tx.objectStore('kv').put({at:Date.now(),iv:new Uint8Array(12),data:new Uint8Array(1)},'state');
+        tx.oncomplete=()=>resolve();tx.onerror=reject;
+      };
+    }));
+    await p.reload();
+    await p.waitForSelector('#recovery button');
+    await p.fill('#text','Neuer Arbeitsstand');
+    await p.waitForFunction(()=>document.querySelector('#autosave').textContent.includes('Gesichert'));
+    await p.reload();
+    await p.waitForFunction(()=>document.querySelector('#text').value==='Neuer Arbeitsstand');
+    await p.waitForSelector('#recovery button');
+    assert.deepEqual(p.errors,[]);
+  } finally {await p.context().close();}
+});
+
+test('3.1 combines open fields without inflating the issue count',async()=>{
+  const p=await open();
+  try {
+    p.setDefaultTimeout(8000);
+    await p.fill('#text','{{Ort}} {{Zeit}} {{Datum}}');
+    await p.click('#proof');
+    await p.waitForSelector('#jump-fields');
+    assert.match(await p.innerText('#jump-fields'),/3 offene Felder/);
+    assert.equal(await p.locator('.hint[data-kind=facts]').count(),0);
+    await p.click('#jump-fields');
+    assert.ok(await p.evaluate(()=>document.querySelector('#text').selectionEnd>document.querySelector('#text').selectionStart));
+  } finally {await p.context().close();}
+});
+
 test('offline test: keep last', async () => {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();

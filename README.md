@@ -1,8 +1,14 @@
-# PoliceReport 3.0
+# PoliceReport 3.1
 
 Persönliches Hilfsmittel zum **schnellen Schreiben von Protokollen** (Deutsch und Französisch). Nicht für den dienstlichen Einsatz.
 
 Live: https://clementeb2001.github.io/PoliceReport/
+
+## Version 3.1 · v68
+
+Auf kleinen Bildschirmen öffnet „Mehr“ die zusätzlichen Werkzeuge. Offene Felder bleiben einzeln anspringbar und sind im Assistenten zusammengefasst.
+
+„Speichern und schließen“ sichert den aktuellen Passwortentwurf und leert den Editor. Ein Wechsel zur automatischen Gerätesicherung erfordert eine Bestätigung. Dabei bleibt der Passwortplatz als separater Stand erhalten. Änderungen danach sind im selben Browser ohne Passwort zugänglich. Bei Konflikten oder Entschlüsselungsfehlern bleibt der ältere verschlüsselte Stand separat auf dem Gerät. Die Wiederherstellung ist bei leerem Editor möglich, solange der Schlüssel und die Daten lesbar sind. Für diese Kopien gilt ebenfalls die 14-Tage-Frist bei erneutem Start. Bei Speicherfehlern die App offen lassen und die Arbeit sichern.
 
 ## Version 3.0 · v67
 
@@ -69,7 +75,7 @@ Unter «Sichern & Laden» legst du einmal eine Sicherungsdatei fest, zum Beispie
 
 Einmal online laden und auf „Offline bereit · DE / FR“ warten. Die App lädt feste Programmdateien und prüft auf Updates. Sie versendet keine Falldaten. Bei Bedarf anschließend die Netzwerkverbindung trennen. Browser-Erweiterungen, Systemdienste, Zwischenablage, Ausdrucke und exportierte Dateien liegen außerhalb der App.
 
-Der letzte Arbeitsstand wird verschlüsselt im Browser (IndexedDB) mit dort gespeichertem Geräteschlüssel automatisch gesichert. Wer denselben Browser benutzen kann, kann die Sitzung ohne Passwort öffnen. Beim nächsten Start nach 14 Tagen Inaktivität oder bei „Neues Protokoll“ wird die Sitzung entfernt. Für vertrauliche Entwürfe stehen fünf getrennte Passwortplätze zur Verfügung. Platz 1 verwendet das bisherige Format. Nach „Entwurf gesichert“ wird die automatische Wiederherstellung ohne Passwort für diesen Fall unterdrückt. Eine beendete Passwortsicherung lässt spätere Änderungen ungesichert. „Neues Protokoll“ behält die Passwortplätze und setzt die automatische Gerätesicherung wieder in Gang. Ohne Passwort oder nach Löschen der Browserdaten sind die Entwürfe nicht wiederherstellbar. Lokaler Speicher ist begrenzt. Nur einen Tab gleichzeitig verwenden. Vorlagen, Favoriten und Kategorien werden unverschlüsselt lokal gespeichert. Keine Falldaten in Vorlagen eintragen.
+Der letzte Arbeitsstand wird verschlüsselt im Browser (IndexedDB) mit dort gespeichertem Geräteschlüssel automatisch gesichert. Wer denselben Browser benutzen kann, kann die Sitzung ohne Passwort öffnen. Beim nächsten Start nach 14 Tagen Inaktivität oder bei „Neues Protokoll“ wird die Sitzung entfernt. Für vertrauliche Entwürfe stehen fünf getrennte Passwortplätze zur Verfügung. Platz 1 verwendet das bisherige Format. Nach „Entwurf gesichert“ wird die automatische Wiederherstellung ohne Passwort für diesen Fall unterdrückt.  „Neues Protokoll“ behält die Passwortplätze und setzt die automatische Gerätesicherung wieder in Gang. Ohne Passwort oder nach Löschen der Browserdaten sind die Entwürfe nicht wiederherstellbar. Lokaler Speicher ist begrenzt. Nur einen Tab gleichzeitig verwenden. Vorlagen, Favoriten und Kategorien werden unverschlüsselt lokal gespeichert. Keine Falldaten in Vorlagen eintragen.
 
 ## Entwicklung
 
