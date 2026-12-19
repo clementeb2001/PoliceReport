@@ -284,3 +284,37 @@ test('3.0: explicit event identifiers and numbered object lists', () => {
   assert.equal(hints('3 Gegenstände:\n- A\n- B').length,1);
   assert.equal(hints('2 objets :\n1. A\n2. B','fr').length,0);
 });
+
+test('4.0 QuickParts compose without losing mandatory fields or looping',()=>{
+  const S=require('../studio.js');
+  const a={shortcut:'a',body:'Vor [[;b]]',rules:{ort:'auto'}},b={shortcut:'b',body:'{{Ort}}',rules:{ort:'must'}};
+  const result=S.compose(a,[a,b],'de');
+  assert.equal(result.body,'Vor {{Ort}}');
+  assert.equal(result.rules.ort,'must');
+  b.body='[[;a]]';
+  assert.match(S.compose(a,[a,b],'de').body,/Baustein prüfen/);
+  assert.match(S.compose(a,[a],'fr').body,/Vérifier/);
+});
+test('4.0 comparison respects quoted statements, formatting and references',()=>{
+  const S=require('../studio.js');
+  const docs=[{text:'GEG1 Wert 12,00 €\nFZG1: AB 1234\nSUB1 geb. 01.02.1998'},
+    {text:'GEG1 Wert 12 EUR\nFZG1: AB-1234\nSUB1 geb. 1.2.1999\n„GEG1 Wert 99 €“'}];
+  assert.deepEqual(S.across(docs,'de').map(x=>x.label),['Geburtsdatum']);
+  assert.equal(S.across([{text:'GEG1 Anzahl 3'},{text:'GEG1 Anzahl 4'}],'de').length,1);
+});
+test('4.0 suggestions exclude numeric identifiers',()=>{
+  const phrase='Die Beteiligten wurden vor Ort angetroffen.';
+  const text=phrase+'\nAnschließend wurde SUB1 vor Ort angetroffen.';
+  assert.deepEqual(require('../studio.js').recurring([{text},{text}]),[[phrase,2]]);
+});
+test('4.0 chronological checks respect a dated midnight crossing',()=>{
+  const S=require('../studio.js');
+  const times=t=>S.checks(t,'de',[],[]).filter(x=>x.message.includes('Zeitfolge'));
+  assert.equal(times('Am 18.12.2026 23:50. Am 19.12.2026 00:15.').length,0);
+  assert.equal(times('Am 18.12.2026 23:50. Am 18.12.2026 00:15.').length,1);
+});
+test('4.0 quoted times do not alter the narrative chronology',()=>{
+  const S=require('../studio.js');
+  const hits=S.checks('À 19h00. « À 13h00. » À 19h10.','fr',[],[]);
+  assert.equal(hits.some(x=>x.message.includes('chronologie')),false);
+});

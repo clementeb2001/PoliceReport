@@ -44,6 +44,7 @@ async function open() {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(base);
+  await page.waitForSelector('#mobile-more',{state:'attached',timeout:8000});
   page.errors = errors;
   return page;
 }
@@ -312,6 +313,7 @@ test('shortcuts, stable references, focus and encrypted recovery', async () => {
   await page.waitForFunction(() => document.querySelector('#draft').textContent.includes('gesichert'));
   assert.doesNotMatch(await page.evaluate(() => JSON.stringify(localStorage)), /Testinhalt|Beta|Testort|Testwert/);
   await page.reload();
+  await page.waitForSelector('#mobile-more',{state:'attached',timeout:8000});
   await page.click('#draft');
   await page.fill('#password', 'Falscher-Wert');
   await page.click('#unlock');
@@ -584,6 +586,7 @@ test('phone layout: full-width editor, panels on demand, @ list under the caret'
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(base);
+  await page.waitForSelector('#mobile-more',{state:'attached',timeout:8000});
   assert.equal(await page.isVisible('.head'), false);
   assert.equal(await page.isVisible('.lib'), false);
   assert.equal(await page.isVisible('.data'), false);
@@ -666,7 +669,8 @@ test('template privacy, shortcuts, Tab and custom terms', async () => {
   await p.fill('#text', '');
   await p.keyboard.type('SUB1.N SUB1.V SUB1.R SUB1.A SUB1.G SUB1.P ');
   assert.match(await p.inputValue('#text'), /^Muster Alpha Zeuge Testweg 01.02.1991 Muster Alpha, geb\./);
-  await p.click('#lexicon');
+  await p.click('#mobile-more');
+  await p.click('#more-lexicon');
   await p.fill('#terms', 'Fharzeug');
   await p.click('#save-words');
   await p.fill('#text', 'Fharzeug');
@@ -697,12 +701,14 @@ test('document changes, quote protection, encrypted history and reset', async ()
   await p.waitForFunction(() => document.querySelector('#draft').textContent.includes('gesichert'));
   assert.doesNotMatch(await p.evaluate(() => JSON.stringify(localStorage)), /Muster|Alpha|Beta|Zweites/);
   await p.reload();
+  await p.waitForSelector('#mobile-more',{state:'attached',timeout:8000});
   await p.click('#draft');
   await p.fill('#password', 'Fiktiver-Test-456');
   await p.click('#unlock');
   await p.getByText('Zweites', { exact: true }).click();
   assert.equal(await p.inputValue('#text'), 'Muster Beta');
-  await p.click('#history');
+  await p.click('#mobile-more');
+  await p.click('#more-history');
   await p.click('#versions summary');
   await p.click('#versions details button');
   assert.equal(await p.inputValue('#text'), 'Muster Alpha');
@@ -724,8 +730,10 @@ test('online writing and local checks do not transmit case content', async () =>
   const ctx = await browser.newContext();
   const p = await ctx.newPage();
   await p.goto(base);
+  await p.waitForSelector('#mobile-more',{state:'attached',timeout:8000});
   await p.waitForSelector('#ready[data-ok=true]');
   await p.reload();
+  await p.waitForSelector('#mobile-more',{state:'attached',timeout:8000});
   await p.waitForSelector('#ready[data-ok=true]');
   const requests = [];
   ctx.on('request', (r) => requests.push([r.method(), r.url(), r.postData(), JSON.stringify(r.headers())]));
@@ -738,7 +746,8 @@ test('online writing and local checks do not transmit case content', async () =>
   await p.fill('#text', 'FiktivkennungXQ');
   await p.click('#check-report');
   await p.keyboard.press('Escape');
-  await p.click('#history');
+  await p.click('#mobile-more');
+  await p.click('#more-history');
   await p.click('#checkpoint');
   await p.waitForTimeout(600);
   assert.doesNotMatch(JSON.stringify(requests), /FiktivkennungXQ|Zweitschrift/);
@@ -802,7 +811,8 @@ test('2.0 typing, paragraph numbering, undo, redo, diff and synonyms', async () 
   assert.equal(await p.inputValue('#text'), '1. Eins\n2. Zwei');
   await p.click('#redo');
   assert.equal(await p.inputValue('#text'), '1. Eins\n2. Zwei\n3. ');
-  await p.click('#changes');
+  await p.click('#mobile-more');
+  await p.click('#more-changes');
   assert.match(await p.innerText('#diff ins'), /3\./);
   await p.keyboard.press('Escape');
   await p.fill('#text', 'Danach');
@@ -821,7 +831,8 @@ test('2.0 find and replace excludes quotations and case clips never persist', as
   p.setDefaultTimeout(4000);
   await p.fill('#text', 'Testspur Testspur „Testspur“');
   await p.locator('#text').selectText();
-  await p.click('#clips');
+  await p.click('#mobile-more');
+  await p.click('#more-clips');
   await p.click('#clip-add');
   await p.click('#find');
   await p.fill('#query', 'Testspur');
@@ -830,12 +841,14 @@ test('2.0 find and replace excludes quotations and case clips never persist', as
   assert.equal(await p.inputValue('#text'), 'Fundort Fundort „Testspur“');
   await p.click('#end-find');
   await p.fill('#text', '');
-  await p.click('#clips');
+  await p.click('#mobile-more');
+  await p.click('#more-clips');
   await p.click('#paste-0');
   assert.equal(await p.inputValue('#text'), 'Testspur Testspur „Testspur“');
   assert.doesNotMatch(await p.evaluate(() => JSON.stringify(localStorage)), /Testspur|Fundort/);
   await p.click('#new-report');
-  await p.click('#clips');
+  await p.click('#mobile-more');
+  await p.click('#more-clips');
   assert.equal(await p.locator('#paste-0').count(), 0);
   assert.deepEqual(p.errors, []);
   await p.context().close();
@@ -844,10 +857,12 @@ test('2.0 local spelling rules and colour preference survive restart', async () 
   const p = await open();
   p.setDefaultTimeout(4000);
   await p.click('#theme');
-  await p.click('#lexicon');
+  await p.click('#mobile-more');
+  await p.click('#more-lexicon');
   await p.fill('#correction-rules', 'Beipsiel = Beispiel');
   await p.click('#save-words');
   await p.reload();
+  await p.waitForSelector('#mobile-more',{state:'attached',timeout:8000});
   assert.equal(await p.getAttribute('html', 'data-skin'), 'dark');
   await p.fill('#text', '');
   await p.keyboard.type('Beipsiel BEIPSIEL "Beipsiel "');
@@ -898,6 +913,7 @@ test('the report saves itself encrypted on the device and comes back after a rel
   );
   assert.doesNotMatch(raw, /Geheim|Einsatzbericht/);
   await page.reload();
+  await page.waitForSelector('#mobile-more',{state:'attached',timeout:8000});
   await page.waitForFunction(() => document.querySelector('#text').value.includes('Zwischenstand'), null, {
     timeout: 8000
   });
@@ -906,6 +922,7 @@ test('the report saves itself encrypted on the device and comes back after a rel
   await page.click('#new-report');
   await page.waitForTimeout(300);
   await page.reload();
+  await page.waitForSelector('#mobile-more',{state:'attached',timeout:8000});
   await page.waitForTimeout(1500);
   assert.equal(await page.inputValue('#text'), '');
   assert.deepEqual(page.errors, []);
@@ -1028,7 +1045,8 @@ test('3.0 searches after spaces, previews, persists appearance and isolates draf
     assert.match(await p.innerText('#pop .v3-preview'), /beschlagnahm|Sicherstellung|Beschlagnahm|sichergestellt/i);
     await p.press('#text','Enter');
     assert.doesNotMatch(await p.inputValue('#text'),/beshc/);
-    await p.click('#view3');
+    await p.click('#mobile-more');
+  await p.click('#more-view3');
     await p.selectOption('#opt-face','Georgia');
     await p.click('#dismiss-options3');
     await p.fill('#text','Fiktiver Zweitentwurf');
@@ -1038,6 +1056,7 @@ test('3.0 searches after spaces, previews, persists appearance and isolates draf
     await p.click('#unlock');
     await p.waitForFunction(()=>document.querySelector('#draft').textContent.includes('gesichert'));
     await p.reload();
+  await p.waitForSelector('#mobile-more',{state:'attached',timeout:8000});
     await p.click('#draft');
     assert.equal(await p.inputValue('#text'),'');
     assert.match(await p.locator('#text').evaluate(t=>getComputedStyle(t).fontFamily),/Georgia/);
@@ -1073,6 +1092,7 @@ test('3.1 phone bounds, menus and preview after long input', async t => {
       const p=await ctx.newPage();
       p.setDefaultTimeout(5000);
       await p.goto(base);
+  await p.waitForSelector('#mobile-more',{state:'attached',timeout:8000});
       await p.fill('#text','Protokoll '.repeat(130)+'A'.repeat(350));
       const m=await p.evaluate(()=>{
         const rect=s=>document.querySelector(s).getBoundingClientRect();
@@ -1108,6 +1128,7 @@ test('3.1 password exit requires an explicit choice and preserves both paths', a
     await p.click('#save-close');
     await p.waitForFunction(()=>!document.querySelector('#text').value);
     await p.reload();
+  await p.waitForSelector('#mobile-more',{state:'attached',timeout:8000});
     await p.getByRole('button',{name:'Entwurf öffnen',exact:true}).waitFor();
     assert.equal(await p.inputValue('#text'),'');
     await p.click('#draft');
@@ -1121,6 +1142,7 @@ test('3.1 password exit requires an explicit choice and preserves both paths', a
     await p.fill('#text','Test C');
     await p.waitForTimeout(1400);
     await p.reload();
+  await p.waitForSelector('#mobile-more',{state:'attached',timeout:8000});
     await p.waitForFunction(()=>document.querySelector('#text').value==='Test C');
     assert.deepEqual(p.errors,[]);
   } finally {await p.context().close();}
@@ -1141,10 +1163,12 @@ test('3.1 preserves unreadable encrypted record and continues saving',async()=>{
       };
     }));
     await p.reload();
+  await p.waitForSelector('#mobile-more',{state:'attached',timeout:8000});
     await p.waitForSelector('#recovery button');
     await p.fill('#text','Neuer Arbeitsstand');
     await p.waitForFunction(()=>document.querySelector('#autosave').textContent.includes('Gesichert'));
     await p.reload();
+  await p.waitForSelector('#mobile-more',{state:'attached',timeout:8000});
     await p.waitForFunction(()=>document.querySelector('#text').value==='Neuer Arbeitsstand');
     await p.waitForSelector('#recovery button');
     assert.deepEqual(p.errors,[]);
@@ -1165,10 +1189,71 @@ test('3.1 combines open fields without inflating the issue count',async()=>{
   } finally {await p.context().close();}
 });
 
+test('4.0 alternatives and repeated sentences',async()=>{
+  const p=await open();
+  try {
+    p.setDefaultTimeout(6000);
+    await p.fill('#text','{{vor Ort|telefonisch}}');
+    await p.locator('#text').selectText();
+    await p.click('#variant-1');
+    assert.equal(await p.inputValue('#text'),'telefonisch');
+    await p.fill('#text','Die Beteiligten wurden vor Ort angetroffen. Die Beteiligten wurden vor Ort angetroffen.');
+    await p.click('#mobile-more');
+    await p.click('#phrase-library');
+    await p.waitForSelector('#phrase-0');
+  } finally {await p.context().close();}
+});
+test('4.0 writer lock and recovery after closing the first tab',async()=>{
+  const p=await open(),ctx=p.context();
+  try {
+    ctx.setDefaultTimeout(8000);
+    await p.fill('#text','Fiktiver Testfall');
+    await p.waitForFunction(()=>document.querySelector('#autosave').textContent.includes('Gesichert'));
+    const q=await ctx.newPage();
+    await q.goto(base);
+    await q.waitForSelector('.writer-blocked');
+    await p.close({runBeforeUnload:false});
+    await q.reload();
+    await q.waitForFunction(()=>document.querySelector('#text')?.value==='Fiktiver Testfall');
+  } finally {await ctx.close();}
+});
+
+test('4.0 nested plural template and jump between conflicting documents',async()=>{
+  const p=await open();
+  try {
+    p.setDefaultTimeout(6000);
+    for(const [title,code,body] of [
+      ['Gruppenform',';gruppe','{{Personen}} [[form:war|war|waren|waren]] vor Ort.'],
+      ['Testverbund',';verbund','Ankunft. [[;gruppe]]']
+    ]) {
+      await p.getByRole('button',{name:'+ Neu'}).click();
+      await p.fill('#e-title',title);
+      await p.fill('#e-code',code);
+      await p.fill('#e-body',body);
+      await p.getByRole('button',{name:'Speichern',exact:true}).click();
+    }
+    await addPerson(p,'Muster Lea','f');
+    await addPerson(p,'Beispiel Marie','f');
+    await p.selectOption('#tpl-person','@all');
+    await template(p,'Testverbund').click();
+    assert.equal(await p.inputValue('#text'),'Ankunft. Muster Lea und Beispiel Marie waren vor Ort.');
+    await p.fill('#text','Ankunft: 14:30');
+    await p.click('#doc-add');
+    await p.fill('#doc-title','Zweites');
+    await p.click('#doc-ok');
+    await p.fill('#text','Ankunft: 15:30');
+    await p.click('#check-report');
+    await p.locator('#review .issue').filter({hasText:'Ankunft: 14:30'}).first().click();
+    assert.equal(await p.inputValue('#text'),'Ankunft: 14:30');
+    assert.deepEqual(p.errors,[]);
+  } finally {await p.context().close();}
+});
+
 test('offline test: keep last', async () => {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
   await page.goto(base);
+  await page.waitForSelector('#mobile-more',{state:'attached',timeout:8000});
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.waitForFunction(
     async () =>
@@ -1178,8 +1263,10 @@ test('offline test: keep last', async () => {
     { timeout: 15000 }
   );
   await page.reload();
+  await page.waitForSelector('#mobile-more',{state:'attached',timeout:8000});
   await ctx.setOffline(true);
   await page.reload();
+  await page.waitForSelector('#mobile-more',{state:'attached',timeout:8000});
   assert.equal(await page.locator('#text').isVisible(), true);
   await page.waitForSelector('#ready[data-ok=true]', { timeout: 8000 });
   const requests = [];
@@ -1189,10 +1276,12 @@ test('offline test: keep last', async () => {
   await page.click('#synonyms button');
   assert.equal(await page.inputValue('#text'), 'Anschließend');
   await page.locator('#text').selectText();
-  await page.click('#clips');
+  await page.click('#mobile-more');
+  await page.click('#more-clips');
   await page.click('#clip-add');
   await page.fill('#text', '');
-  await page.click('#clips');
+  await page.click('#mobile-more');
+  await page.click('#more-clips');
   await page.click('#paste-0');
   await page.click('#find');
   await page.fill('#query', 'Anschließend');
@@ -1200,7 +1289,8 @@ test('offline test: keep last', async () => {
   await page.click('#one');
   assert.equal(await page.inputValue('#text'), 'Später');
   await page.click('#end-find');
-  await page.click('#changes');
+  await page.click('#mobile-more');
+  await page.click('#more-changes');
   await page.keyboard.press('Escape');
   await page.click('#format');
   await page.click('#fmt-list');

@@ -82,7 +82,7 @@
     }
     function save(force = false) {
       busy = busy
-        .then(() => write(force))
+        .then(async () => { if (!ready || protectedCase) return false; await write(force); return true; })
         .catch(() => {
           warn(T('Nicht gesichert. Speicher prüfen.', 'Non enregistré. Vérifier le stockage.'));
         });

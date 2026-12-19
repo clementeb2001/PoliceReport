@@ -1,8 +1,17 @@
-# PoliceReport 3.1
+# PoliceReport 4.0
 
 Persönliches Hilfsmittel zum **schnellen Schreiben von Protokollen** (Deutsch und Französisch). Nicht für den dienstlichen Einsatz.
 
 Live: https://clementeb2001.github.io/PoliceReport/
+
+## Version 4.0 · v69
+
+- „Mehr“ bündelt zusätzliche Werkzeuge auch am Laptop. Markiere einen Text, um direkt mit ihm zu arbeiten. Bei `{{vor Ort|telefonisch}}` erscheinen die Alternativen zur Auswahl.
+- Mit `[[;anf]]` verweist eine Vorlage auf eine weitere Vorlage mit dem Kürzel `anf`. Fehlende oder zyklische Verweise bleiben als offene Felder sichtbar.
+- Für „Alle benannten Personen“ eine Vorlage mit Pluralform verwenden, etwa `{{Personen}} [[form:war|war|waren|waren]] vor Ort.` Die Namensliste wird beim Einfügen als Text übernommen.
+- Unter „Mehr“ → „Wiederkehrende Sätze“ kannst du Wiederholungen im aktuellen Vorgang als Vorlage bearbeiten. Vor dem Speichern alle Falldaten entfernen. Vorlagen sind lokal unverschlüsselt.
+- Die Abschlusskontrolle vergleicht ausgewählte explizite Angaben zwischen Dokumenten, etwa `GEG1 Wert 12 €`, `FZG1: AB 1234`, `SUB1 geb. 01.02.1998` oder `Ankunft: 14:30`. Die Hinweise sind keine Vollständigkeitsgarantie.
+- Mit Web Locks kann nur ein Tab pro Browserprofil und Ursprung schreiben. Bei einer Warnung wegen fehlender Unterstützung nur einen Tab nutzen. Vor dem Schließen die Speicherbestätigung abwarten. Bei abruptem Abbruch können letzte Eingaben verloren gehen.
 
 ## Version 3.1 · v68
 

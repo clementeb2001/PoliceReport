@@ -2289,3 +2289,27 @@ body.reviewing #assistant {
   body .ed-wrap #text, body .ed-wrap #marks, body.reviewing .ed-wrap #text {padding:12px;width:100%;max-width:100%}
   body.compact-head:not(.hide-focus) .ed-wrap #text {min-height:max(170px,calc(100dvh - 255px))}
 }
+
+/* 4.0 */
+.editor:has(#selection-tools:not([hidden])) {grid-template-rows:auto auto minmax(0,1fr) auto}
+#selection-tools[hidden] {display:none}
+#selection-tools {
+  display:flex; align-items:center; gap:6px; padding:4px 8px; overflow-x:auto;
+  min-width:0; background:var(--soft); border-radius:8px; font-size:13px;
+}
+#selection-tools > * {white-space:nowrap; flex:none}
+#selection-tools button {padding:5px 10px}
+#more-panel button,#phrases button {text-align:left;white-space:normal;overflow-wrap:anywhere;padding:10px 14px}
+#phrases button {width:100%;margin-bottom:6px}
+.writer-blocked {width:min(92vw,480px);margin:12vh auto;padding:24px;background:var(--card);border:1px solid var(--line);border-radius:16px;line-height:1.55}
+.writer-blocked h1 {font-size:21px}
+@media screen and (min-width:641px) {
+  body .commandbar :is(#clips,#changes,#keys,#view3), body .desk .actions :is(#history,#lexicon) {display:none}
+  body .commandbar #mobile-more {display:inline-flex;align-items:center;white-space:nowrap}
+  .ed-head {row-gap:6px}
+  .editor:focus-within {box-shadow:0 0 0 1px var(--line),0 6px 24px #1027460a}
+}
+@media screen and (hover:hover) and (pointer:fine) and (min-width:1000px) {
+  .tpl:not(:hover):not(:focus-within) .icon:not(.on) {opacity:0}
+}
+@media print {#selection-tools {display:none}}

@@ -221,7 +221,7 @@
       d.showModal();
     };
 
-    return { notify, schedule, stop: stopDraft, active: () => !!activeKey };
+    return { notify, schedule, flush:()=>saveDraft(++seq), stop: stopDraft, active: () => !!activeKey };
   }
   root.PRDraft = { attach };
 })(self);

@@ -2,7 +2,8 @@
 // PoliceReport – schlanke Schreibseite. Ein Textfeld, Bausteine links, Personen rechts.
 // Falldaten bleiben im Arbeitsspeicher, außer bei ausdrücklich aktivierter Verschlüsselung.
 // Vorlagen und Einstellungen liegen unverschlüsselt im Browser.
-(() => {
+// Hold the writer lock for the lifetime of the page, including asynchronous saves.
+function startPoliceReport() {
   const $ = (id) => document.getElementById(id);
   const uid = () => crypto.randomUUID();
   const LS = {
@@ -189,19 +190,26 @@
   }
   function templateText(t, person, index, commit = true) {
     const options = new Proxy({}, { get: () => true });
-    const grammar = PRText.autoGrammar([person]) || 'm';
-    let body = PRText.activeBody({ body: t.body, options, grammar, language: lang });
+    const composed=Studio.compose(t,templates,lang);
+    const group=/\[\[form:[^|\]]+\|[^|\]]+\|[^\]]+\]\]/.test(composed.body) && $('tpl-person').value==='@all' ? people.filter(p=>p?.name.trim()) : [];
+    const grammar = group.length>1 ? (PRText.autoGrammar(group)||'p') : PRText.autoGrammar([person])||'m';
+    let body=PRText.activeBody({body:composed.body,options,grammar,language:lang});
+    const names=group.map(p=>p.name.trim());
+    const joined=names.slice(0,-1).join(', ')+T(' und ',' et ')+names.at(-1);
     const token = 'SUB' + (index + 1);
     const c = ctx();
     body = body.replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (m, f) => {
       const k = K(f);
-      if (commit && t.rules?.[k] === 'must') must.add(k);
-      if (t.rules?.[k] === 'auto') {
+      if (commit && composed.rules[k] === 'must') must.add(k);
+      if (composed.rules[k] === 'auto') {
         if (['datum', 'date'].includes(k)) return c.date ? '@D' : m;
         if (['uhrzeit', 'heure'].includes(k)) return c.time ? '@T' : m;
         if (['ort', 'lieu'].includes(k)) return c.place ? '@O' : m;
       }
       if (['datum', 'date', 'uhrzeit', 'heure', 'zeit', 'ort', 'lieu', 'tatort'].includes(k)) return m;
+      if (group.length>1 && /^(person|personen|personne|personnes|name|nom)$/.test(k)) return joined;
+      const roleKey={'rolle':'B','rolle-akk':'BA','rolle-dat':'BD','rôle':'B','rôle-à':'BD'}[k];
+      if (person && typeof roleKey==='string') return Studio.form(person,roleKey,lang)||m;
       if (person && /^(person|personne|name|nom)$/.test(k)) return token;
       const part = {
         nachname: ['Name', person?.name],
@@ -633,9 +641,10 @@
     const prev = sel.value;
     sel.replaceChildren(
       ...people.flatMap((p, i) => (p ? [new Option(personLabel(p, i), p.id)] : [])),
+      ...(people.filter(p=>p?.name.trim()).length>1 ? [new Option(T('Alle benannten Personen','Toutes les personnes nommées'),'@all')] : []),
       new Option(T('später einsetzen', 'insérer plus tard'), '')
     );
-    sel.value = people.some((p) => p?.id === prev) ? prev : people.find(Boolean)?.id || '';
+    sel.value = [...sel.options].some(o=>o.value===prev && prev) ? prev : people.find(Boolean)?.id || '';
   }
 
   // ---------- Baustein bearbeiten ----------
@@ -783,6 +792,9 @@
           '{{Champ}} marque un espace à remplir. Rédigez au masculin pour permettre l’adaptation au féminin. [[?Titre]]…[[/]] délimite une partie facultative.'
         )
       }),
+      el('details',{},el('summary',{text:T('Verknüpfungen und Varianten','Liens et variantes')}),
+        el('p',{text:T('[[;anf]] fügt den Baustein mit Kürzel ;anf ein. {{vor Ort|telefonisch}} bietet eine Auswahl. {{Rolle}}, {{Rolle-akk}} und {{Rolle-dat}} verwenden die gewählte Person. [[form:er|sie|sie]] schaltet zwischen Einzahl und Mehrzahl um.',
+        '[[;deb]] insère le modèle ;deb. {{sur place|par téléphone}} propose un choix. {{rôle}} et {{rôle-à}} utilisent la personne sélectionnée. [[form:il|elle|ils|elles]] adapte le nombre et le genre.')})),
       ...(draft?.notes?.length
         ? [el('div', { class: 'draft-notes' }, ...draft.notes.map((n) => el('p', { class: 'muted small', text: n })))]
         : []),
@@ -1488,7 +1500,7 @@
     $('lang-fr').setAttribute('aria-pressed', String(l === 'fr'));
     ta.setAttribute('lang', l);
     document.documentElement.lang = l;
-    document.title = T('PoliceReport 3.1 · Protokoll schreiben', 'PoliceReport 3.1 · Rédiger un rapport');
+    document.title = T('PoliceReport 4.0 · Protokoll schreiben', 'PoliceReport 4.0 · Rédiger un rapport');
     translateUI.forEach((fn) => fn());
     ta.placeholder = T(
       'Hier losschreiben …\n\n@ Falldaten   ·   / Bausteine   ·   Tab Ergänzung   ·   F7 Prüfung',
@@ -2746,6 +2758,9 @@
       'Dienstfahrzeug',
       'commissariat',
       'patrouille',
+      'Spurensicherung','Asservatenkammer','Vernehmungsprotokoll','Identitätsfeststellung','Sicherstellungsprotokoll',
+      'Atemalkoholkonzentration','Tatzeitraum','Schadenshöhe','Zeugenvernehmung','Ermittlungsverfahren','Dienstgruppenleiter',
+      'procès-verbaux','audition','perquisition','saisies','scellés','assermenté','rétention','verbalisateurs','interpellation',
       'éthylotest'
     ].map((v) => v.toLowerCase())
   );
@@ -2931,6 +2946,19 @@
         $(id).focus();
       });
     let count = issues.length;
+    const differences=Studio.across(docs,lang);
+    if(differences.length) d.append(el('h3',{text:T('Abweichungen zwischen Dokumenten','Écarts entre documents')}));
+    for (const {label,prior,item} of differences) {
+      count++;
+      d.append(el('strong',{text:label+T(' prüfen',' à vérifier')}));
+      for (const spot of [prior,item]) {
+        const name=docs[spot.index].title || T('Dokument ','Document ')+(spot.index+1);
+        jump(name+' · '+spot.excerpt,()=>{
+          if (current!==spot.index) loadDoc(spot.index);
+          reveal(spot.start,spot.end);
+        });
+      }
+    }
     const here = (title, start, end) => {
       count++;
       jump(title, () => reveal(start, end));
@@ -3043,7 +3071,7 @@
             'Après consultation de {{service}}, {{mesure}}.'
           ]
     ).map((body) => ({ body, starter: true }));
-    for (const t of [...sortedTemplates(), ...starters]) {
+    for (const t of [...relevant(), ...starters]) {
       if (!t.body.includes('{{') && !t.body.includes('[[') && !t.body.toLowerCase().startsWith(prefix.toLowerCase()))
         continue;
       const candidate = templateText(t, people[p], p, false);
@@ -3177,7 +3205,7 @@
     css.setProperty('--face',prefs.face);
     css.setProperty('--spacing',prefs.spacing);
     css.setProperty('--rail',prefs.width+'px');
-    for (const b of palette.children) b.hidden = b.id !== 'view3' && prefs.hidden.includes(b.id);
+    for (const b of palette.children) b.hidden = !['view3','mobile-more'].includes(b.id) && prefs.hidden.includes(b.id);
     syncMarks();
   }
   function viewSettings() {
@@ -3210,7 +3238,7 @@
       renderLibrary();
     });
     d.append(el('h3',{text:T('Werkzeugleiste','Barre d’outils')}));
-    for (const b of [...palette.children].filter(b=>b.id!=='view3')) {
+    for (const b of [...palette.children].filter(b=>!['view3','mobile-more'].includes(b.id))) {
       toggle(b.title||b.textContent,!b.hidden,v=>{
         prefs.hidden=prefs.hidden.filter(id=>id!==b.id);
         if (!v) prefs.hidden.push(b.id);
@@ -3288,7 +3316,21 @@
     const settings = button('view3',T('Ansicht','Affichage'),viewSettings);
     palette.append(settings,button('mobile-more',T('⋯ Mehr','⋯ Plus'),()=>{
       const d=panel('more-panel',T('Weitere Werkzeuge','Autres outils'));
+      d.append(button('phrase-library',T('Wiederkehrende Sätze','Phrases récurrentes'),()=>{
+        d.close();
+        capture();
+        const choices=panel('phrases',T('Wiederkehrende Sätze','Phrases récurrentes'));
+        const phrases=Studio.recurring(docs.filter(x=>x.language===lang));
+        choices.append(el('p',{text:phrases.length?T('Vor dem Speichern alle Falldaten entfernen. Vorlagen sind lokal unverschlüsselt.','Retirez les données du dossier. Les modèles ne sont pas chiffrés.'):T('Noch keine wiederholten Sätze erkannt.','Aucune phrase récurrente détectée.')}));
+        phrases.forEach(([phrase,n],i)=>choices.append(button('phrase-'+i,n+' × '+phrase,()=>{
+          const clean=makeTemplate(phrase);
+          choices.close();
+          openEditor(null,{...clean,title:''});
+        })));
+        finishPanel(choices);
+      }));
       for (const id of ['next-field','find','to-template','rewrite','smaller','larger','view3','keys','clips','changes','history','lexicon','auto-clear','undo-ai','links']) {
+        if (!narrow() && ['find','rewrite','next-field','to-template','auto-clear','undo-ai','links'].includes(id)) continue;
         const original=$(id);
         if (!original || original.hidden || original.disabled) continue;
         const label=original.getAttribute('aria-label')||original.textContent.trim()||original.title;
@@ -3303,6 +3345,43 @@
     $('every').textContent = T('Alle ersetzen', 'Tout remplacer');
     $('ed-title').textContent = docs[current].title || T('Protokolltext', 'Texte du rapport');
   }
+  const contextBar=el('div',{id:'selection-tools',role:'group','aria-label':'Textauswahl / Sélection'});
+  contextBar.hidden=true;
+  document.querySelector('.ed-head').after(contextBar);
+  let picked='';
+  function contextTools() {
+    const value=ta.value.slice(ta.selectionStart,ta.selectionEnd);
+    if (contextBar.contains(document.activeElement)) return;
+    if (!value || document.activeElement!==ta) {
+      contextBar.hidden=true;
+      contextBar.replaceChildren();
+      picked='';
+      return;
+    }
+    if (picked===value && !contextBar.hidden) return;
+    picked=value;
+    contextBar.replaceChildren();
+    const options=/^\{\{([^{}\n]+\|[^{}\n]+)\}\}$/.exec(value);
+    if(options) {
+      for(const [i,choice] of options[1].split('|').map(x=>x.trim()).filter(Boolean).slice(0,10).entries())
+        contextBar.append(button('variant-'+i,choice,()=>{
+          if(selection()===value) put(choice);
+          contextBar.hidden=true;
+        }));
+    } else {
+      contextBar.append(el('span',{text:value.trim().split(/\s+/).length+T(' Wörter',' mots')}));
+      for (const id of ['to-template','clips','changes']) {
+        const target=$(id);
+        contextBar.append(button('selection-'+id,target.getAttribute('aria-label')||target.textContent.trim(),()=>target.click()));
+      }
+    }
+    contextBar.hidden=false;
+  }
+  contextBar.onmousedown=e=>e.preventDefault();
+  ta.addEventListener('select',contextTools);
+  document.addEventListener('selectionchange',contextTools);
+  ta.addEventListener('input',()=>{contextBar.hidden=true;});
+  window.addEventListener('pr-reset',()=>{contextBar.replaceChildren();contextBar.hidden=true;picked='';});
   function stack() {
     const doc = docs[current];
     if (!stacks.has(doc)) stacks.set(doc, { past: [], future: [], text: ta.value, at: 0 });
@@ -3870,9 +3949,48 @@
               'Neue Version bereit. Kopiere zuerst, was du brauchst. ',
               'Mise à jour prête. Copiez votre texte avant de recharger. '
             ),
-            el('button', { type: 'button', text: T('Jetzt neu laden', 'Recharger'), onclick: () => location.reload() })
+            el('button', { type: 'button', text: T('Jetzt neu laden', 'Recharger'), onclick: async () => {
+              if (dirty()) {
+                const before=JSON.stringify(snapshot());
+                const ok=draft.active()?await draft.flush():await session.save(true);
+                if (!ok || before!==JSON.stringify(snapshot())) {
+                  say(T('Neu laden gestoppt. Sicherung prüfen.','Rechargement arrêté. Vérifiez la sauvegarde.'));
+                  return;
+                }
+              }
+              location.reload();
+            } })
           )
         );
       });
   }
-})();
+
+}
+function blockedTab() {
+  const panel = document.createElement('main');
+  panel.className='writer-blocked';
+  const heading=document.createElement('h1'), note=document.createElement('p'), retry=document.createElement('button');
+  heading.textContent='PoliceReport ist bereits geöffnet';
+  note.textContent='Schließe den anderen Tab nach dem Speichern und versuche es erneut. / Fermez l’autre onglet après enregistrement et réessayez.';
+  retry.textContent='Erneut öffnen / Réessayer';
+  retry.onclick=()=>location.reload();
+  panel.append(heading,note,retry);
+  document.body.replaceChildren(panel);
+  document.body.inert=false;
+}
+if (navigator.locks?.request) {
+  document.body.inert=true;
+  navigator.locks.request('policereport-session-writer',{ifAvailable:true},lock=>{
+    if (!lock) return blockedTab();
+    document.body.inert=false;
+    startPoliceReport();
+    return new Promise(resolve=>window.addEventListener('pagehide',resolve,{once:true}));
+  });
+  window.addEventListener('pageshow',e=>{if(e.persisted) location.reload();});
+} else {
+  startPoliceReport();
+  const notice=document.createElement('p');
+  notice.className='writer-notice';
+  notice.textContent='Tab-Schutz nicht verfügbar. Nur einen Tab verwenden. / Utilisez un seul onglet.';
+  document.querySelector('.main').before(notice);
+}
