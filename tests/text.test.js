@@ -313,3 +313,8 @@ test('4.0 chronological checks respect a dated midnight crossing',()=>{
   assert.equal(times('Am 18.12.2026 23:50. Am 19.12.2026 00:15.').length,0);
   assert.equal(times('Am 18.12.2026 23:50. Am 18.12.2026 00:15.').length,1);
 });
+test('4.0 quoted times do not alter the narrative chronology',()=>{
+  const S=require('../studio.js');
+  const hits=S.checks('À 19h00. « À 13h00. » À 19h10.','fr',[],[]);
+  assert.equal(hits.some(x=>x.message.includes('chronologie')),false);
+});

@@ -109,6 +109,14 @@
       (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2))
     );
   }
+  function outsideQuotes(source) {
+    const guard=typeof module!=='undefined' && module.exports ? require('./schutz.js') : root.PRGuard;
+    const spans=guard.quoteSpans(source);
+    if (!spans.length) return source;
+    const chars=source.split('');
+    for(const [a,b] of spans) chars.fill(' ',a,b);
+    return chars.join('');
+  }
   function checks(source, lang, people, vehicles) {
     const hits = [],
       t = (de, fr) => (lang === 'de' ? de : fr);
@@ -144,7 +152,7 @@
     const date = (s) => s.split(/[./-]/).map(Number).join('.');
     let last=-1, lastDay='', day='', tense='';
     const events=/(?:\b(?:am|le|Datum|date)\s*:?\s*|^)(\d{1,2})[./](\d{1,2})[./](\d{4})\b|\b([01]?\d|2[0-3])[:h]([0-5]\d)\b/gimu;
-    for (const m of source.matchAll(events)) {
+    for (const m of outsideQuotes(source).matchAll(events)) {
       if(m[1]) {
         const d=new Date(Date.UTC(+m[3],+m[2]-1,+m[1]));
         if(d.getUTCDate()===+m[1] && d.getUTCMonth()===+m[2]-1) day=d.toISOString().slice(0,10);
@@ -170,7 +178,6 @@
         if (role && roles.some((x) => x !== role && x[0].test(s)))
           add(m, t('Rolle laut Falldaten prüfen · ', 'Vérifier le rôle indiqué · ') + p.role);
       }
-      if (/[„“"«»]/.test(s)) continue;
       if (lang==='de' && /\b(?:gab an|erklärte|berichtete|sagte aus),?\s+(?:dass\s+)?(?:er|sie)\s+(?:hatte|war|konnte|musste|wollte|durfte)\b/iu.test(s))
         add(m,'Wiedergabe einer Aussage prüfen. Passt der Konjunktiv zur Zeit der Aussage?', 'formal');
       if (lang==='fr' && /(?:selon|d[’']après) (?:le témoin|la victime)[^.!?]{1,90}(?:nous avons constaté|nous constatons)/iu.test(s))
@@ -232,11 +239,8 @@
     ];
     const labels= lang==='de' ? {amount:'Betrag',time:'Uhrzeit',birth:'Geburtsdatum',plate:'Kennzeichen',quantity:'Anzahl'} :
       {amount:'Montant',time:'Heure',birth:'Date de naissance',plate:'Immatriculation',quantity:'Quantité'};
-    const guard=typeof module!=='undefined' && module.exports ? require('./schutz.js') : root.PRGuard;
     docs.forEach((doc,index)=>{
-      const chars=doc.text.split('');
-      for(const [a,b] of guard.quoteSpans(doc.text)) chars.fill(' ',a,b);
-      const body=chars.join('');
+      const body=outsideQuotes(doc.text);
       for(const [type,rx] of fields) for(const m of body.matchAll(rx)) {
         if(hits.length>=30) return;
         const id=m[1].toUpperCase().replace(/\s+/g,'');

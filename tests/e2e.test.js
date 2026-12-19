@@ -1218,6 +1218,37 @@ test('4.0 writer lock and recovery after closing the first tab',async()=>{
   } finally {await ctx.close();}
 });
 
+test('4.0 nested plural template and jump between conflicting documents',async()=>{
+  const p=await open();
+  try {
+    p.setDefaultTimeout(6000);
+    for(const [title,code,body] of [
+      ['Gruppenform',';gruppe','{{Personen}} [[form:war|war|waren|waren]] vor Ort.'],
+      ['Testverbund',';verbund','Ankunft. [[;gruppe]]']
+    ]) {
+      await p.getByRole('button',{name:'+ Neu'}).click();
+      await p.fill('#e-title',title);
+      await p.fill('#e-code',code);
+      await p.fill('#e-body',body);
+      await p.getByRole('button',{name:'Speichern',exact:true}).click();
+    }
+    await addPerson(p,'Muster Lea','f');
+    await addPerson(p,'Beispiel Marie','f');
+    await p.selectOption('#tpl-person','@all');
+    await template(p,'Testverbund').click();
+    assert.equal(await p.inputValue('#text'),'Ankunft. Muster Lea und Beispiel Marie waren vor Ort.');
+    await p.fill('#text','Ankunft: 14:30');
+    await p.click('#doc-add');
+    await p.fill('#doc-title','Zweites');
+    await p.click('#doc-ok');
+    await p.fill('#text','Ankunft: 15:30');
+    await p.click('#check-report');
+    await p.locator('#review .issue').filter({hasText:'Ankunft: 14:30'}).first().click();
+    assert.equal(await p.inputValue('#text'),'Ankunft: 14:30');
+    assert.deepEqual(p.errors,[]);
+  } finally {await p.context().close();}
+});
+
 test('offline test: keep last', async () => {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
