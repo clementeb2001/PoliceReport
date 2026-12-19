@@ -142,17 +142,24 @@
           add(m, t('Kennzeichen nicht in den Falldaten.', 'Immatriculation absente du dossier.'));
       }
     const date = (s) => s.split(/[./-]/).map(Number).join('.');
-    let last = -1,
-      tense = '';
-    for (const m of source.matchAll(/\b([01]?\d|2[0-3])[:h]([0-5]\d)\b/g)) {
-      const n = +m[1] * 60 + Number(m[2]);
-      if (n < last)
-        add(m, t('Zeitfolge oder Tageswechsel prüfen.', 'Vérifier la chronologie ou le changement de jour.'));
-      last = n;
+    let last=-1, lastDay='', day='', tense='';
+    const events=/(?:\b(?:am|le|Datum|date)\s*:?\s*|^)(\d{1,2})[./](\d{1,2})[./](\d{4})\b|\b([01]?\d|2[0-3])[:h]([0-5]\d)\b/gimu;
+    for (const m of source.matchAll(events)) {
+      if(m[1]) {
+        const d=new Date(Date.UTC(+m[3],+m[2]-1,+m[1]));
+        if(d.getUTCDate()===+m[1] && d.getUTCMonth()===+m[2]-1) day=d.toISOString().slice(0,10);
+        continue;
+      }
+      const n=Number(m[4])*60+Number(m[5]);
+      if ((lastDay && day && day<lastDay) || (n<last && !(lastDay && day>lastDay)))
+        add(m,t('Zeitfolge oder Tageswechsel prüfen.', 'Vérifier la chronologie ou le changement de jour.'));
+      last=n;
+      lastDay=day;
     }
     for (const m of source.matchAll(/[^!?\n]+?(?:[!?]|\.(?=\s+\p{Lu}|\n|$)|(?=\n|$))/gu)) {
       const s = m[0],
         lower = normalize(s);
+      if (/[„“"«»]/.test(s)) continue;
       const matches = names.filter((p) => lower.includes(normalize(p.name.trim())));
       if (matches.length === 1) {
         const p = matches[0];
@@ -164,6 +171,12 @@
           add(m, t('Rolle laut Falldaten prüfen · ', 'Vérifier le rôle indiqué · ') + p.role);
       }
       if (/[„“"«»]/.test(s)) continue;
+      if (lang==='de' && /\b(?:gab an|erklärte|berichtete|sagte aus),?\s+(?:dass\s+)?(?:er|sie)\s+(?:hatte|war|konnte|musste|wollte|durfte)\b/iu.test(s))
+        add(m,'Wiedergabe einer Aussage prüfen. Passt der Konjunktiv zur Zeit der Aussage?', 'formal');
+      if (lang==='fr' && /(?:selon|d[’']après) (?:le témoin|la victime)[^.!?]{1,90}(?:nous avons constaté|nous constatons)/iu.test(s))
+        add(m,'Distinguer ce que la personne a rapporté de vos propres constatations.', 'formal');
+      if (lang==='de' && /(?:laut|nach Angaben) (?:dem |der |des )?(?:Zeugen|Zeugin|Geschädigten)[^.!?]{1,90}(?:stellten wir fest|haben wir festgestellt)/iu.test(s))
+        add(m,'Zeugenaussage und eigene Feststellung getrennt zuordnen.', 'formal');
       const past =
         lang === 'de'
           ? /\bwir (?:fuhren|trafen|stellten|begaben|befragten|nahmen|waren|sahen)\b/i
@@ -186,7 +199,70 @@
     }
     return hits;
   }
-  const api = { form, timeCode, alternatives, checks };
+  // Resolve only named template references. Unknown, recursive and excessive expansions
+  // become visible fields so neither preview nor export silently drops information.
+  function compose(template, library, lang) {
+    const rules = Object.create(null);
+    const lookup = new Map();
+    for (const t of library) if (t.shortcut) lookup.set(t.shortcut, lookup.has(t.shortcut) ? null : t);
+    let remaining = 60000, calls = 0;
+    function visit(t, path) {
+      if (++calls > 64 || path.length > 6 || (remaining -= t.body.length) < 0) throw Error();
+      const out = t.body.replace(/\[\[;([\w-]{1,24})\]\]/g, (_, key) => {
+        const child = lookup.get(key.toLowerCase());
+        if (!child || path.includes(child) || t === child)
+          return '{{' + (lang === 'de' ? 'Baustein prüfen ' : 'Vérifier le modèle ') + ';' + key + '}}';
+        return visit(child, [...path,t]);
+      });
+      for (const [k,v] of Object.entries(t.rules || {})) if (rules[k] !== 'must') rules[k] = v;
+      return out;
+    }
+    try { return {body:visit(template,[]),rules}; }
+    catch { return {body:lang==='de'?'{{Baustein zu umfangreich}}':'{{Modèle trop long}}',rules:{}}; }
+  }
+
+  function across(docs, lang) {
+    const seen = new Map(), hits=[];
+    const fields=[
+      ['amount', /\b(GEG\d+|objet\s+n[°º]?\s*\d+|Gegenstand\s+(?:Nr\.\s*)?\d+)\s*[:–-]?\s*(?:(?:Wert|valeur)\s*[:=]?\s*)?(\d+(?:[.,]\d{1,2})?)\s*(?:€|EUR\b|euros?\b)/giu],
+      ['time', /\b(Ankunft|Eintreffen|Abfahrt|Arrivée|Départ)\s*[:–-]\s*((?:[01]?\d|2[0-3])[:h][0-5]\d)/giu],
+      ['birth', /\b(SUB\d+)[ ,]*(?:geb\.|geboren|né[e]?|naissance)\s*(?:am|le|:)?\s*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/giu],
+      ['plate', /\b(FZG\d+)\s*[:–-]\s*([A-Z]{1,3}[- ]?\d{3,6})\b/giu],
+      ['quantity', /\b(GEG\d+)\s*[:–-]?\s*(?:Anzahl|quantité)\s*[:=]?\s*(\d+)\b/giu]
+    ];
+    const labels= lang==='de' ? {amount:'Betrag',time:'Uhrzeit',birth:'Geburtsdatum',plate:'Kennzeichen',quantity:'Anzahl'} :
+      {amount:'Montant',time:'Heure',birth:'Date de naissance',plate:'Immatriculation',quantity:'Quantité'};
+    const guard=typeof module!=='undefined' && module.exports ? require('./schutz.js') : root.PRGuard;
+    docs.forEach((doc,index)=>{
+      const chars=doc.text.split('');
+      for(const [a,b] of guard.quoteSpans(doc.text)) chars.fill(' ',a,b);
+      const body=chars.join('');
+      for(const [type,rx] of fields) for(const m of body.matchAll(rx)) {
+        if(hits.length>=30) return;
+        const id=m[1].toUpperCase().replace(/\s+/g,'');
+        const key=type+':'+id;
+        const value=type==='plate'?m[2].toUpperCase().replace(/[ -]/g,''):
+          type==='amount'?String(Number(m[2].replace(',','.'))):m[2].split(/[h:./-]/).map(Number).join('.');
+        const item={index,start:m.index,end:m.index+m[0].length,value,excerpt:m[0]};
+        const prior=seen.get(key);
+        if(!prior) seen.set(key,item);
+        else if(prior.index!==index && prior.value!==value)
+          hits.push({label:labels[type],prior,item});
+      }
+    });
+    return hits;
+  }
+
+  function recurring(docs) {
+    const freq=new Map();
+    for (const doc of docs) for (const row of doc.text.split(/\n|(?<=[.!?])\s+/u)) {
+      const phrase=row.trim();
+      if(phrase.length<32 || phrase.length>200 || /[\d@{}„“"«»]/u.test(phrase)) continue;
+      freq.set(phrase,(freq.get(phrase)||0)+1);
+    }
+    return [...freq].filter(([,n])=>n>=2).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  }
+  const api = { compose, across, recurring, form, timeCode, alternatives, checks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Studio = api;
 })(globalThis);
